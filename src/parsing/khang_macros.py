@@ -32,6 +32,7 @@ _INLINE = frozenset(('textbf','textit','textup','textsl','textsc','textsf','text
     'emptyset','to','mapsto','rightarrow','Rightarrow','quad','qquad','hspace','vspace',
     'ref','eqref','autoref','cref','Cref','cite','citep','citet','url','href','path',
     'textcolor','color','xspace','LaTeX','TeX','textsuperscript','textsubscript'))
+_NESTED_MATH_ENVS = frozenset(('aligned', 'alignedat', 'gathered', 'split'))
 
 
 @dataclass
@@ -182,6 +183,7 @@ def declarations(text: str) -> Declarations:
             result.ranges.append((token.start,end));covered=end
         except ValueError:
             continue
+    nested_aliases: dict[str,tuple[str,str,str]] = {}
     for name,body in result.bodies.items():
         heading=re.search(r'\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*\{#1\}',body)
         if result.arities.get(name)==1 and heading and all(
@@ -201,6 +203,18 @@ def declarations(text: str) -> Declarations:
                 (t.kind=='command' and t.name in ('label','nonumber','notag'))
                 for t in body_tokens):
                 result.math_aliases[name]=(envs[0].kind,envs[0].name)
+            elif len(envs)==2 and all(t in envs or t.kind in ('comment','break') or
+                    (t.kind=='text' and not body[t.start:t.end].strip()) for t in body_tokens):
+                first,second=envs
+                if first.kind==second.kind=='begin' and first.name in MATH_ENVS and second.name in _NESTED_MATH_ENVS:
+                    nested_aliases[name]=('begin',first.name,second.name)
+                elif first.kind==second.kind=='end' and first.name in _NESTED_MATH_ENVS and second.name in MATH_ENVS:
+                    nested_aliases[name]=('end',second.name,first.name)
+    signatures=set(nested_aliases.values())
+    for name,(kind,outer,inner) in nested_aliases.items():
+        opposite='end' if kind=='begin' else 'begin'
+        if (opposite,outer,inner) in signatures:
+            result.math_aliases[name]=(kind,outer)
     # Resolve simple alias chains, without expanding text or guessing unknown commands.
     for _ in range(16):
         changed=False

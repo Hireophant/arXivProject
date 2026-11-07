@@ -13,7 +13,7 @@ from dataclasses import replace
 import re
 
 from .contracts import BibliographyBlock, Diagnostic, GatherResult, RawNode, SourceSpan, VersionTree
-from .khang_lex import MATH_ENVS, FLOAT_ENVS, Token, scan, _layout_list_options
+from .khang_lex import MATH_ENVS, FLOAT_ENVS, Token, scan, group_end, _layout_list_options
 from .khang_macros import Declarations, declarations
 from .sentences import _sentence_ranges
 
@@ -42,7 +42,7 @@ _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'footnotesize', 'scriptsize', 'normalsize'))
 _METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
-    'printAffiliationsAndNotice'))
+    'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
 _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
@@ -59,8 +59,35 @@ _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'te
     'Large', 'tiny', 'footnotesize', 'scriptsize', 'normalsize', 'color', 'textcolor',
     'index', 'hypertarget', 'hyperref', 'newline', 'linebreak'))
 _PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('textup','textsl','title','author','date',
-    'affiliation','affil','email','altaffiliation','ead','keywords','keyword','thanks'))
+    'affiliation','affil','email','altaffiliation','ead','keywords','keyword','thanks','qed'))
 _REF_TITLES = frozenset(('references', 'bibliography', 'literature cited', r'\refname', r'\bibname'))
+
+
+def _icml_frontmatter(text: str) -> bool:
+    """Only skip the known metadata-only form of twocolumn's optional box."""
+    title = False
+    environments = []
+    for token in scan(text, arities=_METADATA_ARITIES):
+        if token.malformed:
+            return False
+        if token.kind == 'text':
+            if text[token.start:token.end].strip():
+                return False
+            continue
+        if token.kind == 'command':
+            if token.name not in _METADATA:
+                return False
+            title |= token.name == 'icmltitle'
+        elif token.kind in ('begin', 'end'):
+            if token.name not in _METADATA_ENVS:
+                return False
+            if token.kind == 'begin':
+                environments.append(token.name)
+            elif not environments or environments.pop() != token.name:
+                return False
+        elif token.kind not in ('comment', 'layout', 'break'):
+            return False
+    return title and not environments
 
 
 def _tokens(text: str, declared: Declarations) -> list[Token]:
@@ -209,11 +236,42 @@ class _Parser:
             if t.kind=='command' and t.name in _HEADINGS and _title(self.text,t).casefold() in _REF_TITLES:
                 end = self.tokens[boundaries[k+1]].start if k+1<len(boundaries) else len(self.text)
                 self.reference_sections[t.start] = end
+        self.layout_command_ends = {}
+        for t in self.tokens:
+            if t.kind != 'command' or t.name != 'twocolumn':
+                continue
+            after = t.end
+            while after < len(self.text) and self.text[after].isspace():
+                after += 1
+            if after < len(self.text) and self.text[after] == '[':
+                end, valid = group_end(self.text, after, '[', ']')
+                if valid and _icml_frontmatter(self.text[after+1:end-1]):
+                    self.layout_command_ends[t.start] = end
+            else:
+                self.layout_command_ends[t.start] = t.end
+        self.cjk_body_starts = {}
+        for i,t in enumerate(self.tokens):
+            if t.kind != 'begin' or t.name != 'CJK*' or i not in self.pairs:
+                continue
+            after = t.end
+            for _ in range(2):
+                while after < len(self.text) and self.text[after].isspace():
+                    after += 1
+                if after >= len(self.text) or self.text[after] != '{':
+                    break
+                after, valid = group_end(self.text, after)
+                if not valid:
+                    break
+            else:
+                if after <= self.tokens[self.pairs[i]].start:
+                    self.cjk_body_starts[t.start] = after
         self.mask = []
         leaf_end = 0
         metadata_end = 0
+        layout_end = 0
+        cjk_args_end = 0
         for i,t in enumerate(self.tokens):
-            if t.start < metadata_end:
+            if t.start < max(metadata_end,layout_end,cjk_args_end):
                 continue
             if t.kind=='begin' and (t.name in MATH_ENVS or
                     (t.name in _FLOATS and t.name not in self.declared.environments)):
@@ -222,6 +280,14 @@ class _Parser:
             if t.start < leaf_end:
                 # Formula/float leaves keep their exact raw content. Their
                 # containers must keep the same labels/layout/comments too.
+                continue
+            if t.start in self.layout_command_ends:
+                layout_end = self.layout_command_ends[t.start]
+                self.mask.append((t.start,layout_end))
+                continue
+            if t.start in self.cjk_body_starts:
+                cjk_args_end = self.cjk_body_starts[t.start]
+                self.mask.append((t.end,cjk_args_end))
                 continue
             if t.kind == 'begin' and t.name in _METADATA_ENVS and i in self.pairs:
                 metadata_end = self.tokens[self.pairs[i]].end
@@ -301,6 +367,12 @@ class _Parser:
             t=self.tokens[i]
             if t.start < cursor:
                 i+=1; continue
+            layout_end = self.layout_command_ends.get(t.start)
+            if layout_end is not None:
+                self.prose(cursor,t.start,current())
+                cursor=min(layout_end,hi)
+                i=bisect_right(self.starts,cursor-1)
+                continue
             skip = self.bib_by_start.get(t.start)
             reference_end = self.reference_sections.get(t.start)
             if reference_end is not None:
@@ -337,6 +409,8 @@ class _Parser:
                     inner_end=min(close_token.start if close_token else hi,hi)
                     if t.name in _METADATA_ENVS and close_token is not None:
                         pass
+                    elif t.name=='CJK*' and t.start in self.cjk_body_starts:
+                        self.body(self.cjk_body_starts[t.start],inner_end,current(),headings=headings)
                     elif t.name in MATH_ENVS or (t.name in _FLOATS and t.name not in self.declared.environments):
                         kind='block_formula' if t.name in MATH_ENVS and t.name!='math' else 'figure'
                         if t.name=='math':

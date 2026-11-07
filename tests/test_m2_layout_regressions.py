@@ -1,0 +1,68 @@
+"""Distilled layout/frontmatter cases from the Nguyen1 100-paper pilot."""
+import unittest
+
+from m2_support.fixtures import make_gathered
+from src.parsing.content_dedup import assemble_publication
+from src.parsing.contracts import ParseConfig, SourceSpan, UnifiedBibliography
+from src.parsing.hierarchy import parse_version
+from src.parsing.normalize import normalize_tree
+from src.parsing.validation import finalize_publication
+
+
+def parse_body(body):
+    gathered = make_gathered()
+    gathered.latex = r'\documentclass{article}\begin{document}' + body + r'\end{document}'
+    gathered.source_map = [SourceSpan(path='main.tex', start=0, end=len(gathered.latex),
+                                      flat_start=0, flat_end=len(gathered.latex))]
+    gathered.bib_paths = []
+    tree = parse_version(gathered)
+    bibliography = UnifiedBibliography(arxiv_id=tree.arxiv_id, entries=[], key_map={}, occurrences=[])
+    normalized = normalize_tree(tree, bibliography, ParseConfig())
+    return normalized, finalize_publication(assemble_publication([normalized], bibliography))
+
+
+class LayoutRegressions(unittest.TestCase):
+    def test_icml_twocolumn_frontmatter_is_excluded_without_losing_body(self):
+        tree, publication = parse_body(
+            r'\twocolumn[\icmltitle{Paper title}'
+            r'\begin{icmlauthorlist}\icmlauthor{A}{x}\end{icmlauthorlist}'
+            r'\icmlaffiliation{x}{University}\icmlkeywords{topic}]'
+            r'\section{Introduction}Body sentence.\onecolumn')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
+    def test_twocolumn_with_unknown_optional_body_still_needs_review(self):
+        tree, publication = parse_body(r'\twocolumn[Important visible prose.]Body sentence.')
+        self.assertFalse(publication.export_ready)
+        self.assertTrue(any(d.code == 'UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+        self.assertTrue(any('Important visible prose' in n.content for n in tree.nodes))
+
+    def test_twocolumn_with_unclosed_metadata_environment_needs_review(self):
+        _, publication = parse_body(r'\twocolumn[\icmltitle{Title}\begin{icmlauthorlist}]Body.')
+        self.assertFalse(publication.export_ready)
+        self.assertTrue(any('twocolumn' in d.message for d in publication.diagnostics))
+
+    def test_plain_layout_commands_do_not_block_export(self):
+        tree, publication = parse_body(
+            r'\flushbottom\ninept\twocolumn Body sentence.\onecolumn')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
+    def test_cjk_wrapper_keeps_its_prose(self):
+        tree, publication = parse_body(r'\begin{CJK*}{UTF8}{gbsn}中文内容。\end{CJK*}')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['中文内容。'])
+
+    def test_cjk_wrapper_without_encoding_arguments_needs_review(self):
+        _, publication = parse_body(r'\begin{CJK*}中文内容。\end{CJK*}')
+        self.assertFalse(publication.export_ready)
+
+    def test_spacing_and_proof_marker_keep_semantic_text(self):
+        tree, publication = parse_body(r'\begin{enumerate}\item Critical \quad bound.\end{enumerate}Proof.\qed')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any('Critical' in n.content for n in tree.nodes if n.kind == 'sentence'))
+        self.assertTrue(any('Proof.' in n.content for n in tree.nodes if n.kind == 'sentence'))
+
+
+if __name__ == '__main__':
+    unittest.main()

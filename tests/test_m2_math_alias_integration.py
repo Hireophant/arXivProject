@@ -38,6 +38,27 @@ class MathAliasIntegrationTests(unittest.TestCase):
         self.assertEqual(formula,r'\begin{equation}\begin{aligned}x&=1\\y&=2\end{aligned}\end{equation}')
         self.assertTrue(any('After.' in e.content for e in out.elements if e.kind=='sentence'))
 
+    def test_nested_equation_aligned_open_and_close_aliases(self):
+        out=self.parse(r'\newcommand{\bea}{\begin{equation}\begin{aligned}}'
+                       r'\newcommand{\eea}{\end{aligned}\end{equation}}',
+                       r'Before.\bea\nabla f&=0\\g&=1\eea After.')
+        self.assertTrue(out.export_ready,out.diagnostics)
+        formulas=[e.content for e in out.elements if e.kind=='block_formula']
+        self.assertEqual(len(formulas),1)
+        self.assertIn(r'\begin{aligned}\nabla f&=0\\g&=1\end{aligned}',formulas[0])
+
+    def test_unmatched_nested_alias_is_not_treated_as_math(self):
+        out=self.parse(r'\newcommand{\bea}{\begin{equation}\begin{aligned}}'
+                       r'\newcommand{\eea}{\end{equation}\end{aligned}}',
+                       r'\bea x=1\eea')
+        self.assertFalse(out.export_ready)
+
+    def test_nested_aliases_with_different_inner_environments_need_review(self):
+        out=self.parse(r'\newcommand{\bea}{\begin{equation}\begin{aligned}}'
+                       r'\newcommand{\eea}{\end{gathered}\end{equation}}',
+                       r'\bea x=1\eea')
+        self.assertFalse(out.export_ready)
+
     def test_closing_alias_argument_preserves_equation_label(self):
         out=self.parse(r'\def\be{\begin{eqnarray}}\def\ee#1{\label{#1}\end{eqnarray}}',
                        r'\be x&=1\ee{eq:one} After.')
