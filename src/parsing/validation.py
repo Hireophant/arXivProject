@@ -188,7 +188,7 @@ def validate_publication(publication: ParsedPublication) -> list[ValidationIssue
                 add('INVALID_STRUCTURE','Itemize has non-item child',version)
         try:
             nodes = [RawNode(local_id=o.local_id,parent_local_id=o.parent_local_id,kind=elements[o.element_id].kind,
-                     content=elements[o.element_id].content,position=o.position) for o in occurrences if o.element_id in elements]
+                     content=elements[o.element_id].content,position=o.position,subtype=o.subtype) for o in occurrences if o.element_id in elements]
             rebuilt = rebuild_component_content(nodes)
             if any(a.content != b.content for a,b in zip(nodes,rebuilt)):
                 add('INVALID_STRUCTURE','D3 component content differs from ordered children',version)

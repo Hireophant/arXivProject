@@ -22,6 +22,20 @@ def parse_list(body):
 
 
 class RealListRegressions(unittest.TestCase):
+    def test_icml_frontmatter_does_not_become_body_prose(self):
+        _,_,normalized,publication=parse_list(
+            r'\icmltitle{Paper title}'
+            r'\icmlsetsymbol{equal}{*}'
+            r'\begin{icmlauthorlist}\icmlauthor{A}{school}\end{icmlauthorlist}'
+            r'\icmlaffiliation{school}{University}'
+            r'\icmlcorrespondingauthor{A}{a@example.org}'
+            r'\icmlkeywords{keyword}'
+            r'\printAffiliationsAndNotice{}'
+            r'\section{Introduction}Actual body.')
+        self.assertTrue(publication.export_ready,publication.diagnostics)
+        sentences=[n.content for n in normalized.nodes if n.kind=='sentence']
+        self.assertEqual(sentences,['Actual body.'])
+
     def test_description_labels_are_preserved_in_canonical_items(self):
         _,raw,normalized,publication=parse_list(
             r'\begin{description}\item[RQ1:] First question?'
@@ -42,6 +56,12 @@ class RealListRegressions(unittest.TestCase):
         self.assertIn(r'($f_2$)',text)
         self.assertNotIn('leftmargin',text)
         self.assertIn('leftmargin',next(n.content for n in raw.nodes if n.kind=='itemize'))
+
+    def test_enumitem_left_spacing_does_not_break_coverage(self):
+        _,_,normalized,publication=parse_list(
+            r'\begin{itemize}[left=0pt]\item First.\item Second.\end{itemize}')
+        self.assertTrue(publication.export_ready,publication.diagnostics)
+        self.assertNotIn('left=0pt',next(n.content for n in normalized.nodes if n.kind=='itemize'))
 
     def test_numeric_vertical_skip_is_layout_not_a_synthetic_item(self):
         g,raw,normalized,publication=parse_list(
@@ -92,15 +112,19 @@ class RealListRegressions(unittest.TestCase):
                 self.assertTrue(publication.export_ready,publication.diagnostics)
                 self.assertTrue(any(tail in n.content for n in normalized.nodes if n.kind=='sentence'))
 
-    def test_unreviewed_enumeration_keeps_valid_working_tree_and_error(self):
+    def test_plain_enumeration_preserves_order_and_is_export_ready(self):
         _,_,normalized,publication=parse_list(
             r'\begin{enumerate}\item First.\item Second.\end{enumerate}')
+        self.assertTrue(publication.export_ready,publication.diagnostics)
+        self.assertEqual(publication.version_states,{1:'parsed'})
+        self.assertEqual(next(n.content for n in normalized.nodes if n.kind=='itemize'),
+                         '\\begin{enumerate}\n\\item {First.}\n\\item {Second.}\n\\end{enumerate}')
+
+    def test_enumeration_with_counter_change_needs_review(self):
+        _,_,_,publication=parse_list(
+            r'\begin{enumerate}\setcounter{enumi}{4}\item Fifth.\end{enumerate}')
         self.assertFalse(publication.export_ready)
-        self.assertEqual(publication.version_states,{1:'partial'})
-        self.assertFalse(any(d.code=='INVALID_STRUCTURE' for d in publication.diagnostics))
-        self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' and d.severity=='error' for d in publication.diagnostics))
-        self.assertIn('First.',next(n.content for n in normalized.nodes if n.kind=='itemize'))
-        self.assertIn('Second.',next(n.content for n in normalized.nodes if n.kind=='itemize'))
+        self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' for d in publication.diagnostics))
 
 
 if __name__=='__main__':

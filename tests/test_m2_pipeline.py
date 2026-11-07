@@ -10,7 +10,7 @@ from unittest.mock import patch
 from m2_support.fixtures import make_expected_publication,make_publication_input,make_gathered,make_raw_tree,make_extraction,make_unified_bibliography,SNAPSHOT
 from src.parsing.contracts import ParseConfig,MetricsSummary,VersionMetric,VERSION_STATUSES
 from src.parsing import pipeline
-from src.parsing.serialization import read_publication
+from src.parsing.serialization import StorageValidationError, read_publication
 
 SCRATCH=Path(__file__).resolve().parents[1]/'data/milestone2-dev/danh'
 SCRATCH.mkdir(parents=True,exist_ok=True)
@@ -25,6 +25,14 @@ def write_metrics_fixture(summary,output_dir,**kwargs):
     path=output_dir/'run_summary.json';path.write_text(json.dumps(asdict(summary)),encoding='utf-8');return [path]
 
 class PipelineTests(unittest.TestCase):
+    def test_invalid_publication_is_not_reported_as_disk_failure(self):
+        with TemporaryDirectory(dir=SCRATCH) as tmp:
+            with patch('src.parsing.pipeline.write_publication',side_effect=StorageValidationError('Invalid publication for storage: D3 mismatch')):
+                result=self.execute(tmp)
+            self.assertEqual(result.status,'partial')
+            self.assertTrue(any(d.code=='OUTPUT_VALIDATION_FAILED' for d in result.diagnostics))
+            self.assertFalse(any(d.code=='OUTPUT_WRITE_FAILED' for d in result.diagnostics))
+
     def test_signature_changes_all_cache_inputs_and_excludes_absolute_path(self):
         p=make_publication_input();c=ParseConfig(code_revision='test-revision')
         original=pipeline.checkpoint_signature(p,c)

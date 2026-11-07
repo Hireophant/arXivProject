@@ -21,6 +21,7 @@ _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
              'subsubsection': 3, 'paragraph': 4, 'subparagraph': 5}
 _LISTS = frozenset(('itemize', 'enumerate', 'description'))
 _FLOATS = FLOAT_ENVS
+_METADATA_ENVS = frozenset(('icmlauthorlist',))
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
                           'abstract', 'proof', 'theorem', 'lemma', 'proposition',
                           'corollary', 'definition', 'remark', 'example', 'claim',
@@ -39,6 +40,11 @@ _METADATA = frozenset(('label', 'bibliography', 'bibliographystyle', 'addbibreso
 _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'sffamily', 'ttfamily', 'normalfont', 'small', 'large', 'Large', 'tiny',
     'footnotesize', 'scriptsize', 'normalsize'))
+_METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
+    'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
+    'printAffiliationsAndNotice'))
+_METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
+                     'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -83,7 +89,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
         return [Token('group_delimiter',token.start,token.start+1), *opened,
                 Token('group_delimiter',token.end-1,token.end)]
     result=[]
-    for token in scan(text,arities=declared.arities):
+    for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities}):
         result.extend(expand(token,0))
     return result
 
@@ -205,7 +211,10 @@ class _Parser:
                 self.reference_sections[t.start] = end
         self.mask = []
         leaf_end = 0
+        metadata_end = 0
         for i,t in enumerate(self.tokens):
+            if t.start < metadata_end:
+                continue
             if t.kind=='begin' and (t.name in MATH_ENVS or
                     (t.name in _FLOATS and t.name not in self.declared.environments)):
                 closing=self.pairs.get(i)
@@ -213,6 +222,10 @@ class _Parser:
             if t.start < leaf_end:
                 # Formula/float leaves keep their exact raw content. Their
                 # containers must keep the same labels/layout/comments too.
+                continue
+            if t.kind == 'begin' and t.name in _METADATA_ENVS and i in self.pairs:
+                metadata_end = self.tokens[self.pairs[i]].end
+                self.mask.append((t.start,metadata_end))
                 continue
             if t.kind in ('comment','group_delimiter','declaration','layout') or (t.kind == 'command' and t.name in _METADATA):
                 self.mask.append((t.start,t.end))
@@ -322,7 +335,9 @@ class _Parser:
                     close_token=self.tokens[close] if close is not None else None
                     stop=min(close_token.end if close_token else hi,hi)
                     inner_end=min(close_token.start if close_token else hi,hi)
-                    if t.name in MATH_ENVS or (t.name in _FLOATS and t.name not in self.declared.environments):
+                    if t.name in _METADATA_ENVS and close_token is not None:
+                        pass
+                    elif t.name in MATH_ENVS or (t.name in _FLOATS and t.name not in self.declared.environments):
                         kind='block_formula' if t.name in MATH_ENVS and t.name!='math' else 'figure'
                         if t.name=='math':
                             self.prose(t.start,stop,current())
@@ -363,13 +378,13 @@ class _Parser:
         last=close if close is not None else bisect_right(self.starts,stop-1)
         inner_end=self.tokens[close].start if close is not None else stop
         list_node=self.add('itemize',parent,t.start,stop,subtype=t.name)
-        if t.name not in ('itemize','description'):
-            self.report(t,'List '+t.name+' preserved; current component_content_v1 normalizer only supports itemize')
         items=[]; i=begin+1
         while i < last:
             token=self.tokens[i]
             if token.kind=='command' and token.name=='item':
                 items.append(i)
+            if t.name=='enumerate' and token.kind=='command' and token.name=='setcounter':
+                self.report(token,'Enumeration counter change requires review')
             if token.kind=='begin' and i in self.pairs:
                 i=self.pairs[i]+1
             else:

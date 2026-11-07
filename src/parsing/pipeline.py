@@ -26,7 +26,8 @@ from typing import BinaryIO
 from .contracts import ParseConfig, ParsedPublication, ParseRunResult, PublicationInput
 from . import contracts as c
 from .serialization import (_canonical, _hydrate, _loads, _owned_destination, _write_json,
-                            read_publication, read_review_decisions, write_publication, _retry_sharing_violation)
+                            read_publication, read_review_decisions, write_publication, _retry_sharing_violation,
+                            StorageValidationError)
 from .validation import finalize_publication
 
 _REVIEW: ContextVar[tuple | None] = ContextVar('m2_review',default=None)
@@ -410,9 +411,12 @@ def run(corpus_root: Path, output_root: Path, config: ParseConfig, *, resume: bo
                 if parsed.export_ready or not config.strict: record.published_path = record.working_path
                 record.output_sha256 = {p.relative_to(root).as_posix():_hash(p) for p in files}
             except (OSError,ValueError,TypeError) as exc:
-                io_failed = True
+                invalid_output = isinstance(exc,StorageValidationError)
+                if not invalid_output: io_failed = True
                 record.working_path,record.published_path,record.export_ready,record.output_sha256 = None,None,False,{}
-                parsed.diagnostics.append(c.Diagnostic(arxiv_id=publication.arxiv_id,code='OUTPUT_WRITE_FAILED',severity='error',message=str(exc)))
+                parsed.diagnostics.append(c.Diagnostic(arxiv_id=publication.arxiv_id,
+                    code='OUTPUT_VALIDATION_FAILED' if invalid_output else 'OUTPUT_WRITE_FAILED',
+                    severity='error',message=str(exc)))
                 parsed = finalize_publication(parsed)
             profile.append({'stage':'export_readback','wall_seconds':time.perf_counter()-export_started})
             # Audit is a fatal boundary if it cannot be persisted.

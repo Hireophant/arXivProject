@@ -215,9 +215,9 @@ class HierarchyTests(unittest.TestCase):
         self.assertTrue(any('Grouped text.' in n.content for n in t.nodes if n.kind=='sentence'))
         self.assert_invariants(t)
 
-    def test_semantic_list_styles_and_numbering_still_need_review(self):
+    def test_semantic_list_styles_still_need_review(self):
         for body in (r'\begin{itemize}[label=\alph*]\item Text.\end{itemize}',
-                     r'\begin{enumerate}\item Text.\end{enumerate}'):
+                     r'\begin{enumerate}[label=\alph*]\item Text.\end{enumerate}'):
             t=parse_version(gathered(body))
             self.assertEqual(t.status,'partial')
             self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' for d in t.diagnostics))

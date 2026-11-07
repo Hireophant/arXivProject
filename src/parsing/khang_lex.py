@@ -19,7 +19,7 @@ _LAYOUT_LENGTH = re.compile(r'\s*'+_LENGTH)
 _STRETCH = r'(?:'+_LENGTH+r'|[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*fil{1,3}(?![A-Za-z]))'
 _LAYOUT_GLUE = re.compile(r'\s*'+_LENGTH+r'(?:\s+plus\s+'+_STRETCH+r')?(?:\s+minus\s+'+_STRETCH+r')?')
 _LIST_LAYOUT_KEYS = frozenset(('itemindent','labelindent','labelwidth','labelsep',
-    'leftmargin','rightmargin','listparindent','itemsep','parsep','topsep','partopsep',
+    'left','leftmargin','rightmargin','listparindent','itemsep','parsep','topsep','partopsep',
     'nosep','noitemsep'))
 LITERAL_ENVS = frozenset(('verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment'))
 MATH_ENVS = frozenset(('equation', 'equation*', 'displaymath', 'align', 'align*',

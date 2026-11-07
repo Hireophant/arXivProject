@@ -386,7 +386,8 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
         if node.kind not in ('paragraph', 'item', 'itemize') or not fragments: continue
         if node.kind == 'itemize':
             if any(c.kind != 'item' for c in fragments): raise ValueError('Non-item in itemize')
-            content = '\\begin{itemize}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+'\n\\end{itemize}'
+            wrapper = 'enumerate' if node.subtype == 'enumerate' else 'itemize'
+            content = f'\\begin{{{wrapper}}}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
         else:
             parts = []
             for offset, child in enumerate(fragments):
@@ -437,8 +438,6 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
                                version=tree.version, path=span.path if span else None, offset=span.start if span else None)
             if issue not in diagnostics: diagnostics.append(issue)
         try:
-            if node.kind=='itemize' and node.subtype=='enumerate':
-                report('UNSUPPORTED_CONTENT','Enumeration numbering/style requires review; ordered body and raw source spans retained')
             expanded = replace(node,content=_expand_math_aliases(node.content,macro_context)) if macro_context else node
             cleaned = normalize_leaf(expanded, version=tree.version, bibliography=rewrite_bibliography, config=config)
             if node.kind=='block_formula' and node.subtype in _MATH_ENVS and not cleaned.content.startswith('\\begin{equation}'):
