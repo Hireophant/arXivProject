@@ -52,38 +52,23 @@ def read_source(source_dir: Path, relative_path: str) -> tuple[str, SourceFile]:
     return text, SourceFile(path=rel_posix, encoding=encoding, sha256=sha256_hash)
 
 
-def _resolve_include_path(source_dir: Path, raw_target: str, current_file: str) -> tuple[str | None, str | None]:
+def _resolve_include_path(source_dir: Path, raw_target: str, current_file: str,
+                          current_first: bool = False) -> tuple[str | None, str | None]:
     raw_clean = raw_target.strip().strip('"').strip("'")
     if "\\" in raw_clean:
         # Dynamic macro path
         return None, "UNSUPPORTED_CONTENT"
 
-    # 1. Thử root-relative
-    candidates: list[Path] = []
-    if not raw_clean.endswith(".tex") and not PurePosixPath(raw_clean).suffix:
-        candidates.append(source_dir / f"{raw_clean}.tex")
-        candidates.append(source_dir / raw_clean)
-    else:
-        candidates.append(source_dir / raw_clean)
-
-    for cand in candidates:
-        cand_res = cand.resolve()
-        if cand_res.is_file() and cand_res.is_relative_to(source_dir.resolve()):
-            return cand_res.relative_to(source_dir.resolve()).as_posix(), None
-
-    # 2. Fallback relative to current file
     current_dir = (source_dir / current_file).parent
-    fallback_candidates: list[Path] = []
-    if not raw_clean.endswith(".tex") and not PurePosixPath(raw_clean).suffix:
-        fallback_candidates.append(current_dir / f"{raw_clean}.tex")
-        fallback_candidates.append(current_dir / raw_clean)
-    else:
-        fallback_candidates.append(current_dir / raw_clean)
-
-    for cand in fallback_candidates:
-        cand_res = cand.resolve()
-        if cand_res.is_file() and cand_res.is_relative_to(source_dir.resolve()):
-            return cand_res.relative_to(source_dir.resolve()).as_posix(), "INCLUDE_PATH_FALLBACK"
+    bases = (current_dir, source_dir) if current_first else (source_dir, current_dir)
+    for index, base in enumerate(bases):
+        target = base / raw_clean
+        candidates = [target.with_suffix('.tex'), target] if not PurePosixPath(raw_clean).suffix else [target]
+        for cand in candidates:
+            cand_res = cand.resolve()
+            if cand_res.is_file() and cand_res.is_relative_to(source_dir.resolve()):
+                code = "INCLUDE_PATH_FALLBACK" if index else None
+                return cand_res.relative_to(source_dir.resolve()).as_posix(), code
 
     return None, "INCLUDE_MISSING"
 
@@ -92,6 +77,11 @@ def _has_active_documentclass(text: str) -> bool:
     """Recognize an active declaration, excluding literal/comment examples."""
     return any(t.kind == 'command' and t.name == 'documentclass' and t.argument is not None
                for t in scan(text))
+
+
+def _is_subfiles_document(text: str) -> bool:
+    return any(t.kind == 'command' and t.name == 'documentclass' and t.argument is not None
+               and text[slice(*t.argument)].strip() == 'subfiles' for t in scan(text))
 
 
 def find_root(source_dir: Path) -> str:
@@ -117,6 +107,11 @@ def find_root(source_dir: Path) -> str:
                 candidates.append(rel_posix)
         except Exception:
             continue
+
+    if len(candidates) > 1:
+        main_candidates = [path for path in candidates if not _is_subfiles_document(texts[path])]
+        if main_candidates:
+            candidates = main_candidates
 
     if len(candidates) == 1:
         declaration = candidates[0]
@@ -186,7 +181,8 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
     diagnostics: list[Diagnostic] = list(version.diagnostics)
     current_flat_len = 0
 
-    def traverse(rel_path: str, recursion_stack: list[str]) -> None:
+    def traverse(rel_path: str, recursion_stack: list[str], subfile: bool = False,
+                 imported: bool = False) -> None:
         nonlocal current_flat_len
         try:
             file_text, source_file = read_source(source_dir, rel_path)
@@ -206,11 +202,27 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
             )
             return
 
-        last_idx = 0
-        i = 0
+        body_start, body_end = 0, len(file_text)
+        if subfile and _is_subfiles_document(file_text):
+            tokens = list(scan(file_text))
+            begin = next((t for t in tokens if t.kind == 'begin' and t.name == 'document'), None)
+            end = next((t for t in tokens if t.kind == 'end' and t.name == 'document'
+                        and begin is not None and t.start >= begin.end), None)
+            if begin is None or end is None:
+                diagnostics.append(Diagnostic(
+                    code='UNSUPPORTED_CONTENT', severity='error',
+                    message=f'Subfile has no complete document body: {rel_path}',
+                    arxiv_id=version.arxiv_id, version=version.version, path=rel_path,
+                    affected_versions=[version.version],
+                ))
+                return
+            body_start, body_end = begin.end, end.start
+
+        last_idx = body_start
+        i = body_start
         in_escape = 0
 
-        while i < len(file_text):
+        while i < body_end:
             ch = file_text[i]
             if ch == "\\":
                 in_escape += 1
@@ -243,7 +255,7 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                     slash_count += 1
                     k -= 1
                 if slash_count % 2 == 1:
-                    cmd_match = re.match(r"^(input|include|bibliography|addbibresource)\b", file_text[i:])
+                    cmd_match = re.match(r"^(subfileinclude|subimport|subfile|import|input|include|bibliography|addbibresource)\b", file_text[i:])
                     if cmd_match:
                         cmd_name = cmd_match.group(1)
                         cmd_start = i - 1  # vị trí dấu '\\'
@@ -258,7 +270,19 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                             res_arg = _parse_braced_arg(file_text, after_space)
                             if res_arg:
                                 arg_str, cmd_end = res_arg
-                                if cmd_name in ("input", "include"):
+                                if cmd_name in ("import", "subimport"):
+                                    second_start = cmd_end
+                                    while second_start < len(file_text) and file_text[second_start] in " \t\r\n":
+                                        second_start += 1
+                                    second = _parse_braced_arg(file_text, second_start)
+                                    if second is None:
+                                        i = cmd_end
+                                        continue
+                                    file_arg, cmd_end = second
+                                    arg_str = '/'.join(part for part in
+                                                       (arg_str.rstrip('/'), file_arg.lstrip('/')) if part)
+
+                                if cmd_name in ("input", "include", "subfile", "subfileinclude", "import", "subimport"):
                                     # Emit text trước lệnh include
                                     if cmd_start > last_idx:
                                         chunk = file_text[last_idx:cmd_start]
@@ -294,7 +318,10 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                                         )
                                     else:
                                         # Resolve và expand include
-                                        resolved, err_code = _resolve_include_path(source_dir, arg_str, rel_path)
+                                        resolved, err_code = _resolve_include_path(
+                                            source_dir, arg_str, rel_path,
+                                            current_first=(imported and cmd_name != 'import') or cmd_name in ("subimport", "subfile", "subfileinclude"),
+                                        )
                                         if err_code == "INCLUDE_PATH_FALLBACK" and resolved:
                                             diagnostics.append(
                                                 Diagnostic(
@@ -341,7 +368,9 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                                                 current_flat_len += 1
 
                                             recursion_stack.append(resolved)
-                                            traverse(resolved, recursion_stack)
+                                            traverse(resolved, recursion_stack,
+                                                     subfile=cmd_name in ('subfile', 'subfileinclude'),
+                                                     imported=imported or cmd_name in ('import', 'subimport', 'subfile', 'subfileinclude'))
                                             recursion_stack.pop()
 
                                             if flattened_parts and not flattened_parts[-1].endswith("\n"):
@@ -381,12 +410,12 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
             i += 1
 
         # Emit phần text còn lại của file
-        if len(file_text) > last_idx:
-            chunk = file_text[last_idx:]
+        if body_end > last_idx:
+            chunk = file_text[last_idx:body_end]
             span = SourceSpan(
                 path=rel_path,
                 start=last_idx,
-                end=len(file_text),
+                end=body_end,
                 flat_start=current_flat_len,
                 flat_end=current_flat_len + len(chunk),
             )

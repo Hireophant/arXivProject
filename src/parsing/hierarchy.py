@@ -22,7 +22,7 @@ _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
 _HEADINGS.update({'acknowledgments': 1, 'acknowledgements': 1, 'acks': 1})
 _LISTS = frozenset(('itemize', 'enumerate', 'description', 'compactitem', 'compactenum'))
 _FLOATS = FLOAT_ENVS
-_METADATA_ENVS = frozenset(('icmlauthorlist', 'CCSXML'))
+_METADATA_ENVS = frozenset(('icmlauthorlist', 'arxivauthorlist', 'CCSXML'))
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
                           'abstract', 'proof', 'theorem', 'lemma', 'proposition',
                           'corollary', 'definition', 'remark', 'example', 'claim',
@@ -44,15 +44,19 @@ _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'footnotesize', 'scriptsize', 'normalsize'))
 _METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor', 'shorttitle', 'shortauthors',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
-    'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
+    'arxivtitle', 'arxivsetsymbol', 'arxivaffiliation', 'arxivcorrespondingauthor',
+    'arxivkeywords', 'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
 _METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'crefalias', 'startcontents', 'printcontents', 'tikzset',
     '\\', 'vskip', 'hskip', 'hrule', 'flushleft', 'icmltitlerunning', 'icmlauthorrunning', 'icmlEqualContribution', 'setstretch', 'facilities', 'software', 'lefttitle', 'righttitle', 'jnlPage', 'jnlDoiYr', 'doival', 'articletitt', 'corresp', 'address', 'arxivauthor', 'extrafootertext', 'authornote', 'authornotemark', 'Description', 'ccsdesc', 'fancyhf', 'fancyhead', 'fancyfoot', 'onecolumngrid', 'twocolumngrid', 'makeatletter', 'makeatother', 'blfootnote', 'maketitlesupplementary', 'IEEEdisplaynontitleabstractindextext', 'IEEEtitleabstractindextext', 'setlength', 'squeezetable', 'IEEEcompsocitemizethanks', 'IEEEcompsocthanksitem', 'IEEEraisesectionheading', 'addtocounter'))
+_METADATA = _METADATA | frozenset(('doublespacing', 'sloppy', 'justifying', 'raggedbottom', 'leavevmode'))
 _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2, 'icmlEqualContribution': 0,
+                      'arxivsetsymbol': 2, 'arxivauthor': 2, 'arxivaffiliation': 2,
+                      'arxivcorrespondingauthor': 2,
                      'jnlPage': 2, 'jnlDoiYr': 2, 'doival': 1, 'articletitt': 1, 'corresp': 1,
                      'lefttitle': 1, 'righttitle': 1, 'facilities': 1, 'software': 1, 'setstretch': 1,
                      'address': 1, 'authornote': 1, 'authornotemark': 1, 'Description': 1,
-                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
+                     'ccsdesc': 1, 'extrafootertext': 1, 'blfootnote': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -91,7 +95,7 @@ def _icml_frontmatter(text: str) -> bool:
         if token.kind == 'command':
             if token.name not in _METADATA:
                 return False
-            title |= token.name == 'icmltitle'
+            title |= token.name in ('icmltitle', 'arxivtitle')
         elif token.kind in ('begin', 'end'):
             if token.name not in _METADATA_ENVS:
                 return False

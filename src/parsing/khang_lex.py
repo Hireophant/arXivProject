@@ -37,6 +37,7 @@ _NO_ARGS = frozenset(('appendix', 'par', 'maketitle', 'centering', 'noindent', '
                       'normalsize', 'scriptsize', 'makeatletter', 'makeatother'))
 _NO_ARGS = _NO_ARGS | frozenset(('tableofcontents','listoffigures','listoftables',
     'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','IEEEtitleabstractindextext','answerYes','answerNo','answerNA','squeezetable','IEEEraisesectionheading'))
+_NO_ARGS = _NO_ARGS | frozenset(('doublespacing', 'sloppy', 'justifying', 'raggedbottom', 'leavevmode'))
 _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','textsf','textrm',
     'texttt','emph','textnormal','underline','section','subsection','subsubsection','chapter',
     'paragraph','subparagraph','caption','label','ref','eqref','autoref','cref','Cref','cite',
@@ -49,7 +50,7 @@ _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength'
                  'crefalias':2,'startcontents':1,'printcontents':3,
                  'setstretch':1,'facilities':1,'software':1,'jnlPage':2,'jnlDoiYr':2,'doival':1,
                  'articletitt':1,'corresp':1,'lefttitle':1,'righttitle':1,'address':1,'authornote':1,
-                 'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':1,'extrafootertext':1,
+                 'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':2,'extrafootertext':1,
                  'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
                           'DeclareMathOperator','newtheorem','newenvironment','renewenvironment'))

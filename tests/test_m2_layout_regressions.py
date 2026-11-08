@@ -34,6 +34,15 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(publication.export_ready, publication.diagnostics)
         self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
 
+    def test_arxiv_twocolumn_frontmatter_is_excluded_without_losing_body(self):
+        tree, publication = parse_body(
+            r'\twocolumn[\arxivtitle{Paper title}\arxivsetsymbol{equal}{*}'
+            r'\begin{arxivauthorlist}\arxivauthor{A}{equal}\end{arxivauthorlist}'
+            r'\arxivaffiliation{x}{University}\arxivcorrespondingauthor{A}{a@example.org}'
+            r'\arxivkeywords{topic}]\section{Introduction}Body sentence.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
     def test_twocolumn_with_unknown_optional_body_still_needs_review(self):
         tree, publication = parse_body(r'\twocolumn[Important visible prose.]Body sentence.')
         self.assertFalse(publication.export_ready)
@@ -48,6 +57,12 @@ class LayoutRegressions(unittest.TestCase):
     def test_plain_layout_commands_do_not_block_export(self):
         tree, publication = parse_body(
             r'\flushbottom\ninept\twocolumn Body sentence.\onecolumn')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
+    def test_spacing_and_alignment_declarations_keep_following_prose(self):
+        tree, publication = parse_body(
+            r'\doublespacing\sloppy\justifying\raggedbottom\leavevmode Body sentence.')
         self.assertTrue(publication.export_ready, publication.diagnostics)
         self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
 
