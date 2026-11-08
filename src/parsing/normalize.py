@@ -19,7 +19,8 @@ from .khang_macros import Declarations
 
 _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor',
                     'citeyear', 'citeyearpar', 'Citep', 'Citet', 'Cite', 'nocite',
-                    'autocite', 'parencite', 'textcite', 'footcite', 'smartcite'))
+                    'autocite', 'parencite', 'textcite', 'footcite', 'smartcite',
+                    'citetalias', 'citepalias', 'citenum', 'citeonline', 'onlinecite'))
 _WRAPPERS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
                        'textnormal', 'textup', 'textsl', 'underline', 'mbox'))
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z])')
@@ -28,7 +29,8 @@ _END = re.compile(r'\\end\{([^}]+)\}')
 _LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate|compactitem|compactenum)\}|\\item\b')
 _MATH_ENVS = {'equation', 'equation*', 'displaymath', 'align', 'align*',
               'gather', 'gather*', 'eqnarray', 'eqnarray*', 'multline', 'multline*',
-              'alignat', 'alignat*', 'flalign', 'flalign*'}
+              'alignat', 'alignat*', 'flalign', 'flalign*', 'numcases', 'subcases'}
+_TRANSPARENT_WRAP = re.compile(r'\\(?:begin|end)\{(?:center|flushleft|flushright|sloppypar|minipage)\}|\\(?:centering|raggedright|raggedleft)\b')
 
 
 def _balanced(text: str, start: int, opener: str = '{', closer: str = '}') -> int:
@@ -259,12 +261,23 @@ def _content_tokens(text: str) -> list[tuple[str,str]]:
             closing = '\\end{'+env.group(1)+'}'
             end = _environment_end(text,env.end(),env.group(1))
             end += len(closing);protected(text[i:end]);i = end;continue
+        tw = _TRANSPARENT_WRAP.match(text,i)
+        if tw:
+            prose.append(' ')
+            i = tw.end();continue
         wrapper = _LIST_WRAPPER.match(text,i)
         if wrapper:
             # List boundaries separate fragments even without source whitespace:
             # \end{itemize}After. must not compare as Inner.After.
             prose.append(' ')
-            i = wrapper.end();continue
+            i = wrapper.end()
+            if wrapper.group().startswith('\\begin'):
+                p = _skip_space(text, i)
+                if p < len(text) and text[p] == '[':
+                    opt_end = _balanced(text, p, '[', ']')
+                    if _layout_list_options(text[p+1:opt_end-1]):
+                        i = opt_end
+            continue
         match = _COMMAND.match(text,i)
         if match:
             prose.append(match.group());i = match.end();continue
@@ -284,7 +297,7 @@ def _unsupported_cites(text: str) -> list[str]:
         match = _COMMAND.match(text,i)
         if match:
             name = match.group(1)
-            if 'cite' in name.lower() and name not in _CITES: names.append(name)
+            if re.search(r'(?:^|auto|paren|text|foot|smart|online|no|super)cite', name.lower()) and name not in _CITES and 'compsoc' not in name.lower(): names.append(name)
             i = match.end()
         else: i += 1
     return names
@@ -298,9 +311,13 @@ def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliogra
     Không tự gộp entry; chỉ dùng UnifiedBibliography của Nguyên.
     """
     parts, cursor = [], 0
+    lower_map = {(v, k.casefold()): tgt for (v, k), tgt in bibliography.key_map.items()}
+    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries}
     for start, end, keys in _citation_spans(text):
         parts.extend((text[cursor:start], '{'+','.join(
-            bibliography.key_map.get((version, key), key) for key in keys)+'}'))
+            bibliography.key_map.get((version, key),
+                lower_map.get((version, key.casefold()),
+                    canonical_lower.get(key.casefold(), key))) for key in keys)+'}'))
         cursor = end
     parts.append(text[cursor:])
     return ''.join(parts)
@@ -387,7 +404,11 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
         if node.kind == 'itemize':
             if any(c.kind != 'item' for c in fragments): raise ValueError('Non-item in itemize')
             wrapper = 'enumerate' if node.subtype in ('enumerate', 'compactenum') else 'itemize'
-            content = f'\\begin{{{wrapper}}}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
+            opt = ''
+            opt_m = re.match(r'\\begin\{[^}]+\}\s*(\[[^\]]*\])', node.content)
+            if opt_m and not _layout_list_options(opt_m.group(1)[1:-1]):
+                opt = opt_m.group(1)
+            content = f'\\begin{{{wrapper}}}{opt}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
         else:
             parts = []
             for offset, child in enumerate(fragments):
@@ -431,6 +452,8 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             if diagnostic not in diagnostics: diagnostics.append(deepcopy(diagnostic))
     nodes = []
     canonical = {entry.citation_key for entry in bibliography.entries}
+    canonical_lower = {entry.citation_key.casefold(): entry.citation_key for entry in bibliography.entries}
+    key_map_lower = {(v, k.casefold()): tgt for (v, k), tgt in rewrite_bibliography.key_map.items()}
     for node in tree.nodes:
         def report(code: str, message: str) -> None:
             span = node.source_spans[0] if node.source_spans else None
@@ -446,7 +469,10 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             for _, _, keys in _citation_spans(node.content):
                 for key in keys:
                     if key == '*': continue
-                    if (tree.version,key) not in rewrite_bibliography.key_map and key not in canonical:
+                    if ((tree.version, key) not in rewrite_bibliography.key_map
+                            and key not in canonical
+                            and (tree.version, key.casefold()) not in key_map_lower
+                            and key.casefold() not in canonical_lower):
                         report('CITATION_UNRESOLVED', f'Unresolved citation {key!r} in {node.local_id}')
             # Unsupported cite families are preserved and explicitly need review.
             if _unsupported_cites(node.content): report('UNSUPPORTED_CONTENT', 'Unsupported citation command')

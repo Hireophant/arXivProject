@@ -1,7 +1,10 @@
 """Distilled list failures found in the supplied prepared Danh2 snapshot."""
 import unittest
 
-from m2_support.fixtures import make_gathered
+try:
+    from tests.m2_support.fixtures import make_gathered
+except ImportError:
+    from m2_support.fixtures import make_gathered
 from src.parsing.contracts import ParseConfig, SourceSpan, UnifiedBibliography
 from src.parsing.hierarchy import parse_version
 from src.parsing.normalize import normalize_tree
@@ -155,6 +158,42 @@ class RealListRegressions(unittest.TestCase):
             r'\begin{enumerate}\setcounter{enumi}{4}\item Fifth.\end{enumerate}')
         self.assertFalse(publication.export_ready)
         self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+
+    def test_tcolorbox_and_ieee_environments_parsed_transparently(self):
+        _, _, normalized, publication = parse_list(
+            r'\begin{tcolorbox}[colback=white]\section{Boxed}Inside box.\end{tcolorbox}'
+        )
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertIn('Boxed', [n.content for n in normalized.nodes if n.kind == 'heading'])
+        self.assertIn('Inside box.', [n.content for n in normalized.nodes if n.kind == 'sentence'])
+
+    def test_numcases_parsed_as_math_formula(self):
+        _, _, normalized, publication = parse_list(
+            r'\begin{numcases}{f(x)=}1 & x > 0\\0 & otherwise\end{numcases}'
+        )
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any(n.kind == 'block_formula' for n in normalized.nodes))
+
+    def test_layout_declaration_in_body_emits_warning_not_error(self):
+        _, _, normalized, publication = parse_list(
+            r'\renewcommand{\arraystretch}{1.2}\begin{itemize}\item Table item.\end{itemize}'
+        )
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any(d.code == 'LAYOUT_PRESERVED' and d.severity == 'warning' for d in publication.diagnostics))
+
+    def test_unbraced_control_sequence_in_renewcommand_emits_warning_not_error(self):
+        _, _, normalized, publication = parse_list(
+            r'\renewcommand\thesection{\Alph{section}}\section{Main}Body text.'
+        )
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any(d.code == 'LAYOUT_PRESERVED' and d.severity == 'warning' for d in publication.diagnostics))
+
+    def test_greek_letters_and_strip_teaser_in_document(self):
+        _, _, normalized, publication = parse_list(
+            r'\begin{strip}\centering Teaser figure.\end{strip}\section{Intro}We evaluate parameter $\alpha$ and \gamma.'
+        )
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any(n.kind == 'figure' for n in normalized.nodes))
 
 
 if __name__=='__main__':

@@ -19,10 +19,10 @@ from .sentences import _sentence_ranges
 
 _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
              'subsubsection': 3, 'paragraph': 4, 'subparagraph': 5}
-_HEADINGS.update({'acknowledgments': 1, 'acknowledgements': 1})
+_HEADINGS.update({'acknowledgments': 1, 'acknowledgements': 1, 'acks': 1})
 _LISTS = frozenset(('itemize', 'enumerate', 'description', 'compactitem', 'compactenum'))
 _FLOATS = FLOAT_ENVS
-_METADATA_ENVS = frozenset(('icmlauthorlist',))
+_METADATA_ENVS = frozenset(('icmlauthorlist', 'CCSXML'))
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
                           'abstract', 'proof', 'theorem', 'lemma', 'proposition',
                           'corollary', 'definition', 'remark', 'example', 'claim',
@@ -31,6 +31,7 @@ _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotati
 _TRANSPARENT = _TRANSPARENT | frozenset(('minipage','sloppypar','centering','widetext',
     'frontmatter','titlepage','samepage','multicols','ack','acks','acknowledgement',
     'IEEEkeywords','keywords','keyword','highlights','credits'))
+_TRANSPARENT = _TRANSPARENT | frozenset(('tcolorbox', 'tcblisting', 'rqbox', 'attackerbox', 'classbox', 'tbox', 'mybox', 'strip', 'IEEEbiography', 'IEEEbiographynophoto', 'IEEEproof', 'subappendices', 'adjustwidth', 'contribution', 'restatable', 'outline', 'suppinfo', 'cotbox', 'defenderbox', 'assumption', 'mycomment', 'small', 'footnotesize', 'scriptsize', 'tiny', 'large', 'Large', 'normalsize'))
 _METADATA = frozenset(('label', 'bibliography', 'bibliographystyle', 'addbibresource',
                        'printbibliography', 'nocite', 'maketitle', 'tableofcontents',
                        'listoffigures', 'listoftables', 'appendix', 'appendices', 'newpage',
@@ -44,8 +45,14 @@ _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
 _METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
     'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
+_METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'tikzset',
+    '\\', 'vskip', 'hskip', 'hrule', 'flushleft', 'icmltitlerunning', 'icmlauthorrunning', 'icmlEqualContribution', 'setstretch', 'facilities', 'software', 'lefttitle', 'righttitle', 'jnlPage', 'jnlDoiYr', 'doival', 'articletitt', 'corresp', 'address', 'arxivauthor', 'extrafootertext', 'authornote', 'authornotemark', 'Description', 'ccsdesc', 'fancyhf', 'fancyhead', 'fancyfoot', 'onecolumngrid', 'twocolumngrid', 'makeatletter', 'makeatother', 'ifCLASSOPTIONcaptionsoff', 'ifCLASSOPTIONcompsoc', 'iffalse', 'iftrue', 'blfootnote', 'fi', 'else', 'maketitlesupplementary', 'IEEEdisplaynontitleabstractindextext', 'IEEEtitleabstractindextext', 'setlength', 'squeezetable', 'IEEEcompsocitemizethanks', 'IEEEcompsocthanksitem', 'IEEEraisesectionheading', 'addtocounter'))
 _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
-                     'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2}
+                     'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2, 'icmlEqualContribution': 0,
+                     'jnlPage': 2, 'jnlDoiYr': 2, 'doival': 1, 'articletitt': 1, 'corresp': 1,
+                     'lefttitle': 1, 'righttitle': 1, 'facilities': 1, 'software': 1, 'setstretch': 1,
+                     'address': 1, 'authornote': 1, 'authornotemark': 1, 'Description': 1,
+                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'IEEEtitleabstractindextext': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'IEEEraisesectionheading': 1, 'addtocounter': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -61,6 +68,12 @@ _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'te
     'index', 'hypertarget', 'hyperref', 'newline', 'linebreak'))
 _PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('textup','textsl','title','author','date',
     'affiliation','affil','email','altaffiliation','ead','keywords','keyword','thanks','qed'))
+_PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('citetalias', 'citepalias', 'citenum', 'citeonline', 'onlinecite', 'bf', 'it', 'rm', 'sf', 'tt', 'sc', 'sl', 'em', 'cal', 'bm', 'subref', 'SI', 'si', 'num', 'ang', 'romannumeral', 'Roman', 'roman', 'IEEEPARstart', 'big', 'Big', 'bigg', 'Bigg', 'overline', 'underline', 'captionof', 'sep', 'proof', 'enquote', 'Msun', 'AA', 'circled',
+    'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta', 'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'varpi', 'rho', 'varrho', 'sigma', 'varsigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega',
+    'degree', 'textless', 'textgreater', 'yrcite', 'phantomsection', 'farcs', 'mypar', 'Paragraph', 'looseness', 'slash', 'sout', 'eg', 'ie', 'cf', 'etc', 'vs', 'etal', 'onedot', 'Eg', 'Ie', 'Etal', 'answerYes', 'answerNo', 'answerNA'))
+_LAYOUT_DECLARATION_TARGETS = frozenset(('arraystretch', 'theadfont', 'multirowsetup', 'thefootnote', 'baselinestretch', 'tabcolsep', 'extrarowheight', 'abovecaptionskip', 'belowcaptionskip',
+    'thesection', 'thesubsection', 'thesubsubsection', 'theparagraph', 'thesubparagraph', 'thefigure', 'thetable', 'theequation', 'thepage', 'thealgorithm', 'theHalgorithm', 'theHsection', 'theHfigure', 'theHtable', 'theHequation',
+    'parindent', 'bibindent', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
 _REF_TITLES = frozenset(('references', 'bibliography', 'literature cited', r'\refname', r'\bibname'))
 
 
@@ -266,6 +279,22 @@ class _Parser:
             else:
                 if after <= self.tokens[self.pairs[i]].start:
                     self.cjk_body_starts[t.start] = after
+        self.restatable_macros = set()
+        for i,t in enumerate(self.tokens):
+            if t.kind != 'begin' or t.name != 'restatable' or i not in self.pairs:
+                continue
+            groups = []
+            j = i + 1
+            while j < len(self.tokens) and len(groups) < 2:
+                tj = self.tokens[j]
+                if tj.kind == 'group':
+                    raw_grp = self.text[tj.start+1:tj.end-1].strip()
+                    groups.append(raw_grp)
+                elif tj.kind != 'text' or self.text[tj.start:tj.end].strip():
+                    break
+                j += 1
+            if len(groups) == 2 and groups[1].isidentifier():
+                self.restatable_macros.add(groups[1])
         self.mask = []
         leaf_end = 0
         metadata_end = 0
@@ -360,13 +389,26 @@ class _Parser:
     def check_prose_token(self, t: Token) -> None:
         """Apply the same supported-command policy to prose and explicit labels."""
         if t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
-            if self.declared.inline(t.name):
+            if t.name in self.declared.environments:
+                self.report(t, 'Declared environment command \\' + t.name + ' retained in prose',
+                            'MACRO_PRESERVED', severity='warning')
+            elif self.declared.inline(t.name):
                 self.report(t,'Declared inline macro \\'+t.name+' retained with its raw arguments',
                             'MACRO_PRESERVED',severity='warning')
+            elif t.name in self.restatable_macros:
+                self.report(t, 'Restatable theorem command \\' + t.name + ' retained in prose',
+                            'MACRO_PRESERVED', severity='warning')
             else:
                 self.report(t,'Unexpanded command \\'+t.name+'; raw arguments retained')
         elif t.kind=='declaration':
-            self.report(t,'Body-local macro definition retained in source; dynamic scope needs review')
+            raw = self.text[slice(*t.argument)] if t.argument else ''
+            target_name = raw.lstrip('\\').strip('{ }\\')
+            if target_name in _LAYOUT_DECLARATION_TARGETS:
+                self.report(t, 'Layout declaration \\' + target_name + ' retained in source; spacing needs normalization', 'LAYOUT_PRESERVED', severity='warning')
+            elif target_name and self.declared.inline(target_name):
+                self.report(t, 'Declared inline macro \\' + target_name + ' retained in source', 'MACRO_PRESERVED', severity='warning')
+            else:
+                self.report(t,'Body-local macro definition retained in source; dynamic scope needs review')
 
     def body(self, lo: int, hi: int, parent: str, *, headings: bool = True) -> None:
         i = bisect_right(self.starts,lo-1)

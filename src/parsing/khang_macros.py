@@ -31,7 +31,11 @@ _INLINE = frozenset(('textbf','textit','textup','textsl','textsc','textsf','text
     'neq','sim','approx','equiv','in','notin','subset','subseteq','supset','cup','cap',
     'emptyset','to','mapsto','rightarrow','Rightarrow','quad','qquad','hspace','vspace',
     'ref','eqref','autoref','cref','Cref','cite','citep','citet','url','href','path',
-    'textcolor','color','xspace','LaTeX','TeX','textsuperscript','textsubscript'))
+    'textcolor','color','xspace','LaTeX','TeX','textsuperscript','textsubscript',
+    'bf','it','rm','sf','tt','sc','sl','em','cal','mit','bfseries','itshape','scshape',
+    'rmfamily','sffamily','ttfamily','slshape','bm','SI','si','num','ang','subref',
+    'tiny','scriptsize','footnotesize','small','normalsize','large','Large','LARGE','huge','Huge',
+    'big','Big','bigg','Bigg','enquote','Msun','AA','circled','makebox','linewidth','textwidth','columnwidth','includegraphics','keepaspectratio','fill','vfill','hfill'))
 _NESTED_MATH_ENVS = frozenset(('aligned', 'alignedat', 'gathered', 'split'))
 
 
@@ -175,9 +179,7 @@ def declarations(text: str) -> Declarations:
                     if not count.isdigit() or not 0<=int(count)<=9: continue
                     arity=int(count)
                     cursor=_space(text,cursor)
-                    if cursor<len(text) and text[cursor]=='[':
-                        # Optional defaults are kept opaque; do not infer call arity.
-                        continue
+                    if cursor<len(text) and text[cursor]=='[': continue
                 body,end=_group(text,cursor)
                 result.bodies[name]=body;result.arities[name]=arity
             result.ranges.append((token.start,end));covered=end

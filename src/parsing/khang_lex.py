@@ -24,19 +24,20 @@ _LIST_LAYOUT_KEYS = frozenset(('itemindent','labelindent','labelwidth','labelsep
 LITERAL_ENVS = frozenset(('verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment'))
 MATH_ENVS = frozenset(('equation', 'equation*', 'displaymath', 'align', 'align*',
                        'alignat', 'alignat*', 'gather', 'gather*', 'multline', 'multline*',
-                       'eqnarray', 'eqnarray*', 'flalign', 'flalign*', 'math'))
+                       'eqnarray', 'eqnarray*', 'flalign', 'flalign*', 'math', 'numcases', 'subcases'))
 FLOAT_ENVS = frozenset(('figure','figure*','table','table*','tabular','tabular*','longtable',
     'Figure','deluxetable','deluxetable*','tabularx','tabularx*','tabulary','sidewaystable',
     'sidewaystable*','sidewaysfigure','wrapfigure','wraptable','algorithm','algorithm*',
-    'algorithm2e','algorithmic','algorithmicx','tikzpicture','tikzcd'))
+    'algorithm2e','algorithmic','algorithmicx','tikzpicture','tikzcd','strip','teaserfigure','tocentry','longtblr','tblr'))
 _HEADINGS = frozenset(('part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph'))
 _NO_ARGS = frozenset(('appendix', 'par', 'maketitle', 'centering', 'noindent', 'newpage',
                       'clearpage', 'smallskip', 'medskip', 'bigskip', 'hfill', 'vfill',
                       'relax', 'protect', 'bfseries', 'itshape', 'rmfamily', 'sffamily',
                       'ttfamily', 'small', 'large', 'Large', 'tiny', 'footnotesize',
-                      'normalsize', 'scriptsize', 'else', 'fi'))
+                      'normalsize', 'scriptsize', 'else', 'fi', 'makeatletter', 'makeatother',
+                      'ifCLASSOPTIONcaptionsoff', 'ifCLASSOPTIONcompsoc', 'iffalse', 'iftrue'))
 _NO_ARGS = _NO_ARGS | frozenset(('tableofcontents','listoffigures','listoftables',
-    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection'))
+    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','answerYes','answerNo','answerNA','squeezetable'))
 _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','textsf','textrm',
     'texttt','emph','textnormal','underline','section','subsection','subsubsection','chapter',
     'paragraph','subparagraph','caption','label','ref','eqref','autoref','cref','Cref','cite',
@@ -45,14 +46,18 @@ _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','te
     'thanks','bibliography','bibliographystyle','bibitem','ensuremath','sqrt','mathrm','mathbf',
     'mathcal','mathbb','text','operatorname','hat','bar','tilde','vec','dot','ddot')}
 _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength':2,
-                 'addtolength':2,'setcounter':2,'addtocounter':2,'includegraphics':1,'addcontentsline':3})
+                 'addtolength':2,'setcounter':2,'addtocounter':2,'includegraphics':1,'addcontentsline':3,
+                 'setstretch':1,'facilities':1,'software':1,'jnlPage':2,'jnlDoiYr':2,'doival':1,
+                 'articletitt':1,'corresp':1,'lefttitle':1,'righttitle':1,'address':1,'authornote':1,
+                 'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':1,'extrafootertext':1,
+                 'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'IEEEtitleabstractindextext':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
                           'DeclareMathOperator','newtheorem','newenvironment','renewenvironment'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
     'footnote','footnotetext','author','title','lstinline'))
-_OPTIONAL = _OPTIONAL | frozenset(('printbibliography','addbibresource','documentclass'))
+_OPTIONAL = _OPTIONAL | frozenset(('printbibliography','addbibresource','documentclass','answerYes','answerNo','answerNA','acks'))
 
 
 @dataclass(frozen=True)
@@ -182,9 +187,22 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                     p=_argument_space(text,end)
                     target=_COMMAND.match(text,p)
                     opening=text.find('{',target.end()) if target else -1
+                    arg=(target.start(1), target.end(1)) if target else None
                     if opening>=0:
                         end,ok=group_end(text,opening)
-                        token=Token('declaration',i,end,name,malformed=not ok)
+                        token=Token('declaration',i,end,name,argument=arg,malformed=not ok)
+                    else:
+                        token=Token('declaration',i,end,name,argument=arg,malformed=True)
+                elif name == 'let':
+                    p=_argument_space(text,end)
+                    target=_COMMAND.match(text,p)
+                    arg=(target.start(1), target.end(1)) if target else None
+                    if target:
+                        p2=_argument_space(text,target.end())
+                        if p2<len(text) and text[p2]=='=': p2=_argument_space(text,p2+1)
+                        src=_COMMAND.match(text,p2)
+                        end=src.end() if src else target.end()
+                        token=Token('declaration',i,end,name,argument=arg,malformed=src is None)
                     else:
                         token=Token('declaration',i,end,name,malformed=True)
                 elif name in ('verb','lstinline'):
@@ -212,7 +230,16 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                     count = 0
                     while count < limit:
                         p = _argument_space(text,end)
-                        if p >= len(text) or text[p] not in ('{', '['):
+                        if p >= len(text):
+                            break
+                        if name in _DECLARATIONS and count == 0 and text[p] == '\\':
+                            m = _COMMAND.match(text, p)
+                            if m:
+                                if argument is None: argument = (m.start(1), m.end(1))
+                                end = m.end()
+                                count += 1
+                                continue
+                        if text[p] not in ('{', '['):
                             break
                         if text[p]=='[' and name not in _OPTIONAL:
                             break
@@ -231,16 +258,19 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                             break
                     if name in ('begin', 'end') and argument is not None:
                         env = text[argument[0]:argument[1]].strip()
-                        if name=='begin' and env in ('itemize','enumerate','description','minipage'):
+                        if name=='begin' and env in ('itemize','enumerate','description','compactitem','compactenum','minipage',
+                                                     'tcolorbox','tcblisting','strip','wrapfigure','wraptable',
+                                                     'adjustwidth','IEEEbiography','IEEEbiographynophoto','longtblr','tblr'):
                             p=_argument_space(text,end)
                             if p<len(text) and text[p]=='[':
                                 end,ok=group_end(text,p,'[',']')
                                 malformed=malformed or not ok
-                            if env=='minipage':
-                                p=_argument_space(text,end)
-                                if p<len(text) and text[p]=='{':
-                                    end,ok=group_end(text,p)
-                                    malformed=malformed or not ok
+                            if env in ('minipage','IEEEbiography','IEEEbiographynophoto','restatable','longtblr','tblr'):
+                                for _ in range(2 if env == 'restatable' else 1):
+                                    p=_argument_space(text,end)
+                                    if p<len(text) and text[p]=='{':
+                                        end,ok=group_end(text,p)
+                                        malformed=malformed or not ok
                         if name == 'begin' and env in LITERAL_ENVS:
                             closing = '\\end{' + env + '}'
                             stop = text.find(closing, end)

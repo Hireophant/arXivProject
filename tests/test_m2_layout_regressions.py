@@ -1,7 +1,10 @@
 """Distilled layout/frontmatter cases from the Nguyen1 100-paper pilot."""
 import unittest
 
-from m2_support.fixtures import make_gathered
+try:
+    from tests.m2_support.fixtures import make_gathered
+except ImportError:
+    from m2_support.fixtures import make_gathered
 from src.parsing.content_dedup import assemble_publication
 from src.parsing.contracts import ParseConfig, SourceSpan, UnifiedBibliography
 from src.parsing.hierarchy import parse_version

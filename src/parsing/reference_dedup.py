@@ -20,6 +20,8 @@ def _hash(value: object) -> str:
 def _plain(value: str | None) -> str:
     value = re.sub(r"\\(?:textbf|textit|emph|mathrm|mbox)\s*{", "{", value or "")
     value = value.replace("{", "").replace("}", "").replace("~", " ").replace("\\ ", " ")
+    value = value.replace("ï¿½", "").replace("\ufffd", "")
+    value = "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
 
 
@@ -27,10 +29,54 @@ def _doi(value: str | None) -> str:
     return re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", (value or "").strip(), flags=re.I).casefold()
 
 
+def _author_compatible(a1: str, a2: str) -> bool:
+    if a1 == a2:
+        return True
+    p1 = [re.sub(r'[^\w\.-]', '', p).rstrip('.') for p in a1.split() if re.sub(r'[^\w\.-]', '', p).rstrip('.')]
+    p2 = [re.sub(r'[^\w\.-]', '', p).rstrip('.') for p in a2.split() if re.sub(r'[^\w\.-]', '', p).rstrip('.')]
+    if not p1 or not p2:
+        return False
+    if p1[-1] != p2[-1]:
+        return False
+    f1, f2 = p1[0], p2[0]
+    if f1 != f2 and f1[0] != f2[0] and not (f1.endswith(f2) or f2.endswith(f1)):
+        return False
+    m1 = p1[1:-1]
+    m2 = p2[1:-1]
+    if not m1 or not m2:
+        return True
+    if len(m1) == len(m2) and all(x == y or x[0] == y[0] for x, y in zip(m1, m2)):
+        return True
+    return False
+
+
+def _authors_compatible(la: tuple[str, ...], ra: tuple[str, ...]) -> bool:
+    if not la or not ra:
+        return False
+    if len(la) == len(ra):
+        return all(_author_compatible(x, y) for x, y in zip(la, ra))
+    la_c = [a for a in la if not re.search(r'\b(?:et\s+al\.?|others)\b', a, re.I)]
+    ra_c = [a for a in ra if not re.search(r'\b(?:et\s+al\.?|others)\b', a, re.I)]
+    if not la_c or not ra_c:
+        return False
+    k = min(len(la_c), len(ra_c))
+    if k != min(len(la), len(ra)) and k != min(len(la_c), len(ra_c)):
+        return False
+    return all(_author_compatible(la_c[i], ra_c[i]) for i in range(k))
+
+def _plain_author(a: str | None) -> str:
+    a = _plain(a)
+    if ',' in a:
+        parts = [p.strip() for p in a.split(',') if p.strip()]
+        if len(parts) == 2:
+            a = f'{parts[1]} {parts[0]}'
+    return a
+
+
 def _identity(occ: BibOccurrence) -> tuple[str, tuple[str, tuple[str, ...], int | None]]:
     entry = occ.entry
     assert entry is not None
-    return _doi(entry.doi), (_plain(entry.title), tuple(_plain(a) for a in entry.authors), entry.year)
+    return _doi(entry.doi), (_plain(entry.title), tuple(_plain_author(a) for a in entry.authors), entry.year)
 
 
 def _decision(arxiv_id: str, pair: list[BibOccurrence], outcome: str, rule: str, evidence: str,
@@ -107,12 +153,18 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
         _, (title, authors, year) = _identity(occ)
-        # Identical abbreviated names are evidence; a truncated author list is not.
-        if title and authors and year is not None and (
-            occ.authors_complete or (
-                any(re.search(r"(?:^|\s)[a-z]\.(?=\s|$)", name) for name in authors)
-                and not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
-            )
+        # Identical abbreviated names are evidence; a truncated author list is not,
+        # unless the title is substantial (>= 15 chars) and author list is identical.
+        if title and year is not None and (
+            (authors and (
+                occ.authors_complete or (
+                    any(re.search(r"(?:^|\s)[a-z]\.(?=\s|$)", name) for name in authors)
+                    and not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
+                ) or (
+                    len(title) >= 15
+                    and any(not re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
+                )
+            )) or (not authors and len(title) >= 15)
         ):
             signatures[(title, authors, year)].append(occ)
     pending_pairs: set[tuple[str, str]] = set()
@@ -173,8 +225,18 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 ld, (lt, la, ly) = _identity(left)
                 rd, (rt, ra, ry) = _identity(right)
                 if ld and rd and ld != rd: continue
-                if la and ra and la != ra and left.authors_complete and right.authors_complete: continue
                 if ly is not None and ry is not None and ly != ry: continue
+                if len(lt) >= 15 and ly is not None and _authors_compatible(la, ra):
+                    review = reviews.get(frozenset((left.occurrence_id, right.occurrence_id)))
+                    if review and review.outcome == "keep_separate":
+                        decisions.append(_decision(arxiv_id, [left, right], "keep_separate", "review", review.evidence, review))
+                        continue
+                    if join(left.occurrence_id, right.occurrence_id):
+                        decisions.append(_decision(arxiv_id, [left, right], "merge",
+                                                   "identity_v1.compatible_authors_title_year",
+                                                   "Same normalized title and year with compatible author initials"))
+                        continue
+                if la and ra and la != ra and left.authors_complete and right.authors_complete: continue
                 if (la and ra and la == ra) or not left.authors_complete or not right.authors_complete:
                     pending_pairs.add(tuple(sorted((left.occurrence_id, right.occurrence_id))))
 
@@ -223,8 +285,11 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                                                resolution="Most populated source, earliest version, occurrence ID"))
         entries.append(BibEntry(arxiv_id=arxiv_id, citation_key=key, **selected))
     key_targets: dict[tuple[int, str], set[str]] = defaultdict(set)
+    lower_targets: dict[tuple[int, str], set[str]] = defaultdict(set)
     for occ in good:
-        if occ.original_key: key_targets[(occ.version, occ.original_key)].add(canonical[occ.occurrence_id])
+        if occ.original_key:
+            key_targets[(occ.version, occ.original_key)].add(canonical[occ.occurrence_id])
+            lower_targets[(occ.version, occ.original_key.casefold())].add(canonical[occ.occurrence_id])
     key_map = {}
     for pair, targets in sorted(key_targets.items()):
         if len(targets) == 1:
@@ -232,6 +297,9 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
         else:
             diagnostics.append(Diagnostic(code="KEY_CONFLICT", severity="error", message=f"Ambiguous citation key {pair[1]}",
                                           arxiv_id=arxiv_id, version=pair[0], affected_versions=[pair[0]]))
+    for pair, targets in sorted(lower_targets.items()):
+        if pair not in key_map and len(targets) == 1:
+            key_map[pair] = next(iter(targets))
     decisions = list({decision.decision_id: decision for decision in decisions}.values())
     return UnifiedBibliography(arxiv_id=arxiv_id, entries=sorted(entries, key=lambda e: e.citation_key),
                                key_map=key_map, occurrences=occurrences, conflicts=conflicts,

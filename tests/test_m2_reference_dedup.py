@@ -174,6 +174,31 @@ class ReferenceDedupTests(unittest.TestCase):
         self.assertEqual({row.version for row in publication.hierarchy
                           if row.element_id == cited[0].element_id}, {1, 2})
 
+    def test_truncated_author_list_prefix_merges_with_complete_list(self):
+        a = occurrence(1, "a", title="Substantial Paper Title For Deduplication", year=2024,
+                       authors=["First Author", "Second Author", "others"], complete=False)
+        b = occurrence(2, "b", title="Substantial Paper Title For Deduplication", year=2024,
+                       authors=["First Author", "Second Author", "Third Author", "Fourth Author"], complete=True)
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 1)
+        self.assertEqual(len(result.diagnostics), 0)
+
+    def test_accent_variation_in_author_names_merges(self):
+        a = occurrence(1, "a", title="Another Substantial Paper Title For Testing", year=2025,
+                       authors=["Alvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
+        b = occurrence(2, "b", title="Another Substantial Paper Title For Testing", year=2025,
+                       authors=["Álvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 1)
+        self.assertEqual(len(result.diagnostics), 0)
+
+    def test_case_insensitive_citation_rewrite(self):
+        a = occurrence(1, "Podell2023SDXL", title="SDXL Paper", year=2023, authors=["Dustin Podell"])
+        bibliography = unify_entries(PAPER, extracts(a))
+        text = r"See \cite{podell2023sdxl}."
+        rewritten = rewrite_citations(text, version=1, bibliography=bibliography)
+        self.assertEqual(rewritten, r"See \cite{Podell2023SDXL}.")
+
 
 if __name__ == "__main__":
     unittest.main()
