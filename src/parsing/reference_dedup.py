@@ -20,8 +20,6 @@ def _hash(value: object) -> str:
 def _plain(value: str | None) -> str:
     value = re.sub(r"\\(?:textbf|textit|emph|mathrm|mbox)\s*{", "{", value or "")
     value = value.replace("{", "").replace("}", "").replace("~", " ").replace("\\ ", " ")
-    value = value.replace("ï¿½", "").replace("\ufffd", "")
-    value = "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
 
 
@@ -39,30 +37,31 @@ def _author_compatible(a1: str, a2: str) -> bool:
     if p1[-1] != p2[-1]:
         return False
     f1, f2 = p1[0], p2[0]
-    if f1 != f2 and f1[0] != f2[0] and not (f1.endswith(f2) or f2.endswith(f1)):
-        return False
+    if f1 != f2:
+        if len(f1) > 1 and len(f2) > 1:
+            return False
+        if f1[0] != f2[0]:
+            return False
     m1 = p1[1:-1]
     m2 = p2[1:-1]
     if not m1 or not m2:
         return True
-    if len(m1) == len(m2) and all(x == y or x[0] == y[0] for x, y in zip(m1, m2)):
+    if len(m1) == len(m2):
+        for x, y in zip(m1, m2):
+            if x == y:
+                continue
+            if len(x) > 1 and len(y) > 1:
+                return False
+            if x[0] != y[0]:
+                return False
         return True
     return False
 
 
 def _authors_compatible(la: tuple[str, ...], ra: tuple[str, ...]) -> bool:
-    if not la or not ra:
+    if not la or not ra or len(la) != len(ra):
         return False
-    if len(la) == len(ra):
-        return all(_author_compatible(x, y) for x, y in zip(la, ra))
-    la_c = [a for a in la if not re.search(r'\b(?:et\s+al\.?|others)\b', a, re.I)]
-    ra_c = [a for a in ra if not re.search(r'\b(?:et\s+al\.?|others)\b', a, re.I)]
-    if not la_c or not ra_c:
-        return False
-    k = min(len(la_c), len(ra_c))
-    if k != min(len(la), len(ra)) and k != min(len(la_c), len(ra_c)):
-        return False
-    return all(_author_compatible(la_c[i], ra_c[i]) for i in range(k))
+    return all(_author_compatible(x, y) for x, y in zip(la, ra))
 
 def _plain_author(a: str | None) -> str:
     a = _plain(a)
@@ -117,6 +116,10 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 reviews[frozenset(pair)] = review
     parent = {o.occurrence_id: o.occurrence_id for o in good}
     members = {o.occurrence_id: {o.occurrence_id} for o in good}
+    cluster_dois: dict[str, set[str]] = {}
+    for o in good:
+        d = _identity(o)[0]
+        cluster_dois[o.occurrence_id] = {d} if d else set()
     keep_pairs = {pair for pair, review in reviews.items() if review.outcome == "keep_separate"}
 
     def root(identifier: str) -> str:
@@ -124,14 +127,19 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
             identifier = parent[identifier]
         return identifier
 
-    def join(a: str, b: str) -> bool:
+    def join(a: str, b: str, *, force: bool = False) -> bool:
         ra, rb = root(a), root(b)
         if ra == rb: return True
         if any(frozenset((left, right)) in keep_pairs for left in members[ra] for right in members[rb]):
             return False
+        combined_dois = cluster_dois[ra] | cluster_dois[rb]
+        if not force and len(combined_dois) > 1:
+            return False
         if rb < ra: ra, rb = rb, ra
         parent[rb] = ra
         members[ra] |= members.pop(rb)
+        cluster_dois[ra] = combined_dois
+        cluster_dois.pop(rb, None)
         return True
 
     # DOI groups are authoritative. A DOI-less entry may join only one DOI cluster.
@@ -153,20 +161,15 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
         _, (title, authors, year) = _identity(occ)
-        # Identical abbreviated names are evidence; a truncated author list is not,
-        # unless the title is substantial (>= 15 chars) and author list is identical.
-        if title and year is not None and (
-            (authors and (
-                occ.authors_complete or (
-                    any(re.search(r"(?:^|\s)[a-z]\.(?=\s|$)", name) for name in authors)
-                    and not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
-                ) or (
-                    len(title) >= 15
-                    and any(not re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
-                )
-            )) or (not authors and len(title) >= 15)
+        # Identical abbreviated names are evidence; a truncated author list is not.
+        if title and authors and year is not None and (
+            occ.authors_complete or (
+                any(re.search(r"(?:^|\s)[a-z]\.(?=\s|$)", name) for name in authors)
+                and not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
+            )
         ):
-            signatures[(title, authors, year)].append(occ)
+            if not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors):
+                signatures[(title, authors, year)].append(occ)
     pending_pairs: set[tuple[str, str]] = set()
     for group in signatures.values():
         dois = {_identity(o)[0] for o in group if _identity(o)[0]}
@@ -210,7 +213,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
         if len(dois) > 1 and not combined.issubset(set(review.occurrence_ids)):
             pending_pairs.add(tuple(sorted(pair)))
             continue
-        if join(left.occurrence_id, right.occurrence_id):
+        if join(left.occurrence_id, right.occurrence_id, force=True):
             decisions.append(_decision(arxiv_id, [left, right], review.outcome, "review", review.evidence, review))
 
     # Missing year or incomplete authors can be reviewed, but never merged by key alone.
@@ -225,19 +228,9 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 ld, (lt, la, ly) = _identity(left)
                 rd, (rt, ra, ry) = _identity(right)
                 if ld and rd and ld != rd: continue
-                if ly is not None and ry is not None and ly != ry: continue
-                if len(lt) >= 15 and ly is not None and _authors_compatible(la, ra):
-                    review = reviews.get(frozenset((left.occurrence_id, right.occurrence_id)))
-                    if review and review.outcome == "keep_separate":
-                        decisions.append(_decision(arxiv_id, [left, right], "keep_separate", "review", review.evidence, review))
-                        continue
-                    if join(left.occurrence_id, right.occurrence_id):
-                        decisions.append(_decision(arxiv_id, [left, right], "merge",
-                                                   "identity_v1.compatible_authors_title_year",
-                                                   "Same normalized title and year with compatible author initials"))
-                        continue
                 if la and ra and la != ra and left.authors_complete and right.authors_complete: continue
-                if (la and ra and la == ra) or not left.authors_complete or not right.authors_complete:
+                if ly is not None and ry is not None and ly != ry: continue
+                if (la and ra and la == ra) or not left.authors_complete or not right.authors_complete or not la or not ra:
                     pending_pairs.add(tuple(sorted((left.occurrence_id, right.occurrence_id))))
 
     for ids in sorted(pending_pairs):

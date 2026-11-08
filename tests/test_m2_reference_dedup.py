@@ -174,23 +174,54 @@ class ReferenceDedupTests(unittest.TestCase):
         self.assertEqual({row.version for row in publication.hierarchy
                           if row.element_id == cited[0].element_id}, {1, 2})
 
-    def test_truncated_author_list_prefix_merges_with_complete_list(self):
+    def test_truncated_author_list_waits_for_review(self):
         a = occurrence(1, "a", title="Substantial Paper Title For Deduplication", year=2024,
                        authors=["First Author", "Second Author", "others"], complete=False)
         b = occurrence(2, "b", title="Substantial Paper Title For Deduplication", year=2024,
                        authors=["First Author", "Second Author", "Third Author", "Fourth Author"], complete=True)
         result = unify_entries(PAPER, extracts(a, b))
-        self.assertEqual(len(result.entries), 1)
-        self.assertEqual(len(result.diagnostics), 0)
+        self.assertEqual(len(result.entries), 2)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in result.diagnostics])
 
-    def test_accent_variation_in_author_names_merges(self):
+    def test_accent_variation_in_author_names_stays_separate_without_doi(self):
         a = occurrence(1, "a", title="Another Substantial Paper Title For Testing", year=2025,
                        authors=["Alvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
         b = occurrence(2, "b", title="Another Substantial Paper Title For Testing", year=2025,
                        authors=["Álvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
         result = unify_entries(PAPER, extracts(a, b))
-        self.assertEqual(len(result.entries), 1)
+        self.assertEqual(len(result.entries), 2)
         self.assertEqual(len(result.diagnostics), 0)
+
+    def test_transitive_doi_conflict_never_merges_across_distinct_dois(self):
+        a = occurrence(1, "a", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi="10.1000/182")
+        b = occurrence(2, "b", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi=None)
+        c = occurrence(3, "c", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi="10.1000/183")
+        result = unify_entries(PAPER, extracts(a, b, c))
+        self.assertEqual(len(result.entries), 3)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in result.diagnostics])
+        dois = {e.doi for e in result.entries if e.doi}
+        self.assertEqual(dois, {"10.1000/182", "10.1000/183"})
+
+    def test_different_first_names_with_same_initial_never_auto_merge(self):
+        a = occurrence(1, "a", title="Identical Title Different Authors", year=2020,
+                       authors=["John Smith"])
+        b = occurrence(2, "b", title="Identical Title Different Authors", year=2020,
+                       authors=["Jane Smith"])
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+
+    def test_ambiguous_case_insensitive_citation_key_stays_unresolved(self):
+        a = occurrence(1, "Foo", title="Title One", year=2021, authors=["Author One"])
+        b = occurrence(1, "foo", title="Title Two", year=2022, authors=["Author Two"])
+        b.occurrence_id += "-second"
+        ext = BibliographyExtraction(arxiv_id=PAPER, version=1, occurrences=[a, b])
+        bibliography = unify_entries(PAPER, [ext])
+        text = r"See \cite{FOO}."
+        rewritten = rewrite_citations(text, version=1, bibliography=bibliography)
+        self.assertEqual(rewritten, r"See \cite{FOO}.")
 
     def test_case_insensitive_citation_rewrite(self):
         a = occurrence(1, "Podell2023SDXL", title="SDXL Paper", year=2023, authors=["Dustin Podell"])

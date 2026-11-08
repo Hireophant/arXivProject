@@ -66,6 +66,23 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(any('Critical' in n.content for n in tree.nodes if n.kind == 'sentence'))
         self.assertTrue(any('Proof.' in n.content for n in tree.nodes if n.kind == 'sentence'))
 
+    def test_ieee_raise_section_heading_retains_heading_and_level(self):
+        tree, publication = parse_body(r'\IEEEraisesectionheading{\section{Introduction}} Body sentence.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any(n.kind == 'heading' and n.content == 'Introduction' and n.heading_level == 1 for n in tree.nodes))
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
+    def test_tcolorbox_with_title_retains_title_content(self):
+        tree, publication = parse_body(r'\begin{tcolorbox}[title=\textbf{Prompt Title}, colback=white] Box inner text.\end{tcolorbox}')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertTrue(any('Prompt Title' in n.content for n in tree.nodes))
+        self.assertTrue(any('Box inner text.' in n.content for n in tree.nodes))
+
+    def test_unexpanded_conditional_is_not_silently_exported(self):
+        _, publication = parse_body(r'\iffalse Hidden prose.\else Visible prose.\fi')
+        self.assertFalse(publication.export_ready)
+        self.assertTrue(any(d.code == 'UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+
 
 if __name__ == '__main__':
     unittest.main()

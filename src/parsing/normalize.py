@@ -7,7 +7,7 @@ belongs to reference_dedup; this module only consumes its version-specific key m
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import defaultdict, Counter
 from copy import deepcopy
 from dataclasses import replace
 from typing import Iterator
@@ -311,8 +311,13 @@ def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliogra
     Không tự gộp entry; chỉ dùng UnifiedBibliography của Nguyên.
     """
     parts, cursor = [], 0
-    lower_map = {(v, k.casefold()): tgt for (v, k), tgt in bibliography.key_map.items()}
-    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries}
+    lower_map_candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
+    for (v, k), tgt in bibliography.key_map.items():
+        lower_map_candidates[(v, k.casefold())].add(tgt)
+    lower_map = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
+
+    lower_counts = Counter(e.citation_key.casefold() for e in bibliography.entries)
+    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries if lower_counts[e.citation_key.casefold()] == 1}
     for start, end, keys in _citation_spans(text):
         parts.extend((text[cursor:start], '{'+','.join(
             bibliography.key_map.get((version, key),
@@ -452,8 +457,13 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             if diagnostic not in diagnostics: diagnostics.append(deepcopy(diagnostic))
     nodes = []
     canonical = {entry.citation_key for entry in bibliography.entries}
-    canonical_lower = {entry.citation_key.casefold(): entry.citation_key for entry in bibliography.entries}
-    key_map_lower = {(v, k.casefold()): tgt for (v, k), tgt in rewrite_bibliography.key_map.items()}
+    lower_counts = Counter(e.citation_key.casefold() for e in bibliography.entries)
+    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries if lower_counts[e.citation_key.casefold()] == 1}
+
+    lower_map_candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
+    for (v, k), tgt in rewrite_bibliography.key_map.items():
+        lower_map_candidates[(v, k.casefold())].add(tgt)
+    key_map_lower = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
     for node in tree.nodes:
         def report(code: str, message: str) -> None:
             span = node.source_spans[0] if node.source_spans else None

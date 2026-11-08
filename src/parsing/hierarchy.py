@@ -46,13 +46,13 @@ _METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
     'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
 _METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'tikzset',
-    '\\', 'vskip', 'hskip', 'hrule', 'flushleft', 'icmltitlerunning', 'icmlauthorrunning', 'icmlEqualContribution', 'setstretch', 'facilities', 'software', 'lefttitle', 'righttitle', 'jnlPage', 'jnlDoiYr', 'doival', 'articletitt', 'corresp', 'address', 'arxivauthor', 'extrafootertext', 'authornote', 'authornotemark', 'Description', 'ccsdesc', 'fancyhf', 'fancyhead', 'fancyfoot', 'onecolumngrid', 'twocolumngrid', 'makeatletter', 'makeatother', 'ifCLASSOPTIONcaptionsoff', 'ifCLASSOPTIONcompsoc', 'iffalse', 'iftrue', 'blfootnote', 'fi', 'else', 'maketitlesupplementary', 'IEEEdisplaynontitleabstractindextext', 'IEEEtitleabstractindextext', 'setlength', 'squeezetable', 'IEEEcompsocitemizethanks', 'IEEEcompsocthanksitem', 'IEEEraisesectionheading', 'addtocounter'))
+    '\\', 'vskip', 'hskip', 'hrule', 'flushleft', 'icmltitlerunning', 'icmlauthorrunning', 'icmlEqualContribution', 'setstretch', 'facilities', 'software', 'lefttitle', 'righttitle', 'jnlPage', 'jnlDoiYr', 'doival', 'articletitt', 'corresp', 'address', 'arxivauthor', 'extrafootertext', 'authornote', 'authornotemark', 'Description', 'ccsdesc', 'fancyhf', 'fancyhead', 'fancyfoot', 'onecolumngrid', 'twocolumngrid', 'makeatletter', 'makeatother', 'blfootnote', 'maketitlesupplementary', 'IEEEdisplaynontitleabstractindextext', 'IEEEtitleabstractindextext', 'setlength', 'squeezetable', 'IEEEcompsocitemizethanks', 'IEEEcompsocthanksitem', 'IEEEraisesectionheading', 'addtocounter'))
 _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2, 'icmlEqualContribution': 0,
                      'jnlPage': 2, 'jnlDoiYr': 2, 'doival': 1, 'articletitt': 1, 'corresp': 1,
                      'lefttitle': 1, 'righttitle': 1, 'facilities': 1, 'software': 1, 'setstretch': 1,
                      'address': 1, 'authornote': 1, 'authornotemark': 1, 'Description': 1,
-                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'IEEEtitleabstractindextext': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'IEEEraisesectionheading': 1, 'addtocounter': 2}
+                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'IEEEtitleabstractindextext': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -481,6 +481,26 @@ class _Parser:
                     else:
                         if t.name not in _TRANSPARENT and t.name not in self.declared.environments:
                             self.report(t,'Unsupported environment '+t.name+'; raw body retained')
+                        if t.name in ('tcolorbox', 'tcblisting', 'rqbox', 'attackerbox', 'classbox', 'tbox', 'mybox', 'cotbox', 'defenderbox'):
+                            raw_begin = self.text[t.start:t.end]
+                            m = re.search(r'\btitle\s*=\s*', raw_begin)
+                            if m:
+                                pos = m.end()
+                                if pos < len(raw_begin) and raw_begin[pos] == '{':
+                                    depth = 1
+                                    j = pos + 1
+                                    while j < len(raw_begin) and depth > 0:
+                                        if raw_begin[j] == '{': depth += 1
+                                        elif raw_begin[j] == '}': depth -= 1
+                                        j += 1
+                                    title_span = (t.start + pos + 1, t.start + j - 1)
+                                else:
+                                    j = pos
+                                    while j < len(raw_begin) and raw_begin[j] not in (',', ']'):
+                                        j += 1
+                                    title_span = (t.start + pos, t.start + j)
+                                if title_span[1] > title_span[0]:
+                                    self.prose(title_span[0], title_span[1], current())
                         self.body(t.end,inner_end,current(),headings=headings)
                     cursor=stop
                     i=bisect_right(self.starts,cursor-1); continue

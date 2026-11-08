@@ -34,10 +34,9 @@ _NO_ARGS = frozenset(('appendix', 'par', 'maketitle', 'centering', 'noindent', '
                       'clearpage', 'smallskip', 'medskip', 'bigskip', 'hfill', 'vfill',
                       'relax', 'protect', 'bfseries', 'itshape', 'rmfamily', 'sffamily',
                       'ttfamily', 'small', 'large', 'Large', 'tiny', 'footnotesize',
-                      'normalsize', 'scriptsize', 'else', 'fi', 'makeatletter', 'makeatother',
-                      'ifCLASSOPTIONcaptionsoff', 'ifCLASSOPTIONcompsoc', 'iffalse', 'iftrue'))
+                      'normalsize', 'scriptsize', 'makeatletter', 'makeatother'))
 _NO_ARGS = _NO_ARGS | frozenset(('tableofcontents','listoffigures','listoftables',
-    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','answerYes','answerNo','answerNA','squeezetable'))
+    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','answerYes','answerNo','answerNA','squeezetable','IEEEraisesectionheading'))
 _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','textsf','textrm',
     'texttt','emph','textnormal','underline','section','subsection','subsubsection','chapter',
     'paragraph','subparagraph','caption','label','ref','eqref','autoref','cref','Cref','cite',
