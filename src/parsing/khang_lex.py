@@ -121,6 +121,8 @@ def group_end(text: str, start: int, opener: str = '{', closer: str = '}', *, co
 
 def _layout_list_options(options: str) -> bool:
     """Accept only known spacing keys; semantic label/start/resume options need review."""
+    if re.fullmatch(r'\\hspace\{\\setalign\}\s*•', options.strip()):
+        return True  # Decorative bullet used by the prepared compactitem source.
     parts=[];start=i=0
     while i<len(options):
         if options[i] in '{[':

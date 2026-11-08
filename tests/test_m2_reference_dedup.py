@@ -55,6 +55,30 @@ class ReferenceDedupTests(unittest.TestCase):
         result = unify_entries(PAPER, extracts(a, b))
         self.assertEqual(len(result.entries), 1)
 
+    def test_identical_initials_merge_but_truncated_author_lists_wait(self):
+        a = occurrence(1, 'a', authors=['H. P. Almeida', 'C. Nascimento'], complete=False)
+        b = occurrence(2, 'b', authors=['H. P. Almeida', 'C. Nascimento'], complete=False)
+        merged = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(merged.entries), 1)
+        self.assertNotIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in merged.diagnostics])
+
+        a = occurrence(1, 'a', authors=['H. P. Almeida', 'et al.'], complete=False)
+        b = occurrence(2, 'b', authors=['H. P. Almeida', 'et al.'], complete=False)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in pending.diagnostics])
+
+        a = occurrence(1, 'a', authors=['H. P. Almeida'], complete=False)
+        b = occurrence(2, 'b', authors=['Henrique Paulo Almeida'], complete=True)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in pending.diagnostics])
+
+        a = occurrence(1, 'a', authors=['Unknown Author'], complete=False)
+        b = occurrence(2, 'b', authors=['Unknown Author'], complete=False)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+
     def test_three_versions_keep_year_when_last_has_only_doi(self):
         a = occurrence(1, "old", year=2020, title="A study")
         b = occurrence(2, "new", doi="https://doi.org/10.1/x", year=2020, title="A study")

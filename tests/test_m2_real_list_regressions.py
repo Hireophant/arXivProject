@@ -120,6 +120,36 @@ class RealListRegressions(unittest.TestCase):
         self.assertEqual(next(n.content for n in normalized.nodes if n.kind=='itemize'),
                          '\\begin{enumerate}\n\\item {First.}\n\\item {Second.}\n\\end{enumerate}')
 
+    def test_compact_lists_preserve_items_and_order(self):
+        for source, canonical in (('compactitem', 'itemize'), ('compactenum', 'enumerate')):
+            with self.subTest(source=source):
+                _, _, normalized, publication = parse_list(
+                    rf'\begin{{{source}}}\item First.\item Second.\end{{{source}}}')
+                self.assertTrue(publication.export_ready, publication.diagnostics)
+                self.assertEqual(next(n.content for n in normalized.nodes if n.kind=='itemize'),
+                                 f'\\begin{{{canonical}}}\n\\item {{First.}}\n\\item {{Second.}}\n\\end{{{canonical}}}')
+
+    def test_appendices_marker_keeps_following_section(self):
+        _, _, normalized, publication = parse_list(
+            r'\section{Main}Text.\appendices\section{Extra}More text.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in normalized.nodes if n.kind=='heading'], ['Main', 'Extra'])
+
+    def test_compactitem_decorative_bullet_option_is_removed(self):
+        _, _, normalized, publication = parse_list(
+            r'\begin{compactitem}[\hspace{\setalign}•]\item First.\item Second.\end{compactitem}')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual(next(n.content for n in normalized.nodes if n.kind=='itemize'),
+                         '\\begin{itemize}\n\\item {First.}\n\\item {Second.}\n\\end{itemize}')
+
+    def test_float_barrier_and_acknowledgments_marker_keep_body(self):
+        _, _, normalized, publication = parse_list(
+            r'\section{Results}Result.\FloatBarrier\acknowledgments Support.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in normalized.nodes if n.kind=='heading'],
+                         ['Results', 'Acknowledgments'])
+        self.assertIn('Support.', [n.content for n in normalized.nodes if n.kind=='sentence'])
+
     def test_enumeration_with_counter_change_needs_review(self):
         _,_,_,publication=parse_list(
             r'\begin{enumerate}\setcounter{enumi}{4}\item Fifth.\end{enumerate}')

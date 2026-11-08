@@ -107,7 +107,13 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
         _, (title, authors, year) = _identity(occ)
-        if title and authors and year is not None and occ.authors_complete:
+        # Identical abbreviated names are evidence; a truncated author list is not.
+        if title and authors and year is not None and (
+            occ.authors_complete or (
+                any(re.search(r"(?:^|\s)[a-z]\.(?=\s|$)", name) for name in authors)
+                and not any(re.search(r"\b(?:et\s+al\.?|others)\b", name, re.I) for name in authors)
+            )
+        ):
             signatures[(title, authors, year)].append(occ)
     pending_pairs: set[tuple[str, str]] = set()
     for group in signatures.values():
@@ -127,8 +133,8 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 decisions.append(_decision(arxiv_id, pair, "keep_separate", "review", review.evidence, review))
                 continue
             if join(anchor.occurrence_id, occ.occurrence_id):
-                decisions.append(_decision(arxiv_id, pair, "merge", "identity_v1.full_authors_title_year",
-                                           "Same normalized title, complete ordered authors and year"))
+                decisions.append(_decision(arxiv_id, pair, "merge", "identity_v1.exact_authors_title_year",
+                                           "Same normalized title, identical ordered authors and year"))
 
     reviewed_dois: dict[str, set[str]] = defaultdict(set)
     for pair, review in reviews.items():

@@ -19,7 +19,8 @@ from .sentences import _sentence_ranges
 
 _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
              'subsubsection': 3, 'paragraph': 4, 'subparagraph': 5}
-_LISTS = frozenset(('itemize', 'enumerate', 'description'))
+_HEADINGS.update({'acknowledgments': 1, 'acknowledgements': 1})
+_LISTS = frozenset(('itemize', 'enumerate', 'description', 'compactitem', 'compactenum'))
 _FLOATS = FLOAT_ENVS
 _METADATA_ENVS = frozenset(('icmlauthorlist',))
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
@@ -32,11 +33,11 @@ _TRANSPARENT = _TRANSPARENT | frozenset(('minipage','sloppypar','centering','wid
     'IEEEkeywords','keywords','keyword','highlights','credits'))
 _METADATA = frozenset(('label', 'bibliography', 'bibliographystyle', 'addbibresource',
                        'printbibliography', 'nocite', 'maketitle', 'tableofcontents',
-                       'listoffigures', 'listoftables', 'appendix', 'newpage',
+                       'listoffigures', 'listoftables', 'appendix', 'appendices', 'newpage',
                        'clearpage', 'cleardoublepage', 'pagebreak', 'noindent',
                        'centering', 'raggedright', 'raggedleft', 'smallskip',
                        'medskip', 'bigskip', 'vspace', 'hspace', 'vfill', 'hfill',
-                       'setcounter', 'pagestyle', 'thispagestyle'))
+                       'setcounter', 'pagestyle', 'thispagestyle', 'FloatBarrier'))
 _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'sffamily', 'ttfamily', 'normalfont', 'small', 'large', 'Large', 'tiny',
     'footnotesize', 'scriptsize', 'normalsize'))
@@ -166,7 +167,7 @@ def _bib_ranges(text: str, tokens: list[Token], pairs: dict[int,int]) -> list[tu
     ranges = []
     inside_until = -1
     boundaries = [i for i,t in enumerate(tokens) if (t.kind == 'command' and
-        (t.name in _HEADINGS or t.name == 'appendix')) or (t.kind == 'end' and t.name == 'document')]
+        (t.name in _HEADINGS or t.name in ('appendix', 'appendices'))) or (t.kind == 'end' and t.name == 'document')]
     for i,t in enumerate(tokens):
         if t.start < inside_until:
             continue
@@ -281,6 +282,16 @@ class _Parser:
                 # Formula/float leaves keep their exact raw content. Their
                 # containers must keep the same labels/layout/comments too.
                 continue
+            if t.kind == 'begin' and t.name in _LISTS:
+                after = t.end
+                while after < len(self.text) and self.text[after].isspace():
+                    after += 1
+                if after < len(self.text) and self.text[after] == '[':
+                    end, valid = group_end(self.text, after, '[', ']')
+                    if valid and _layout_list_options(self.text[after+1:end-1]):
+                        layout_end = end
+                        self.mask.append((after, end))
+                        continue
             if t.start in self.layout_command_ends:
                 layout_end = self.layout_command_ends[t.start]
                 self.mask.append((t.start,layout_end))
@@ -381,7 +392,7 @@ class _Parser:
                 i=bisect_right(self.starts,cursor-1)
                 continue
             structural = skip is not None or t.kind in ('block','begin','end','break') or (
-                t.kind=='command' and (t.name in _HEADINGS or t.name in ('par','appendix','item')))
+                t.kind=='command' and (t.name in _HEADINGS or t.name in ('par','appendix','appendices','item')))
             if t.malformed:
                 self.report(t,'Unterminated '+(t.name or t.kind))
             if structural:
@@ -390,7 +401,7 @@ class _Parser:
                     cursor=min(skip,hi)
                     i=bisect_right(self.starts,cursor-1); continue
                 if t.kind=='command' and t.name in _HEADINGS:
-                    title=_title(self.text,t)
+                    title=t.name.capitalize() if t.name in ('acknowledgments','acknowledgements') else _title(self.text,t)
                     if title.casefold() not in _REF_TITLES:
                         level=_HEADINGS[t.name]
                         while heading_stack and heading_stack[-1][0]>=level: heading_stack.pop()
@@ -437,7 +448,7 @@ class _Parser:
                 elif t.kind=='command' and t.name=='item':
                     self.report(t,'Item outside a list')
                     cursor=t.end
-                elif t.kind=='command' and t.name=='appendix':
+                elif t.kind=='command' and t.name in ('appendix','appendices'):
                     heading_stack.clear()
                     cursor=t.end
                 else:
@@ -457,7 +468,7 @@ class _Parser:
             token=self.tokens[i]
             if token.kind=='command' and token.name=='item':
                 items.append(i)
-            if t.name=='enumerate' and token.kind=='command' and token.name=='setcounter':
+            if t.name in ('enumerate','compactenum') and token.kind=='command' and token.name=='setcounter':
                 self.report(token,'Enumeration counter change requires review')
             if token.kind=='begin' and i in self.pairs:
                 i=self.pairs[i]+1

@@ -25,7 +25,7 @@ _WRAPPERS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z])')
 _BEGIN = re.compile(r'\\begin\{([^}]+)\}')
 _END = re.compile(r'\\end\{([^}]+)\}')
-_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate)\}|\\item\b')
+_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate|compactitem|compactenum)\}|\\item\b')
 _MATH_ENVS = {'equation', 'equation*', 'displaymath', 'align', 'align*',
               'gather', 'gather*', 'eqnarray', 'eqnarray*', 'multline', 'multline*',
               'alignat', 'alignat*', 'flalign', 'flalign*'}
@@ -204,7 +204,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
                 i = _balanced(text,start,'[',']')
             continue
         env = _BEGIN.match(text, i)
-        if env and env.group(1) in ('itemize','description','enumerate'):
+        if env and env.group(1) in ('itemize','description','enumerate','compactitem','compactenum'):
             out.append(env.group());i=env.end()
             start=_skip_space(text,i)
             if start<len(text) and text[start]=='[':
@@ -386,7 +386,7 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
         if node.kind not in ('paragraph', 'item', 'itemize') or not fragments: continue
         if node.kind == 'itemize':
             if any(c.kind != 'item' for c in fragments): raise ValueError('Non-item in itemize')
-            wrapper = 'enumerate' if node.subtype == 'enumerate' else 'itemize'
+            wrapper = 'enumerate' if node.subtype in ('enumerate', 'compactenum') else 'itemize'
             content = f'\\begin{{{wrapper}}}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
         else:
             parts = []
