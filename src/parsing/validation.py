@@ -7,6 +7,7 @@ Schema validation cannot certify semantic accuracy against an unseen raw source/
 from __future__ import annotations
 
 import types
+import re
 from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import fields, is_dataclass
@@ -217,7 +218,13 @@ def validate_publication(publication: ParsedPublication) -> list[ValidationIssue
         ids.add(occurrence.occurrence_id)
         if publication.version_states.get(occurrence.version) in ('empty_no_tex','blocked_input'):
             add('INVALID_SCHEMA','Empty/blocked version contributed bibliography')
-        if occurrence.entry is not None and (occurrence.entry.arxiv_id != paper or occurrence.original_key != occurrence.entry.citation_key):
+        if occurrence.entry is not None:
+            from .bibliography import _anonymous_key
+            anonymous=(occurrence.original_key is None and occurrence.entry.citation_key==_anonymous_key(occurrence.raw)
+                       and re.match(r'@\w+\s*[{(]\s*,',occurrence.raw)
+                       and any(d.code=='BIB_KEY_GENERATED' and d.severity=='warning' for d in occurrence.diagnostics))
+        if occurrence.entry is not None and (occurrence.entry.arxiv_id != paper or
+                (occurrence.original_key != occurrence.entry.citation_key and not anonymous)):
             add('INVALID_SCHEMA','Bibliography raw entry identity mismatch')
         if occurrence.entry is None: add('BIB_ENTRY_UNPARSED','Unparsed bibliography occurrence '+occurrence.occurrence_id,occurrence.version)
     decision_ids = set()

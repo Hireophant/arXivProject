@@ -76,11 +76,10 @@ class RealListRegressions(unittest.TestCase):
         first=next(n for n in raw.nodes if n.kind=='sentence' and n.content=='First.')
         self.assertEqual(first.source_spans[0].start,g.latex.index('First.'))
 
-    def test_label_style_options_remain_visible_and_need_review(self):
+    def test_static_label_style_options_remain_visible_and_are_supported(self):
         _,raw,normalized,publication=parse_list(
             r'\begin{itemize}[label=\alph*]\item Important.\end{itemize}')
-        self.assertFalse(publication.export_ready)
-        self.assertTrue(any(d.severity=='error' for d in publication.diagnostics))
+        self.assertTrue(publication.export_ready,publication.diagnostics)
         self.assertIn(r'label=\alph*',next(n.content for n in normalized.nodes if n.kind=='itemize'))
 
     def test_unsupported_commands_inside_labels_are_not_accepted_as_plain_text(self):

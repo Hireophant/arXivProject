@@ -52,6 +52,7 @@ class ParseConfig:
     normalization_version: str = NORMALIZATION_VERSION
     strict: bool = True
     reference_review_path: Path | None = None
+    bibliography_recovery_path: Path | None = None  # Verified offline supplement manifest; raw remains immutable.
     # Danh truyền revision thực tế; không dùng placeholder khi xuất run thật.
     code_revision: str = "unrecorded"
     ram_sample_interval_seconds: float = 0.1
@@ -60,7 +61,8 @@ class ParseConfig:
 @dataclass(kw_only=True)
 class SourceSpan:
     """Vị trí nguồn [start,end) zero-based theo Unicode characters sau decode, KHÔNG bytes.
-    path là POSIX relative tới source_dir của version, không tới file include đang gọi.
+    path là POSIX relative tới source archive của version, không tới file include đang gọi.
+    Supplement .bbl có thể chỉ có trong recovery bundle đã xác minh; diagnostic ghi SHA/provenance.
     Decode bytes UTF-8-SIG strict trước, Latin-1 strict fallback; không normalize newlines.
     flat_start/end cùng quy ước trong GatherResult.latex; cả hai None với .bib ngoài luồng.
     Mỗi lần include lặp có flat range riêng. Newline tổng hợp không giả thành source span.

@@ -64,6 +64,7 @@ def _authors_compatible(la: tuple[str, ...], ra: tuple[str, ...]) -> bool:
     return all(_author_compatible(x, y) for x, y in zip(la, ra))
 
 def _plain_author(a: str | None) -> str:
+    a = re.sub(r"\b([A-Za-z])\.(?=[A-Za-z]\.)",r"\1. ",a or "")
     a = _plain(a)
     if ',' in a:
         parts = [p.strip() for p in a.split(',') if p.strip()]
@@ -176,6 +177,27 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 decisions.append(_decision(arxiv_id, pair, "merge", "identity_v1.exact_raw_and_key",
                                            "Byte-identical reference entry, key and parsed fields"))
 
+    # An explicit arXiv identifier is publication identity evidence, unlike a
+    # citation key or abbreviated author. Keep title/year/DOI bridge guards.
+    arxiv_groups: dict[str,list[BibOccurrence]] = defaultdict(list)
+    for occ in good:
+        entry=occ.entry;identifiers=set()
+        for value in (entry.url or '',entry.doi or '',entry.journal or ''):
+            for match in re.finditer(r'(?<![\w.-])(?:arxiv\.org/(?:abs|pdf)/|arxiv[:/](?:\s*)|10\.48550/arxiv\.)'
+                r'((?:[a-z-]+(?:\.[a-z-]+)?/)?(?:\d{4}\.\d{4,5}|\d{7}))(?:v\d+)?',value,re.I):
+                identifiers.add(match[1].lower())
+        if len(identifiers)==1:arxiv_groups[next(iter(identifiers))].append(occ)
+    for group in arxiv_groups.values():
+        if len({_identity(o)[0] for o in group if _identity(o)[0]})>1:continue
+        anchor=group[0]
+        for occ in group[1:]:
+            if root(anchor.occurrence_id)==root(occ.occurrence_id):continue
+            _,(at,_,ay)=_identity(anchor);_,(bt,_,by)=_identity(occ)
+            if (at and bt and at!=bt) or (ay is not None and by is not None and ay!=by):continue
+            if join(anchor.occurrence_id,occ.occurrence_id):
+                decisions.append(_decision(arxiv_id,[anchor,occ],'merge','identity_v2.arxiv',
+                    'Same explicit arXiv identifier with no title/year/DOI conflict'))
+
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
         _, (title, authors, year) = _identity(occ)
@@ -272,7 +294,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     used: set[str] = set()
     for cluster in sorted(clusters.values(), key=lambda c: min(o.occurrence_id for o in c)):
         cluster.sort(key=lambda o: o.occurrence_id)
-        key = min(o.original_key for o in cluster if o.original_key)
+        key = min(o.original_key or o.entry.citation_key for o in cluster)
         if key in used:
             key += "__" + _hash([arxiv_id, sorted(o.occurrence_id for o in cluster)])
         used.add(key)

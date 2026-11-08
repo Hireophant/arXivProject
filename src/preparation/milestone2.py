@@ -10,6 +10,10 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import csv
 import hashlib
+try:
+    from ..source_paths import validate_paths
+except ImportError:
+    from source_paths import validate_paths
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -253,6 +257,7 @@ def _source_receipt(receipt, identifier, version):
         if (path.suffix.lower() not in {".tex", ".bib"} or not isinstance(value, str)
                 or not _HASH.fullmatch(value)):
             raise ValueError("Invalid source file inventory")
+    validate_paths(result.get('source_paths'),hashes)
     if result.get("status") == "no_tex":
         if hashes or result.get("source_bytes_after") != 0 or result.get("file_count") != 0:
             raise ValueError("no_tex receipt contains nonempty source")

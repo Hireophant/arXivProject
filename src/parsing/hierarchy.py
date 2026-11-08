@@ -13,8 +13,8 @@ from dataclasses import replace
 import re
 
 from .contracts import BibliographyBlock, Diagnostic, GatherResult, RawNode, SourceSpan, VersionTree
-from .khang_lex import MATH_ENVS, FLOAT_ENVS, Token, scan, group_end, _layout_list_options
-from .khang_macros import Declarations, declarations
+from .khang_lex import MATH_ENVS, FLOAT_ENVS, Token, scan, group_end, _layout_list_options, _supported_list_options
+from .khang_macros import Declarations, declarations, safe_body_declarations
 from .sentences import _sentence_ranges
 
 _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
@@ -57,6 +57,8 @@ _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'lefttitle': 1, 'righttitle': 1, 'facilities': 1, 'software': 1, 'setstretch': 1,
                      'address': 1, 'authornote': 1, 'authornotemark': 1, 'Description': 1,
                      'ccsdesc': 1, 'extrafootertext': 1, 'blfootnote': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
+_METADATA = _METADATA | frozenset(('definecolor','addtolength','it','bf','rm'))
+_METADATA_ARITIES.update(definecolor=3,addtolength=2)
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -78,6 +80,14 @@ _PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('citetalias', 'citepalias', 'cite
 _LAYOUT_DECLARATION_TARGETS = frozenset(('arraystretch', 'theadfont', 'multirowsetup', 'thefootnote', 'baselinestretch', 'tabcolsep', 'extrarowheight', 'abovecaptionskip', 'belowcaptionskip',
     'thesection', 'thesubsection', 'thesubsubsection', 'theparagraph', 'thesubparagraph', 'thefigure', 'thetable', 'theequation', 'thepage', 'thealgorithm', 'theHalgorithm', 'theHsection', 'theHfigure', 'theHtable', 'theHequation',
     'parindent', 'bibindent', 'headrulewidth', 'WriteBookmarks', 'floatpagepagefraction', 'textpagefraction', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
+from .latex_semantics import (METADATA_ARITIES as PACKAGE_METADATA, TEXT_ARITIES,
+    ARITIES as PACKAGE_ARITIES, SYMBOLS, ACRONYM_COMMANDS, ACRONYM_DEFS,
+    TRANSPARENT_ENVS, arguments, validate_unit_call, BOX_ENVS, box_header, numbering_definition, layout_let_end, FLOAT_COMMANDS, CITATION_SINGLE, CITATION_MULTI, empty_prose)
+_METADATA = _METADATA | frozenset(PACKAGE_METADATA)
+_METADATA_ARITIES = {**PACKAGE_METADATA, **_METADATA_ARITIES}
+_PROSE_COMMANDS = _PROSE_COMMANDS | CITATION_SINGLE | CITATION_MULTI | frozenset((*TEXT_ARITIES,*SYMBOLS,*ACRONYM_COMMANDS,*ACRONYM_DEFS))
+_TRANSPARENT = _TRANSPARENT | TRANSPARENT_ENVS | frozenset(('__texgroup__',))
+
 _REF_TITLES = frozenset(('references', 'bibliography', 'literature cited', r'\refname', r'\bibname'))
 
 
@@ -115,11 +125,44 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
     figure. Ordinary prose groups stay opaque to the sentence splitter.
     """
     def expand(token: Token, depth: int) -> list[Token]:
+        if token.kind in ('command','declaration') and token.name=='let':
+            end=layout_let_end(text,token.start)
+            if end is not None:return [replace(token,kind='layout',end=end)]
+        if token.kind=='command' and token.name in ('begingroup','endgroup'):
+            return [replace(token,kind='begin' if token.name=='begingroup' else 'end',name='__texgroup__')]
+        if token.kind=='command' and token.name in ('looseness','hyphenpenalty','exhyphenpenalty','clubpenalty','widowpenalty'):
+            match=re.match(r'\\[A-Za-z]+\s*=?\s*[+-]?\d+(?![\w.])',text[token.start:])
+            if match:return [replace(token,kind='layout',end=token.start+match.end())]
+        if token.kind=='begin' and token.name in BOX_ENVS:
+            end,_,known=box_header(text,token.argument[1]+1 if token.argument else token.end)
+            if known:token=replace(token,end=end)
+        if token.kind == 'command' and token.name == 'abstract' and token.argument and token.name not in declared.bodies and token.name not in declared.opaque_macros:
+            a,b = token.argument
+            body=[replace(t,start=t.start+a,end=t.end+a,
+                          argument=(t.argument[0]+a,t.argument[1]+a) if t.argument else None)
+                  for t in scan(text[a:b], arities=declared.arities)]
+            return [Token('begin',token.start,a,'abstract'),
+                    *(part for t in body for part in expand(t,depth+1)),
+                    Token('end',b,token.end,'abstract')]
+        if token.kind == 'command' and token.name in ('acknowledgments','acknowledgements') and token.name not in declared.bodies and token.name not in declared.opaque_macros:
+            return [replace(token,kind='literal_heading')]
+        if token.kind=='command' and token.name=='bmhead' and token.argument and token.name not in declared.bodies and token.name not in declared.opaque_macros:
+            return [replace(token,name='section')]
+        if token.kind == 'command' and token.name in FLOAT_COMMANDS and token.name not in declared.bodies and token.name not in declared.opaque_macros:
+            return [replace(token,kind='float_command')]
+        if token.kind=='command' and token.name in declared.math_wrappers:
+            return [replace(token,kind='block')]
         if token.kind=='command' and token.name in declared.math_aliases:
             kind,name=declared.math_aliases[token.name]
             token=replace(token,kind=kind,name=name)
         elif token.kind=='command' and token.name in declared.heading_aliases:
-            token=replace(token,name=declared.heading_aliases[token.name])
+            prefix,suffix=declared.heading_templates.get(token.name,('',''))
+            title=prefix+text[slice(*token.argument)]+suffix if token.argument else None
+            token=replace(token,name=declared.heading_aliases[token.name],rendered_argument=title)
+        if token.kind=='command' and token.name in _HEADINGS and token.argument and empty_prose(_title(text,token)):
+            return [replace(token,name='par',argument=None)]
+        if token.kind=='command' and token.name in ('mbox','textbf','textit','emph','textnormal','textup','texttt') and token.argument and empty_prose(text[slice(*token.argument)]):
+            return [replace(token,kind='layout')]
         if token.kind!='group' or token.malformed or depth>=64:
             return [token]
         inner=[replace(t,start=t.start+token.start+1,end=t.end+token.start+1,
@@ -133,9 +176,10 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             return [token]
         return [Token('group_delimiter',token.start,token.start+1), *opened,
                 Token('group_delimiter',token.end-1,token.end)]
-    result=[]
+    result=[];covered=-1
     for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities}):
-        result.extend(expand(token,0))
+        if token.start<covered:continue
+        parts=expand(token,0);result.extend(parts);covered=max(t.end for t in parts)
     return result
 
 
@@ -176,6 +220,7 @@ def _environment_pairs(tokens: list[Token]) -> tuple[dict[int, int], list[Token]
 
 
 def _title(text: str, token: Token) -> str:
+    if token.rendered_argument is not None:return token.rendered_argument.strip()
     return text[slice(*token.argument)].strip() if token.argument else ''
 
 
@@ -204,7 +249,7 @@ def _bib_ranges(text: str, tokens: list[Token], pairs: dict[int,int]) -> list[tu
             continue
         last=boundaries[k+1] if k+1<len(boundaries) else len(tokens)
         end=tokens[last].start if last<len(tokens) else len(text)
-        if any(t.end<=a<end for a,b in ranges):
+        if any(a < end and b > t.end for a,b in ranges):
             continue
         active=any(x.kind not in ('comment','break') and
                    (x.kind!='text' or text[x.start:x.end].strip()) and
@@ -233,6 +278,7 @@ class _Parser:
         self.g = gathered
         self.text = gathered.latex
         self.declared = declared
+        self.safe_body_declarations = safe_body_declarations(self.text, declared)
         self.tokens = _tokens(self.text, declared)
         self.starts = [t.start for t in self.tokens]
         self.pairs, self.env_errors = _environment_pairs(self.tokens)
@@ -290,17 +336,22 @@ class _Parser:
         for i,t in enumerate(self.tokens):
             if t.kind != 'begin' or t.name != 'restatable' or i not in self.pairs:
                 continue
-            groups = []
-            j = i + 1
-            while j < len(self.tokens) and len(groups) < 2:
-                tj = self.tokens[j]
-                if tj.kind == 'group':
-                    raw_grp = self.text[tj.start+1:tj.end-1].strip()
-                    groups.append(raw_grp)
-                elif tj.kind != 'text' or self.text[tj.start:tj.end].strip():
-                    break
-                j += 1
-            if len(groups) == 2 and groups[1].isidentifier():
+            # The merged lexer consumes the complete restatable header. Read
+            # its arguments from the source instead of expecting group tokens
+            # after begin, preserving the upstream generated-command policy.
+            pos=t.argument[1]+1 if t.argument else t.end
+            while pos<len(self.text) and self.text[pos].isspace():pos+=1
+            if pos<len(self.text) and self.text[pos]=='[':
+                pos,valid=group_end(self.text,pos,'[',']')
+                if not valid:continue
+            groups=[]
+            for _ in range(2):
+                while pos<len(self.text) and self.text[pos].isspace():pos+=1
+                if pos>=len(self.text) or self.text[pos]!='{':break
+                end,valid=group_end(self.text,pos)
+                if not valid:break
+                groups.append(self.text[pos+1:end-1].strip());pos=end
+            if len(groups)==2 and groups[1].isidentifier():
                 self.restatable_macros.add(groups[1])
         self.mask = []
         leaf_end = 0
@@ -340,7 +391,14 @@ class _Parser:
                 metadata_end = self.tokens[self.pairs[i]].end
                 self.mask.append((t.start,metadata_end))
                 continue
-            if t.kind in ('comment','group_delimiter','declaration','layout') or (t.kind == 'command' and t.name in _METADATA):
+            if (t.kind=='command' and t.name=='textcolor' and
+                    t.name not in self.declared.bodies and t.name not in self.declared.opaque_macros):
+                try:
+                    spans,stop=arguments(self.text,t.start,t.name)
+                    if not self.text[slice(*spans[1])].strip():
+                        self.mask.append((t.start,stop));continue
+                except ValueError:pass
+            if t.kind in ('comment','group_delimiter','declaration','layout') or (t.kind == 'command' and t.name in _METADATA and not (t.name in PACKAGE_METADATA and (t.name in self.declared.bodies or t.name in self.declared.opaque_macros))):
                 self.mask.append((t.start,t.end))
         self.mask_ends = [b for a,b in self.mask]
         self.reported = set()
@@ -397,10 +455,30 @@ class _Parser:
         """Apply the same supported-command policy to prose and explicit labels."""
         if t.kind=='literal' and t.name=='tcblisting':
             self.report(t, 'Verbatim tcblisting retained for review')
-        elif t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
+            return
+        if t.kind=='command' and t.name in PACKAGE_ARITIES and (t.name in self.declared.bodies or t.name in self.declared.opaque_macros):
+            if self.declared.inline(t.name) and t.name not in self.declared.opaque_macros:
+                self.report(t,'Source-defined package override retained: '+t.name,'MACRO_PRESERVED',severity='warning')
+            else:self.report(t,'Unsupported package-command override: '+t.name)
+            return
+        if t.kind=='command' and t.name in ACRONYM_COMMANDS:
+            try:
+                spans,_=arguments(self.text,t.start,t.name)
+                key=self.text[slice(*spans[0])].strip()
+                if key not in self.declared.acronyms or key in self.declared.ambiguous_acronyms:
+                    raise ValueError('Acronym has no unique source definition: '+key)
+            except ValueError as exc:self.report(t,str(exc))
+            return
+        if t.kind=='command' and t.name in TEXT_ARITIES:
+            try:
+                arguments(self.text,t.start,t.name)
+                if t.name in ('SI','qty','SIrange','qtyrange','si','unit','num','numrange','numlist','ce'):
+                    validate_unit_call(self.text,t.start,t.name,self.declared)
+            except ValueError as exc:self.report(t,str(exc))
+            return
+        if t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
             if t.name in self.declared.environments:
-                self.report(t, 'Declared environment command \\' + t.name + ' retained in prose',
-                            'MACRO_PRESERVED', severity='warning')
+                self.report(t,'Declared environment command retained: '+t.name,'MACRO_PRESERVED',severity='warning')
             elif self.declared.inline(t.name):
                 self.report(t,'Declared inline macro \\'+t.name+' retained with its raw arguments',
                             'MACRO_PRESERVED',severity='warning')
@@ -410,6 +488,14 @@ class _Parser:
             else:
                 self.report(t,'Unexpanded command \\'+t.name+'; raw arguments retained')
         elif t.kind=='declaration':
+            if numbering_definition(self.text,t):
+                self.report(t,'Counter/layout definition retained: '+self.text[t.start:t.end],
+                            'LAYOUT_PRESERVED',severity='warning')
+                return
+            if t.start in self.safe_body_declarations:
+                self.report(t,'Source declaration retained with proven use/scope',
+                            'MACRO_PRESERVED',severity='warning')
+                return
             raw = self.text[slice(*t.argument)] if t.argument else ''
             target_name = raw.lstrip('\\').strip('{ }\\')
             if target_name in _LAYOUT_DECLARATION_TARGETS:
@@ -442,7 +528,7 @@ class _Parser:
                 cursor=min(reference_end,hi)
                 i=bisect_right(self.starts,cursor-1)
                 continue
-            structural = skip is not None or t.kind in ('block','begin','end','break') or (
+            structural = skip is not None or t.kind in ('block','begin','end','break','float_command','literal_heading') or (
                 t.kind=='command' and (t.name in _HEADINGS or t.name in ('par','appendix','appendices','item')))
             if t.malformed:
                 self.report(t,'Unterminated '+(t.name or t.kind))
@@ -460,6 +546,15 @@ class _Parser:
                         if not title:
                             self.report(t,'Heading has no readable title')
                         heading_stack.append((level,h.local_id))
+                    cursor=t.end
+                elif t.kind=='literal_heading':
+                    heading_stack.clear()
+                    h=self.add('heading',parent,t.start,t.end,content='Acknowledgments',level=1)
+                    heading_stack.append((1,h.local_id));cursor=t.end
+                elif t.kind=='float_command':
+                    try:arguments(self.text,t.start,t.name)
+                    except ValueError as exc:self.report(t,str(exc))
+                    self.add('figure',current(),t.start,t.end,content=self.text[t.start:t.end],subtype=t.name)
                     cursor=t.end
                 elif t.kind=='block':
                     self.add('block_formula',current(),t.start,t.end,content=self.text[t.start:t.end],subtype=t.name)
@@ -488,28 +583,15 @@ class _Parser:
                     elif t.name=='document':
                         self.body(t.end,inner_end,current())
                     else:
+                        if t.name in BOX_ENVS:
+                            # Token.end includes options only after they have been
+                            # proved static; recover title from the original header.
+                            opening=self.text.find('}',t.start)+1
+                            _,title,known=box_header(self.text,opening)
+                            if not known:self.report(t,'Unsupported dynamic box options retained')
+                            if known and title:self.body(*title,current(),headings=False)
                         if t.name not in _TRANSPARENT and t.name not in self.declared.environments:
                             self.report(t,'Unsupported environment '+t.name+'; raw body retained')
-                        if t.name in ('tcolorbox', 'tcblisting', 'rqbox', 'attackerbox', 'classbox', 'tbox', 'mybox', 'cotbox', 'defenderbox'):
-                            raw_begin = self.text[t.start:t.end]
-                            m = re.search(r'\btitle\s*=\s*', raw_begin)
-                            if m:
-                                pos = m.end()
-                                if pos < len(raw_begin) and raw_begin[pos] == '{':
-                                    depth = 1
-                                    j = pos + 1
-                                    while j < len(raw_begin) and depth > 0:
-                                        if raw_begin[j] == '{': depth += 1
-                                        elif raw_begin[j] == '}': depth -= 1
-                                        j += 1
-                                    title_span = (t.start + pos + 1, t.start + j - 1)
-                                else:
-                                    j = pos
-                                    while j < len(raw_begin) and raw_begin[j] not in (',', ']'):
-                                        j += 1
-                                    title_span = (t.start + pos, t.start + j)
-                                if title_span[1] > title_span[0]:
-                                    self.prose(title_span[0], title_span[1], current())
                         self.body(t.end,inner_end,current(),headings=headings)
                     cursor=stop
                     i=bisect_right(self.starts,cursor-1); continue
@@ -554,7 +636,7 @@ class _Parser:
             option=self.text[option_start+1:t.end-1]
             legacy_numbering=(t.name in ('enumerate','compactenum') and
                               re.fullmatch(r'\((?:\{?[A-Za-z]\}?\d*|[ivxIVX]+)\)',option.strip()))
-            if not _layout_list_options(option) and not legacy_numbering:
+            if not _supported_list_options(option) and not legacy_numbering:
                 self.report(t,'Semantic list options retained in raw content; normalizer support required')
         if prefix:
             self.report(t,'Text before first list item retained in a synthetic item')

@@ -1,0 +1,123 @@
+"""Offset-preserving evaluation of explicit TeX booleans, without executing TeX.
+
+Unknown tests stay visible with an error. Includes invalidate locally known flags:
+this pass never assumes that a dependency cannot modify a boolean.
+"""
+from __future__ import annotations
+import re
+from .khang_lex import scan, _argument_space
+
+_CONTROL=re.compile(r'\\([A-Za-z@]+)')
+
+
+def _format_only_end(text: str,start: int) -> int | None:
+    """Prove layout-only branches without assuming an engine/package boolean."""
+    end=next((token for token in scan(text[start:]) if token.kind=='command' and token.name=='fi'),None)
+    if not end:return None
+    stop=start+end.end;fragment=text[start:stop]
+    pdf=re.fullmatch(r'\\ifdefined\s*\\(?P<setting>pdfminorversion|pdfobjcompresslevel)\s*'
+                     r'\\(?P=setting)\s*=?\s*\d+\s*\\fi',fragment)
+    if pdf:return stop
+    header=_CONTROL.match(fragment)
+    body=fragment[header.end():end.start]
+    boilerplate=re.match(r'\s*\\csname\s+(natexlab|urlstyle)\s*\\endcsname\s*\\relax',body)
+    if header[1]=='ifx':
+        # Exact RevTeX fallback renderers. The citation parser already reads
+        # their contents; arbitrary conditional macro bodies stay unresolved.
+        font=re.fullmatch(r'\s*\\csname\s+(?P<name>bibnamefont|bibfnamefont|citenamefont)'
+            r'\s*\\endcsname\s*\\relax\s*\\def\\(?P=name)#1\{#1\}\s*',body)
+        url=re.fullmatch(r'\s*\\csname\s+url\s*\\endcsname\s*\\relax\s*'
+            r'\\def\\url#1\{\\texttt\{#1\}\}\s*',body)
+        prefix=re.fullmatch(r'\s*\\csname\s+urlprefix\s*\\endcsname\s*\\relax\s*'
+            r'\\def\\urlprefix\{URL \}\s*',body)
+        href=re.fullmatch(r'\s*\\csname\s+href\s*\\endcsname\s*\\relax\s*'
+            r'\\def\\href#1#2\{#2\}\s*\\def\\path#1\{#1\}\s*',body)
+        if font or url or prefix or href:return stop
+    if header[1]=='ifx' and boilerplate:
+        body=body[boilerplate.end():]
+        for token in scan(body):
+            if token.kind=='declaration':
+                declaration=body[token.start:token.end]
+                if not re.match(r'\\(?:def|providecommand)\s*\{?\s*\\(?:natexlab|doi)\b',declaration):return None
+                if re.search(r'\\(?:bibitem|cite|input|include|if[A-Za-z@]*)\b',declaration):return None
+            elif token.kind in ('comment','break') or (token.kind=='text' and not body[token.start:token.end].strip()):continue
+            elif token.kind=='command' and token.name=='else':continue
+            else:return None
+        return stop
+    # These exact presentation packages/options can vary without changing
+    # scientific prose, citation keys or image identities. Read their complete
+    # signature here; the general lexer does not consume usepackage options.
+    body=re.sub(r'\\usepackage(?:\[(?:pdftex|dvips|dvipdfm|nocompress)\])?\{(?:graphicx|cite)\}', '',body)
+    for token in scan(body):
+        if token.kind in ('comment','break') or (token.kind=='text' and not body[token.start:token.end].strip()):continue
+        if token.kind=='command' and token.name in ('else','DeclareGraphicsExtensions','newpage','clearpage','pagebreak'):continue
+        return None
+    return stop
+
+
+def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
+    flags={};ordinary=set();stack=[];masks=[];errors=[];cursor=0;skip_until=0;resolved=0
+    def active():
+        state=True
+        for condition,branch,seen_else in stack:
+            value=condition if branch else (None if condition is None else not condition)
+            if value is False:return False
+            if value is None:state=None
+        return state
+    for token in scan(text):
+        if token.start<skip_until:continue
+        if token.kind=='declaration':
+            target=re.match(r'\\[A-Za-z]+\*?\s*\{?\s*\\([A-Za-z@]+)',text[token.start:token.end])
+            if target:ordinary.add(target[1])
+            continue
+        if token.kind!='command':continue
+        name=token.name;state=active();stop=token.end
+        control=False;mask_control=True
+        if name.startswith('if') and name!='iff' and name not in ordinary:
+            formatting_end=_format_only_end(text,token.start)
+            if formatting_end is not None:
+                masks.append((token.start,formatting_end));skip_until=formatting_end;resolved+=1
+                continue
+        if name=='newif':
+            target=_CONTROL.match(text,_argument_space(text,token.end))
+            if target and target[1].startswith('if'):
+                if state is True:flags[target[1]]=False
+                elif state is None:flags[target[1]]=None
+                stop=target.end();skip_until=stop;control=True
+        elif (name=='if' or name.startswith('if') and len(name)>2) and name not in ordinary and name!='iff':
+            value=True if name=='iftrue' else False if name=='iffalse' else flags.get(name)
+            if value is None and state is not False:
+                errors.append(('Conditional value is not established by source: \\'+name,token.start))
+            if state is False:masks.append((cursor,token.start))
+            mask_control=value is not None or state is False
+            stack.append((value,True,False));control=True
+        elif name in ('else','fi'):
+            if not stack:
+                errors.append(('Unmatched conditional \\'+name,token.start));continue
+            if state is False:masks.append((cursor,token.start))
+            mask_control=stack[-1][0] is not None or state is False
+            if name=='else':
+                if stack[-1][2]:errors.append(('Repeated conditional else',token.start))
+                stack[-1]=(stack[-1][0],not stack[-1][1],True)
+            else:stack.pop()
+            control=True
+        elif name.endswith(('true','false')):
+            base=name[:-4] if name.endswith('true') else name[:-5];key='if'+base
+            if key in flags:
+                if state is True:flags[key]=name.endswith('true')
+                elif state is None:flags[key]=None
+                control=True
+        elif name in ('input','include') and state is not False:
+            flags={key:None for key in flags}
+        if control:
+            # Non-conditional controls also need to account for inactive text.
+            if state is False:masks.append((cursor,token.start))
+            if mask_control:masks.append((token.start,stop));resolved+=1
+            cursor=stop
+    if active() is False:masks.append((cursor,len(text)))
+    if stack:errors.append(('Unclosed conditional scope',len(text)))
+    chars=list(text)
+    for a,b in masks:
+        for i in range(a,b):
+            if chars[i] not in '\r\n':chars[i]=' '
+    return ''.join(chars),errors,resolved

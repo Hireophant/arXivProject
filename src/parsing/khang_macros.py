@@ -13,8 +13,8 @@ from .khang_lex import MATH_ENVS, group_end, line_end, scan
 
 _CONTROL = re.compile(r'\\([A-Za-z@]+|[^A-Za-z@])')
 _DEFINERS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
-                      'def','gdef','edef','xdef','let','DeclareMathOperator','newtheorem'))
-_UNSAFE = re.compile(r'\\(?:input|include|if\w*|else|fi|catcode|csname|expandafter|'
+                      'def','gdef','edef','xdef','let','DeclareMathOperator','DeclareSIUnit','newtheorem'))
+_UNSAFE = re.compile(r'\\(?:input|include|if(?!f\b)\w*|else|fi|catcode|csname|expandafter|'
                      r'newcommand|renewcommand|def|gdef|section|chapter|subsection|subsubsection|'
                      r'paragraph|subparagraph|part|begin|end|item|'
                      r'bibliography|bibitem)\b')
@@ -36,6 +36,9 @@ _INLINE = frozenset(('textbf','textit','textup','textsl','textsc','textsf','text
     'rmfamily','sffamily','ttfamily','slshape','bm','SI','si','num','ang','subref',
     'tiny','scriptsize','footnotesize','small','normalsize','large','Large','LARGE','huge','Huge',
     'big','Big','bigg','Bigg','enquote','Msun','AA','circled','makebox','linewidth','textwidth','columnwidth','includegraphics','keepaspectratio','fill','vfill','hfill'))
+_INLINE = _INLINE | frozenset(('sf','bf','rm','it','sc','sl','scalefont','fontsize','selectfont',
+    'normalfont','sffamily','ttfamily','rmfamily','bfseries','itshape','scshape','small','footnotesize',
+    'scriptsize','tiny','large','Large','le','ge','iff','bm','boldmath','unboldmath'))
 _NESTED_MATH_ENVS = frozenset(('aligned', 'alignedat', 'gathered', 'split'))
 
 
@@ -43,9 +46,16 @@ _NESTED_MATH_ENVS = frozenset(('aligned', 'alignedat', 'gathered', 'split'))
 class Declarations:
     arities: dict[str,int] = field(default_factory=dict)
     bodies: dict[str,str] = field(default_factory=dict)
+    opaque_macros: set[str] = field(default_factory=set)
     math_aliases: dict[str,tuple[str,str]] = field(default_factory=dict)
     heading_aliases: dict[str,str] = field(default_factory=dict)
+    heading_templates: dict[str,tuple[str,str]] = field(default_factory=dict)
+    math_wrappers: set[str] = field(default_factory=set)
     environments: set[str] = field(default_factory=set)
+    acronyms: dict[str,tuple[str,str]] = field(default_factory=dict)
+    ambiguous_acronyms: set[str] = field(default_factory=set)
+    acronym_plurals: dict[str,tuple[str,str]] = field(default_factory=dict)
+    acronym_events: list[tuple[int,int,str,str,str]] = field(default_factory=list)
     ranges: list[tuple[int,int]] = field(default_factory=list)
     _inline_cache: dict[str,bool] = field(default_factory=dict,repr=False)
 
@@ -59,10 +69,11 @@ class Declarations:
         body=self.bodies[name]
         if _UNSAFE.search(body) or any(t.kind in ('begin','end','block','break') for t in scan(body)):
             return False
+        from .latex_semantics import UNIT_COMMANDS, CITATION_SINGLE, CITATION_MULTI
         for command in _CONTROL.findall(body):
             if command in self.bodies and not self.inline(command,seen|{name}):
                 return False
-            if len(command)>1 and command not in self.bodies and command not in _INLINE:
+            if len(command)>1 and command not in self.bodies and command not in _INLINE and command not in UNIT_COMMANDS and command not in CITATION_SINGLE and command not in CITATION_MULTI:
                 return False
         self._inline_cache[name]=True
         return True
@@ -125,6 +136,7 @@ def declarations(text: str) -> Declarations:
                 target=_CONTROL.match(text,_space(text,cursor))
                 if target is None: continue
                 name=target[1]; cursor=target.end()
+                result.opaque_macros.add(name)
                 result.math_aliases.pop(name,None)
                 result.bodies.pop(name,None)
                 result.arities.pop(name,None)
@@ -136,6 +148,11 @@ def declarations(text: str) -> Declarations:
                         if alias[1] in result.bodies:
                             result.bodies[name]=result.bodies[alias[1]]
                             result.arities[name]=result.arities.get(alias[1],0)
+                            result.opaque_macros.discard(name)
+                        elif alias[1] in ('chapter','section','subsection','subsubsection','paragraph','subparagraph'):
+                            result.bodies[name]='\\'+alias[1]+'{#1}'
+                            result.arities[name]=1
+                            result.opaque_macros.discard(name)
                         result.ranges.append((token.start,alias.end()))
                         covered=alias.end()
                     continue
@@ -160,6 +177,8 @@ def declarations(text: str) -> Declarations:
                     continue
             else:
                 cursor=_space(text,cursor)
+                if token.name=='DeclareSIUnit' and cursor<len(text) and text[cursor]=='[':
+                    _,cursor=_group(text,cursor);cursor=_space(text,cursor)
                 if cursor<len(text) and text[cursor]=='{':
                     target,cursor=_group(text,cursor)
                     command=_CONTROL.fullmatch(target.strip())
@@ -168,6 +187,7 @@ def declarations(text: str) -> Declarations:
                     if command: cursor=command.end()
                 if command is None: continue
                 name=command[1];arity=0
+                result.opaque_macros.add(name)
                 if token.name=='providecommand' and (name in result.bodies or name in result.math_aliases):
                     continue
                 result.math_aliases.pop(name,None)
@@ -182,22 +202,28 @@ def declarations(text: str) -> Declarations:
                     if cursor<len(text) and text[cursor]=='[': continue
                 body,end=_group(text,cursor)
                 result.bodies[name]=body;result.arities[name]=arity
+            result.opaque_macros.discard(name)
             result.ranges.append((token.start,end));covered=end
         except ValueError:
             continue
+    for name,body in result.bodies.items():
+        wrapper=re.fullmatch(r'\s*\\begin\{([^}]+)\}([\s\S]*)\\end\{\1\}\s*',body)
+        if wrapper and wrapper[1] in MATH_ENVS and result.arities.get(name,0)>0:
+            result.math_wrappers.add(name)
     nested_aliases: dict[str,tuple[str,str,str]] = {}
     for name,body in result.bodies.items():
-        heading=re.search(r'\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*\{#1\}',body)
+        heading=re.search(r'\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*\{([^{}]*)\}',body)
         if result.arities.get(name)==1 and heading and all(
                 t.kind=='comment' or (t.kind=='text' and not body[t.start:t.end].strip()) or
                 (t.kind=='command' and t.name in (heading[1],'addcontentsline','protect','relax','noindent','phantomsection'))
-                for t in scan(body)):
+                for t in scan(body)) and heading[2].count('#1')==1 and not re.search(r'#[2-9]',heading[2]):
             result.heading_aliases[name]=heading[1]
+            result.heading_templates[name]=tuple(heading[2].split('#1',1))
         alias=re.fullmatch(r'\s*\\(begin|end)\{([^}]+)\}\s*',body)
         if alias and alias[2] in MATH_ENVS:
             result.math_aliases[name]=(alias[1],alias[2])
         else:
-            body_tokens=list(scan(body))
+            body_tokens=[t for t in scan(body) if t.kind!='layout']
             envs=[t for t in body_tokens if t.kind in ('begin','end')]
             if len(envs)==1 and envs[0].name in MATH_ENVS and all(
                 t is envs[0] or t.kind=='comment' or
@@ -225,4 +251,99 @@ def declarations(text: str) -> Declarations:
             if name not in result.math_aliases and target and target[1] in result.math_aliases:
                 result.math_aliases[name]=result.math_aliases[target[1]];changed=True
         if not changed: break
+    from .latex_semantics import populate_acronyms
+    populate_acronyms(text, result)
     return result
+
+
+def safe_body_declarations(text: str, context: Declarations) -> frozenset[int]:
+    """Prove a narrow subset of document-level inline definitions is scope-safe.
+
+    Only a single explicit new/provide declaration before any use, outside other
+    environments, groups and conditionals qualifies. Redefinitions and structural
+    or unknown macro bodies still require review. No TeX is executed or expanded.
+    """
+    safe = set()
+    pending_math=[]
+    environments = []
+    scope_ends=[]
+    conditional_depth = 0
+    stream=list(scan(text));pairs={};pending=[]
+    for t in stream:
+        if t.kind=='begin':pending.append(t)
+        elif t.kind=='end' and pending and pending[-1].name==t.name:
+            pairs[pending.pop().start]=t.end
+    definers = r'\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareSIUnit|def|gdef|edef|xdef|let)\*?\s*\{?\s*\\'
+    for token in stream:
+        if token.kind == 'begin':
+            environments.append(token.name)
+            scope_ends.append(pairs.get(token.start,len(text)))
+        elif token.kind == 'end':
+            if environments and environments[-1] == token.name:
+                environments.pop()
+                scope_ends.pop()
+            else:
+                return frozenset()  # malformed scope cannot justify acceptance
+        elif token.kind == 'command' and token.name.startswith('if') and token.name!='iff':
+            conditional_depth += 1
+        elif token.kind == 'command' and token.name == 'fi':
+            conditional_depth = max(0, conditional_depth - 1)
+        elif (token.kind == 'declaration' and token.name in ('newcommand','providecommand','DeclareRobustCommand','DeclareSIUnit','def','let','renewcommand')
+              and environments and environments[0]=='document' and not conditional_depth):
+            match = re.match(r'\\[A-Za-z]+\*?\s*\{?\s*\\([A-Za-z@]+)', text[token.start:token.end])
+            if not match:
+                continue
+            name = match[1]
+            candidate = declarations(text[token.start:token.end])
+            if (0, token.end-token.start) not in candidate.ranges:
+                continue
+            # A document-level heading decorator may forward to an earlier let
+            # snapshot. Its visible title and structural level must be unchanged.
+            if token.name=='renewcommand' and name in ('section','subsection','subsubsection','paragraph','subparagraph','chapter'):
+                body=candidate.bodies.get(name,'');calls=list(scan(body,arities=context.arities))
+                forwards=[t for t in calls if t.kind=='command' and context.heading_aliases.get(t.name)==name and t.argument and body[slice(*t.argument)]=='#1']
+                later=text[token.end:]
+                ordinary_calls=not re.search(r'\\'+re.escape(name)+r'\s*(?:\*|\[)',later)
+                if (environments==['document'] and candidate.arities.get(name)==1 and len(forwards)==1 and ordinary_calls and
+                    all(t in forwards or t.kind=='comment' or (t.kind=='text' and not body[t.start:t.end].strip()) or
+                        (t.kind=='command' and t.name in ('FloatBarrier','relax','noindent','phantomsection')) for t in calls)):
+                    safe.add(token.start)
+                continue
+            if token.name=='renewcommand':continue
+            trial = Declarations(arities={**context.arities, **candidate.arities},
+                                 bodies={**context.bodies, **candidate.bodies})
+            inline=trial.inline(name)
+            if not inline and name not in candidate.math_aliases and name not in candidate.math_wrappers and name not in candidate.heading_aliases:
+                continue
+            if re.search(r'\\'+re.escape(name)+r'(?![A-Za-z@])', text[:token.start]):
+                continue
+            if len(re.findall(definers+re.escape(name)+r'(?![A-Za-z@])', text)) != 1:
+                continue
+            if re.search(r'\\'+re.escape(name)+r'(?![A-Za-z@])',text[scope_ends[-1]:]):
+                continue  # A global proof may not leak a local definition.
+            if name in candidate.heading_aliases:
+                context.arities.update(candidate.arities);context.bodies.update(candidate.bodies)
+                context.heading_aliases.update(candidate.heading_aliases);context.heading_templates.update(candidate.heading_templates)
+                context.ranges.append((token.start,token.end));safe.add(token.start);continue
+            if not inline:
+                pending_math.append((name,candidate,token.start,token.end))
+                continue
+            context.arities[name] = candidate.arities[name]
+            context.bodies[name] = candidate.bodies[name]
+            context._inline_cache.clear()
+            span = (token.start, token.end)
+            if span not in context.ranges:
+                context.ranges.append(span)
+            safe.add(token.start)
+    aliases={**context.math_aliases}
+    for name,candidate,start,end in pending_math:aliases.update(candidate.math_aliases)
+    signatures=set(aliases.values())
+    for name,candidate,start,end in pending_math:
+        paired=all((('end' if kind=='begin' else 'begin'),environment) in signatures
+                   for kind,environment in candidate.math_aliases.values())
+        if name not in candidate.math_wrappers and not paired:continue
+        context.arities.update(candidate.arities);context.bodies.update(candidate.bodies)
+        context.math_aliases.update(candidate.math_aliases);context.math_wrappers.update(candidate.math_wrappers)
+        if (start,end) not in context.ranges:context.ranges.append((start,end))
+        context._inline_cache.clear();safe.add(start)
+    return frozenset(safe)

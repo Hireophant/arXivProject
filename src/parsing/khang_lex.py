@@ -53,7 +53,7 @@ _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength'
                  'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':2,'extrafootertext':1,
                  'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
-                          'DeclareMathOperator','newtheorem','newenvironment','renewenvironment'))
+                          'DeclareMathOperator','DeclareSIUnit','newtheorem','newenvironment','renewenvironment'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
@@ -69,6 +69,7 @@ class Token:
     name: str = ''
     argument: tuple[int, int] | None = None
     malformed: bool = False
+    rendered_argument: str | None = None
 
 
 def line_end(text: str, start: int) -> int:
@@ -107,7 +108,7 @@ def group_end(text: str, start: int, opener: str = '{', closer: str = '}', *, co
         if char == '%' and comments:
             i = line_end(text,i)
             continue
-        if opener == '[':
+        if opener in ('[','('):
             if char == '{':
                 braces += 1
             elif char == '}':
@@ -123,6 +124,40 @@ def group_end(text: str, start: int, opener: str = '{', closer: str = '}', *, co
                 return i + 1, True
         i += 1
     return len(text), False
+
+
+def _supported_list_options(options: str) -> bool:
+    """Static enumitem label/ref/start semantics can be preserved verbatim.
+
+    Cross-list state (resume/series), arbitrary macros and malformed groups still
+    need review. This does not execute or erase numbering instructions.
+    """
+    parts = []
+    start = i = 0
+    while i < len(options):
+        if options[i] in '{[':
+            i, valid = group_end(options, i, options[i], '}' if options[i] == '{' else ']')
+            if not valid:
+                return False
+        elif options[i] == ',':
+            parts.append(options[start:i]); i += 1; start = i
+        else:
+            i += 1
+    parts.append(options[start:])
+    for part in parts:
+        if not part.strip() or _layout_list_options(part):
+            continue
+        key, separator, value = part.partition('=')
+        key, value = key.strip(), value.strip()
+        if key == 'start' and separator and re.fullmatch(r'[+-]?\d+', value):
+            continue
+        if key in ('label', 'label*', 'ref') and separator and value:
+            commands = re.findall(r'\\([A-Za-z@]+|[^A-Za-z])', value)
+            if all(command in ('alph','Alph','roman','Roman','arabic','textbf','textit','textnormal')
+                   or len(command) == 1 for command in commands):
+                continue
+        return False
+    return True
 
 
 def _layout_list_options(options: str) -> bool:
@@ -163,8 +198,48 @@ def _delimited_end(text: str, start: int, closing: str) -> tuple[int, bool]:
     return len(text), False
 
 
+def _declaration_end(text: str, offset: int, name: str) -> tuple[int, tuple[int,int] | None, bool]:
+    """Consume exactly the declaration grammar, never following prose groups."""
+    end=offset
+    if end<len(text) and text[end]=='*':end+=1
+    cursor=_argument_space(text,end);argument=None
+    if name=='DeclareSIUnit' and cursor<len(text) and text[cursor]=='[':
+        end,valid=group_end(text,cursor,'[',']')
+        if not valid:return end,None,True
+        cursor=_argument_space(text,end)
+    commands=name in ('newcommand','renewcommand','providecommand','DeclareRobustCommand','DeclareMathOperator','DeclareSIUnit')
+    if commands and cursor<len(text) and text[cursor]=='\\':
+        target=_COMMAND.match(text,cursor)
+        if not target:return end,None,True
+        end=target.end()
+    elif cursor<len(text) and text[cursor]=='{':
+        end,valid=group_end(text,cursor)
+        if not valid:return end,None,True
+        argument=(cursor+1,end-1)
+    else:return end,None,True
+    if name!='DeclareMathOperator':
+        for _ in range(2):
+            cursor=_argument_space(text,end)
+            if cursor>=len(text) or text[cursor]!='[':break
+            end,valid=group_end(text,cursor,'[',']')
+            if not valid:return end,argument,True
+    for _ in range(2 if name in ('newenvironment','renewenvironment') else 1):
+        cursor=_argument_space(text,end)
+        if cursor>=len(text) or text[cursor]!='{':return end,argument,True
+        end,valid=group_end(text,cursor)
+        if not valid:return end,argument,True
+    if name=='newtheorem':
+        cursor=_argument_space(text,end)
+        if cursor<len(text) and text[cursor]=='[':
+            end,valid=group_end(text,cursor,'[',']')
+            if not valid:return end,argument,True
+    return end,argument,False
+
+
 def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
     """Scan once; command arguments are opaque and never cleaned or expanded."""
+    from .latex_semantics import ARITIES, OPTIONAL, ENV_ARGUMENTS, BOX_ENVS, CITATION_MULTI, multi_citation_spans, math_layout_end
+    optional = _OPTIONAL | OPTIONAL
     i, plain = 0, 0
     while i < len(text):
         token = None
@@ -182,7 +257,18 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                 token = Token('command', i, i+1, malformed=True)
             else:
                 name, end = m[1], m.end()
-                if name in ('vskip','hskip','kern') and (length := (_LAYOUT_LENGTH if name=='kern' else _LAYOUT_GLUE).match(text,end)):
+                if (layout_end:=math_layout_end(text,i)) is not None:
+                    token=Token('layout',i,layout_end,name)
+                elif name=='let':
+                    target=_COMMAND.match(text,_argument_space(text,end))
+                    if target:
+                        p=_argument_space(text,target.end())
+                        if p<len(text) and text[p]=='=':p=_argument_space(text,p+1)
+                        value=_COMMAND.match(text,p)
+                        stop=value.end() if value else p+1 if p<len(text) else p
+                        token=Token('declaration',i,stop,name,argument=(target.start(1),target.end(1)),malformed=p>=len(text))
+                    else:token=Token('declaration',i,end,name,malformed=True)
+                elif name in ('vskip','hskip','kern') and (length := (_LAYOUT_LENGTH if name=='kern' else _LAYOUT_GLUE).match(text,end)):
                     token=Token('layout',i,length.end(),name)
                 elif name in ('def','gdef','edef','xdef'):
                     p=_argument_space(text,end)
@@ -194,18 +280,15 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                         token=Token('declaration',i,end,name,argument=arg,malformed=not ok)
                     else:
                         token=Token('declaration',i,end,name,argument=arg,malformed=True)
-                elif name == 'let':
-                    p=_argument_space(text,end)
-                    target=_COMMAND.match(text,p)
-                    arg=(target.start(1), target.end(1)) if target else None
-                    if target:
-                        p2=_argument_space(text,target.end())
-                        if p2<len(text) and text[p2]=='=': p2=_argument_space(text,p2+1)
-                        src=_COMMAND.match(text,p2)
-                        end=src.end() if src else target.end()
-                        token=Token('declaration',i,end,name,argument=arg,malformed=src is None)
-                    else:
-                        token=Token('declaration',i,end,name,malformed=True)
+                elif name in CITATION_MULTI:
+                    try:
+                        spans,end=multi_citation_spans(text,i)
+                        token=Token('command',i,end,name,spans[0])
+                    except ValueError:
+                        token=Token('command',i,end,name,malformed=True)
+                elif name in _DECLARATIONS:
+                    end,argument,malformed=_declaration_end(text,end,name)
+                    token=Token('declaration',i,end,name,argument,malformed)
                 elif name in ('verb','lstinline'):
                     if name=='lstinline':
                         p=end
@@ -216,7 +299,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                     token = Token('literal', i, end, name, malformed=not ok)
                 else:
                     if end < len(text) and text[end] == '*' and (
-                            name not in (arities or {}) or name in _HEADINGS or name in _DECLARATIONS or name in _OPTIONAL):
+                            name not in (arities or {}) or name in _HEADINGS or name in _DECLARATIONS or name in optional):
                         end += 1
                     argument = None
                     malformed = False
@@ -224,7 +307,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                     # A zero-argument layout redefinition of section often
                     # forwards its following title to @startsection. Preserve
                     # the intrinsic structural signature of known commands.
-                    limit = _ARITIES.get(name,(arities or {}).get(name,1))
+                    limit = _ARITIES.get(name,(arities or {}).get(name,ARITIES.get(name,1)))
                     if name in _NO_ARGS or len(name)==1: limit=0
                     if name in _DECLARATIONS: limit=1000000
                     if name=='item': limit=1
@@ -242,7 +325,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                                 continue
                         if text[p] not in ('{', '['):
                             break
-                        if text[p]=='[' and name not in _OPTIONAL:
+                        if text[p]=='[' and name not in optional:
                             break
                         if name == 'startcontents' and text[p] != '[':
                             break
@@ -263,7 +346,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                         env = text[argument[0]:argument[1]].strip()
                         if name=='begin' and env in ('itemize','enumerate','description','compactitem','compactenum','minipage',
                                                      'tcolorbox','tcblisting','strip','wrapfigure','wraptable',
-                                                     'adjustwidth','IEEEbiography','IEEEbiographynophoto','longtblr','tblr'):
+                                                     'acronym','spacing','restatable','adjustwidth*',*BOX_ENVS,'adjustwidth','IEEEbiography','IEEEbiographynophoto','longtblr','tblr'):
                             p=_argument_space(text,end)
                             if p<len(text) and text[p]=='[':
                                 end,ok=group_end(text,p,'[',']')
@@ -274,6 +357,11 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                                     if p<len(text) and text[p]=='{':
                                         end,ok=group_end(text,p)
                                         malformed=malformed or not ok
+                        if name=='begin' and env in ENV_ARGUMENTS:
+                            for _ in range(ENV_ARGUMENTS[env]):
+                                p=_argument_space(text,end)
+                                if p>=len(text) or text[p]!='{':malformed=True;break
+                                end,ok=group_end(text,p);malformed=malformed or not ok
                         if name == 'begin' and env in LITERAL_ENVS:
                             closing = '\\end{' + env + '}'
                             stop = text.find(closing, end)

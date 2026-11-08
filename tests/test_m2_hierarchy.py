@@ -215,9 +215,9 @@ class HierarchyTests(unittest.TestCase):
         self.assertTrue(any('Grouped text.' in n.content for n in t.nodes if n.kind=='sentence'))
         self.assert_invariants(t)
 
-    def test_semantic_list_styles_still_need_review(self):
-        for body in (r'\begin{itemize}[label=\alph*]\item Text.\end{itemize}',
-                     r'\begin{enumerate}[label=\alph*]\item Text.\end{enumerate}'):
+    def test_unknown_list_styles_still_need_review(self):
+        for body in (r'\begin{itemize}[label=\unknown*]\item Text.\end{itemize}',
+                     r'\begin{enumerate}[label=\unknown*]\item Text.\end{enumerate}'):
             t=parse_version(gathered(body))
             self.assertEqual(t.status,'partial')
             self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' for d in t.diagnostics))
@@ -291,9 +291,10 @@ class HierarchyTests(unittest.TestCase):
         self.assertTrue(any(e.kind=='heading' and e.content=='Appendix' for e in publication.elements))
         self.assertTrue(any(e.kind=='sentence' and e.content=='Proof body.' for e in publication.elements))
         empty=parse_version(gathered(r'\section{}Body.'))
-        rejected=finalize_publication(assemble_publication([normalize_tree(empty,bib,ParseConfig())],bib))
-        self.assertFalse(rejected.export_ready)
-        self.assertTrue(any(d.code=='INVALID_SCHEMA' for d in rejected.diagnostics))
+        cleaned=finalize_publication(assemble_publication([normalize_tree(empty,bib,ParseConfig())],bib))
+        self.assertTrue(cleaned.export_ready,cleaned.diagnostics)
+        self.assertFalse(any(e.kind=='heading' and not e.content for e in cleaned.elements))
+        self.assertTrue(any(e.kind=='sentence' and e.content=='Body.' for e in cleaned.elements))
 
     def test_missing_document_is_failed_with_evidence(self):
         g=make_gathered();g.latex=r'\section{A}No document.'

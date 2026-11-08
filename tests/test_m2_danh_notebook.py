@@ -81,7 +81,7 @@ with TemporaryDirectory() as temporary:
     os.chdir(temporary)
     checkout=Path(temporary).resolve()/'arXivProject'
     setup=''.join(cells[1]['source']).replace("'/content/arXivProject'", repr(str(checkout)))
-    clone=['git','clone','--branch','master','--single-branch',
+    clone=['git','clone','--branch',ns['REPOSITORY_BRANCH'],'--single-branch',
            'https://github.com/Hireophant/arXivProject.git',str(checkout)]
     install=[sys.executable,'-m','pip','install','-r',str(checkout/'src/requirements.txt')]
     def simulate_network(command, *, check):
@@ -192,7 +192,7 @@ assert reference['ref_s2_id']=='synthetic-s2' and reference['ref_submission_date
             self.assertIn('[Drive] Thư mục lưu:', completed.stdout)
             self.assertIn('[Drive] Đã lưu và xác minh batch 1 bài (đến 2606.20274)', completed.stdout)
             self.assertIn('[Drive] Đã lưu và xác minh benchmark', completed.stdout)
-            self.assertIn('[M3] Đã lưu bảng tại:', completed.stdout)
+            self.assertIn('[M3] Lượt này: 1/1 bài vào Parquet', completed.stdout)
 
     def test_handoff_distinguishes_m1_source_failure_from_m2_parse_failure(self):
         from src.parsing.contracts import ParseConfig

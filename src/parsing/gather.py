@@ -12,6 +12,11 @@ import re
 from typing import Literal
 
 from .khang_lex import scan
+from .conditionals import active_source
+try:
+    from ..source_paths import source_inventory,source_path
+except ImportError:
+    from source_paths import source_inventory,source_path
 
 from .contracts import (
     BibliographyLocation,
@@ -31,7 +36,7 @@ def read_source(source_dir: Path, relative_path: str) -> tuple[str, SourceFile]:
     Offsets tính theo chuỗi Unicode đã decode.
     """
     source_dir = Path(source_dir).resolve()
-    target = (source_dir / relative_path).resolve()
+    target = source_path(source_dir,relative_path).resolve()
 
     if not target.is_relative_to(source_dir):
         raise ValueError(f"Path escapes source root: {relative_path}")
@@ -48,29 +53,51 @@ def read_source(source_dir: Path, relative_path: str) -> tuple[str, SourceFile]:
         text = raw_bytes.decode("latin-1")
         encoding = "latin-1"
 
-    rel_posix = target.relative_to(source_dir).as_posix()
+    rel_posix = relative_path
     return text, SourceFile(path=rel_posix, encoding=encoding, sha256=sha256_hash)
+
+
+def _resolve_source_path(source_dir: Path, target: str, current_file: str, suffix: str,
+                         files: tuple[str, ...] | None = None, current_first: bool = False) -> tuple[str | None, str | None]:
+    """Resolve exact paths first, then an unambiguous case-only spelling fallback.
+
+    The actual inventory, rather than the host filesystem's case rules, decides
+    the filename. Never substitute a different basename or escape the source root.
+    """
+    clean = target.strip().strip('"').strip("'")
+    if "\\" in clean:
+        return None, "UNSUPPORTED_CONTENT"
+    root = source_dir.resolve()
+    if Path(clean).is_absolute():
+        return None, "INCLUDE_MISSING"
+    files = files if files is not None else tuple(source_inventory(root))
+    inventory = set(files)
+    variants = [clean] if clean.endswith(suffix) else [clean + suffix, clean]
+    candidates = []
+    bases=((root/current_file).parent,root) if current_first else (root,(root/current_file).parent)
+    priorities={}
+    for index,directory in enumerate(bases):
+        for name in variants:
+            path = (directory/name).resolve()
+            if path.is_relative_to(root):
+                relative = path.relative_to(root).as_posix()
+                if relative not in candidates:
+                    candidates.append(relative)
+                    priorities[relative]=index
+    for relative in candidates:
+        if relative in inventory:
+            fallback = priorities[relative]!=0
+            return relative, 'INCLUDE_PATH_FALLBACK' if fallback else None
+    matches = {name for relative in candidates for name in files
+               if name.casefold() == relative.casefold()}
+    if len(matches) == 1:
+        return next(iter(matches)), 'SOURCE_PATH_CASE_FALLBACK'
+    return None, 'INCLUDE_MISSING'
 
 
 def _resolve_include_path(source_dir: Path, raw_target: str, current_file: str,
                           current_first: bool = False) -> tuple[str | None, str | None]:
-    raw_clean = raw_target.strip().strip('"').strip("'")
-    if "\\" in raw_clean:
-        # Dynamic macro path
-        return None, "UNSUPPORTED_CONTENT"
-
-    current_dir = (source_dir / current_file).parent
-    bases = (current_dir, source_dir) if current_first else (source_dir, current_dir)
-    for index, base in enumerate(bases):
-        target = base / raw_clean
-        candidates = [target.with_suffix('.tex'), target] if not PurePosixPath(raw_clean).suffix else [target]
-        for cand in candidates:
-            cand_res = cand.resolve()
-            if cand_res.is_file() and cand_res.is_relative_to(source_dir.resolve()):
-                code = "INCLUDE_PATH_FALLBACK" if index else None
-                return cand_res.relative_to(source_dir.resolve()).as_posix(), code
-
-    return None, "INCLUDE_MISSING"
+    return _resolve_source_path(source_dir, raw_target, current_file, '.tex',current_first=current_first)
 
 
 def _has_active_documentclass(text: str) -> bool:
@@ -96,12 +123,10 @@ def find_root(source_dir: Path) -> str:
 
     candidates: list[str] = []
     texts: dict[str, str] = {}
-    for tex_path in sorted(source_dir.rglob("*.tex")):
-        if not tex_path.is_file():
-            continue
-        rel_posix = tex_path.relative_to(source_dir).as_posix()
+    for rel_posix in sorted(p for p in source_inventory(source_dir) if PurePosixPath(p).suffix.lower()=='.tex'):
         try:
             text, _ = read_source(source_dir, rel_posix)
+            text, _, _ = active_source(text)
             texts[rel_posix] = text
             if _has_active_documentclass(text):
                 candidates.append(rel_posix)
@@ -136,6 +161,16 @@ def find_root(source_dir: Path) -> str:
                     if parent in document_files: owners.add(parent)
                     pending.append(parent)
             if owners: candidates = sorted(owners)
+    if len(candidates) > 1:
+        document_candidates = []
+        for candidate in candidates:
+            classes = [texts[candidate][slice(*t.argument)].strip()
+                       for t in scan(texts[candidate])
+                       if t.kind == 'command' and t.name == 'documentclass' and t.argument]
+            if classes and classes[0] not in ('standalone', 'tikz'):
+                document_candidates.append(candidate)
+        if document_candidates:
+            candidates = document_candidates
     if len(candidates) == 0:
         raise ValueError(f"No active \\documentclass found in {source_dir}")
     if len(candidates) > 1:
@@ -177,6 +212,7 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
     flattened_parts: list[str] = []
     source_map: list[SourceSpan] = []
     source_files_map: dict[str, SourceFile] = {}
+    inventory_files = tuple(source_inventory(source_dir))
     bib_paths: list[BibliographyLocation] = []
     diagnostics: list[Diagnostic] = list(version.diagnostics)
     current_flat_len = 0
@@ -186,6 +222,15 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
         nonlocal current_flat_len
         try:
             file_text, source_file = read_source(source_dir, rel_path)
+            file_text, conditional_errors, resolved = active_source(file_text)
+            for message,offset in conditional_errors:
+                diagnostics.append(Diagnostic(code='UNSUPPORTED_CONTENT',severity='error',
+                    message=message,arxiv_id=version.arxiv_id,version=version.version,
+                    path=rel_path,offset=offset))
+            if resolved:
+                diagnostics.append(Diagnostic(code='CONDITIONALS_RESOLVED',severity='warning',
+                    message=f'{resolved} explicit conditional controls evaluated; offsets preserved',
+                    arxiv_id=version.arxiv_id,version=version.version,path=rel_path))
             if rel_path not in source_files_map:
                 source_files_map[rel_path] = source_file
         except Exception as e:
@@ -318,14 +363,14 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                                         )
                                     else:
                                         # Resolve và expand include
-                                        resolved, err_code = _resolve_include_path(
-                                            source_dir, arg_str, rel_path,
+                                        resolved, err_code = _resolve_source_path(
+                                            source_dir, arg_str, rel_path, ".tex", inventory_files,
                                             current_first=(imported and cmd_name != 'import') or cmd_name in ("subimport", "subfile", "subfileinclude"),
                                         )
-                                        if err_code == "INCLUDE_PATH_FALLBACK" and resolved:
+                                        if err_code in ("INCLUDE_PATH_FALLBACK", "SOURCE_PATH_CASE_FALLBACK") and resolved:
                                             diagnostics.append(
                                                 Diagnostic(
-                                                    code="INCLUDE_PATH_FALLBACK",
+                                                    code=err_code,
                                                     severity="warning",
                                                     message=f"Include path resolved via relative fallback: {arg_str} -> {resolved}",
                                                     arxiv_id=version.arxiv_id,
@@ -397,7 +442,17 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                                                 bib_file = f"{item_clean}.bib"
                                             else:
                                                 bib_file = item_clean
-                                            exists = (source_dir / bib_file).is_file()
+                                            resolved_bib, bib_warning = _resolve_source_path(
+                                                source_dir, item_clean, rel_path, '.bib', inventory_files)
+                                            exists = resolved_bib is not None
+                                            if resolved_bib is not None:
+                                                bib_file = resolved_bib
+                                            if exists and bib_warning:
+                                                diagnostics.append(Diagnostic(
+                                                    code=bib_warning, severity='warning',
+                                                    message=f'Bibliography path resolved: {item_clean} -> {bib_file}',
+                                                    arxiv_id=version.arxiv_id, version=version.version,
+                                                    path=rel_path, affected_versions=[version.version]))
                                             bib_paths.append(
                                                 BibliographyLocation(
                                                     path=bib_file,
@@ -445,7 +500,7 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
     )
 
 
-def gather_version(version: VersionInput) -> GatherResult:
+def gather_version(version: VersionInput, *, root_override: str | None = None) -> GatherResult:
     """API chính của module gather."""
     if version.source_status == "no_tex":
         return GatherResult(
@@ -492,7 +547,9 @@ def gather_version(version: VersionInput) -> GatherResult:
         )
 
     try:
-        root = find_root(version.source_dir)
+        root = root_override or find_root(version.source_dir)
+        if root_override:
+            read_source(version.source_dir, root_override)  # containment and existence
     except Exception as e:
         diag = Diagnostic(
             code="ROOT_UNRESOLVED",
@@ -513,4 +570,9 @@ def gather_version(version: VersionInput) -> GatherResult:
             diagnostics=list(version.diagnostics) + [diag],
         )
 
-    return expand_includes(version, root)
+    gathered=expand_includes(version, root)
+    if root_override:
+        gathered.diagnostics.append(Diagnostic(code='ROOT_FROM_RECOVERY',severity='warning',
+            message='Root selected from verified original-archive metadata: '+root,
+            arxiv_id=version.arxiv_id,version=version.version))
+    return gathered

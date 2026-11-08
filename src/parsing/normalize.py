@@ -16,13 +16,15 @@ from .contracts import Diagnostic
 from .contracts import ParseConfig, RawNode, UnifiedBibliography, VersionTree
 from .khang_lex import _layout_list_options, _argument_space, scan, FLOAT_ENVS, LITERAL_ENVS
 from .khang_macros import Declarations
+from .latex_semantics import SYMBOLS, arguments, ACRONYM_DEFS, expand_acronyms, TRANSPARENT_ENVS, BOX_ENVS, box_header, expand_package_overrides, expand_unit_aliases, ENV_ARGUMENTS, CITATION_SINGLE, CITATION_MULTI, multi_citation_spans, math_layout_end
 
 _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor',
                     'citeyear', 'citeyearpar', 'Citep', 'Citet', 'Cite', 'nocite',
                     'autocite', 'parencite', 'textcite', 'footcite', 'smartcite',
                     'citetalias', 'citepalias', 'citenum', 'citeonline', 'onlinecite'))
+_CITES = _CITES | CITATION_SINGLE | CITATION_MULTI
 _WRAPPERS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
-                       'textnormal', 'textup', 'textsl', 'underline', 'mbox'))
+                       'textnormal', 'textup', 'textsl', 'underline', 'mbox', 'abstract'))
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z])')
 _BEGIN = re.compile(r'\\begin\{([^}]+)\}')
 _END = re.compile(r'\\end\{([^}]+)\}')
@@ -103,6 +105,10 @@ def _citation_spans(text: str) -> Iterator[tuple[int, int, list[str]]]:
             i += 1
             continue
         name, i = match.group(1), match.end()
+        if name in CITATION_MULTI:
+            groups,end=multi_citation_spans(text,match.start())
+            for a,b in groups:yield a-1,b+1,[key.strip() for key in text[a:b].split(',')]
+            i=end;continue
         if name not in _CITES: continue
         if i < len(text) and text[i] == '*': i += 1
         i = _skip_space(text, i)
@@ -187,7 +193,28 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             out.append(text[i]); i += 1
             continue
         name = match.group(1)
+        layout_end=math_layout_end(text,i)
+        if layout_end is not None:i=layout_end;continue
         start = _skip_space(text, match.end())
+        if name in ACRONYM_DEFS and name != 'DeclareAcronym':
+            spans,end=arguments(text,i,name)
+            values=[text[a:b] for a,b in spans]
+            short,long=(values[1],values[2]) if name=='newacronym' else (values[0],values[1])
+            between=_skip_space(text,spans[0][1]+1)
+            if name!='newacronym' and between<len(text) and text[between]=='[':
+                stop=_balanced(text,between,'[',']');short=text[between+1:stop-1]
+            out.append(_clean(short)+': '+_clean(long)+'; ');i=end;continue
+        if name in ('begingroup','endgroup'):
+            i=match.end();continue
+        if name in SYMBOLS:
+            out.append(SYMBOLS[name]);i=match.end();continue
+        if name in ('IEEEPARstart','texorpdfstring','textcolor'):
+            spans,end=arguments(text,i,name)
+            chosen=spans if name=='IEEEPARstart' else spans[:1] if name=='texorpdfstring' else spans[1:]
+            out.append(''.join(_clean(text[a:b],trim=False) for a,b in chosen));i=end;continue
+        if name in ('SI','si','SIrange'):
+            canonical={'SI':'qty','si':'unit','SIrange':'qtyrange'}[name]
+            out.append('\\'+canonical);i=match.end();continue
         if name == 'item' and start < len(text) and text[start] == '[':
             end = _balanced(text,start,'[',']')
             out.append('\\item {'+_clean(text[start+1:end-1],table=table)+'} ')
@@ -206,6 +233,25 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
                 i = _balanced(text,start,'[',']')
             continue
         env = _BEGIN.match(text, i)
+        if env and env.group(1) in TRANSPARENT_ENVS | {'quote','quotation','center','flushleft','flushright'}:
+            if env.group(1) in BOX_ENVS:
+                end,title,known=box_header(text,env.end())
+                if known:
+                    out.append(' ')
+                    if title:out.append(_clean(text[slice(*title)])+' ')
+                    i=end;continue
+            else:
+                i=env.end()
+                if env.group(1)=='acronym':
+                    start=_skip_space(text,i)
+                    if start<len(text) and text[start]=='[':i=_balanced(text,start,'[',']')
+                for _ in range(ENV_ARGUMENTS.get(env.group(1),0)):
+                    start=_skip_space(text,i);i=_balanced(text,start)
+                continue
+        closing_env=_END.match(text,i)
+        if closing_env and closing_env.group(1) in TRANSPARENT_ENVS | {'quote','quotation','center','flushleft','flushright'}:
+            if closing_env.group(1) in BOX_ENVS:out.append(' ')
+            i=closing_env.end();continue
         if env and env.group(1) in ('itemize','description','enumerate','compactitem','compactenum'):
             out.append(env.group());i=env.end()
             start=_skip_space(text,i)
@@ -349,8 +395,8 @@ def _expand_math_aliases(text: str, context: Declarations, depth: int = 0) -> st
     if depth >= 32: raise ValueError('Math alias expansion cycle/depth exceeded')
     parts=[];cursor=0
     for token in scan(text,arities=context.arities):
-        if token.kind!='command' or token.name not in context.math_aliases: continue
-        kind,environment=context.math_aliases[token.name]
+        if token.kind!='command' or (token.name not in context.math_aliases and token.name not in context.math_wrappers): continue
+        kind,environment=context.math_aliases.get(token.name,('wrapper','equation'))
         body=context.bodies.get(token.name)
         if body is None:
             # Exact delimited display macros: the opener/terminator are tokens,
@@ -405,12 +451,15 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
         if node.kind not in ('paragraph', 'item', 'itemize') or not fragments: continue
         if node.kind == 'itemize':
             if any(c.kind != 'item' for c in fragments): raise ValueError('Non-item in itemize')
-            wrapper = 'enumerate' if node.subtype in ('enumerate', 'compactenum') else 'itemize'
-            opt = ''
-            opt_m = re.match(r'\\begin\{[^}]+\}\s*(\[[^\]]*\])', node.content)
-            if opt_m and not _layout_list_options(opt_m.group(1)[1:-1]):
-                opt = opt_m.group(1)
-            content = f'\\begin{{{wrapper}}}{opt}\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
+            wrapper = 'enumerate' if node.subtype in ('enumerate','compactenum') else 'itemize'
+            options = ''
+            opening = _BEGIN.match(node.content)
+            if opening:
+                start = _skip_space(node.content, opening.end())
+                if start < len(node.content) and node.content[start] == '[':
+                    end = _balanced(node.content, start, '[', ']')
+                    if not _layout_list_options(node.content[start+1:end-1]):options = node.content[start:end]
+            content = f'\\begin{{{wrapper}}}'+options+'\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
         else:
             parts = []
             for offset, child in enumerate(fragments):
@@ -458,6 +507,7 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
     for (v, k), tgt in rewrite_bibliography.key_map.items():
         lower_map_candidates[(v, k.casefold())].add(tgt)
     key_map_lower = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
+    expansion_failed = False
     for node in tree.nodes:
         def report(code: str, message: str) -> None:
             span = node.source_spans[0] if node.source_spans else None
@@ -466,11 +516,15 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             if issue not in diagnostics: diagnostics.append(issue)
         try:
             expanded = replace(node,content=_expand_math_aliases(node.content,macro_context)) if macro_context else node
+            if macro_context and node.kind!='block_formula':
+                expanded=replace(expanded,content=expand_package_overrides(expanded.content,macro_context))
+                expanded=replace(expanded,content=expand_unit_aliases(expanded.content,macro_context))
+                expanded=replace(expanded,content=expand_acronyms(expanded.content,macro_context,node.source_spans))
             cleaned = normalize_leaf(expanded, version=tree.version, bibliography=rewrite_bibliography, config=config)
             if node.kind=='block_formula' and node.subtype in _MATH_ENVS and not cleaned.content.startswith('\\begin{equation}'):
                 report('UNSUPPORTED_CONTENT','Math alias requires matching gathered declaration context')
             if node.kind == 'document': cleaned.content = f'Version {tree.version} root'
-            for _, _, keys in _citation_spans(node.content):
+            for _, _, keys in _citation_spans(expanded.content):
                 for key in keys:
                     if key == '*': continue
                     resolved = (key in canonical if tree.normalized_with is not None else
@@ -479,11 +533,23 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
                     if not resolved:
                         report('CITATION_UNRESOLVED', f'Unresolved citation {key!r} in {node.local_id}')
             # Unsupported cite families are preserved and explicitly need review.
-            if _unsupported_cites(node.content): report('UNSUPPORTED_CONTENT', 'Unsupported citation command')
+            if _unsupported_cites(expanded.content): report('UNSUPPORTED_CONTENT', 'Unsupported citation command')
             nodes.append(cleaned)
         except ValueError as exc:
             report('UNSUPPORTED_CONTENT', str(exc))
+            expansion_failed = True
             nodes.append(deepcopy(node))
+    if expansion_failed:
+        # A container and its children must use the same transformation policy.
+        # Keep the original semantic errors, but roll back package expansions
+        # for this version so a failed call cannot create artificial D3 loss.
+        try:
+            nodes=[normalize_leaf(node,version=tree.version,bibliography=rewrite_bibliography,config=config)
+                   for node in tree.nodes]
+        except ValueError:
+            nodes=deepcopy(tree.nodes)
+        for node in nodes:
+            if node.kind=='document':node.content=f'Version {tree.version} root'
     try:
         nodes = rebuild_component_content(nodes)
     except ValueError as exc:
