@@ -119,10 +119,40 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(publication.export_ready, publication.diagnostics)
         self.assertIn('Abstract remains.', [n.content for n in tree.nodes if n.kind == 'sentence'])
 
+    def test_semantic_list_numbering_survives_normalization(self):
+        for option in ('(i)', '({A}1)', '(C1)'):
+            with self.subTest(option=option):
+                tree, publication = parse_body(
+                    r'\begin{enumerate}[' + option + r']\item First.\item Second.\end{enumerate}')
+                self.assertTrue(publication.export_ready, publication.diagnostics)
+                lists = [n.content for n in tree.nodes if n.kind == 'itemize']
+                self.assertEqual(len(lists), 1)
+                self.assertIn(r'\begin{enumerate}[' + option + ']', lists[0])
+                self.assertEqual(len([n for n in tree.nodes if n.kind == 'item']), 2)
+
+    def test_running_headers_and_page_fraction_declarations_are_layout(self):
+        tree, publication = parse_body(
+            r'\let\WriteBookmarks\relax'
+            r'\def\floatpagepagefraction{1}\def\textpagefraction{.001}'
+            r'\shorttitle{Short title}\shortauthors{A. Author}'
+            r'\section{Introduction}Body sentence.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
     def test_unexpanded_conditional_is_not_silently_exported(self):
         _, publication = parse_body(r'\iffalse Hidden prose.\else Visible prose.\fi')
         self.assertFalse(publication.export_ready)
         self.assertTrue(any(d.code == 'UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+
+    def test_ieee_caption_option_with_only_page_break_is_layout(self):
+        tree, publication = parse_body(
+            r'\ifCLASSOPTIONcaptionsoff\newpage\fi'
+            r'\section{Introduction}Body sentence.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
+
+        _, publication = parse_body(r'\ifCLASSOPTIONcaptionsoff Hidden prose.\fi Visible prose.')
+        self.assertFalse(publication.export_ready)
 
 
 if __name__ == '__main__':

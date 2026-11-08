@@ -165,6 +165,8 @@ Chuẩn so sánh phải có phiên bản và chỉ phục vụ identity; output 
 
 Pilot 100 bài cho thấy nhiều version lặp nguyên danh sách tên viết tắt. Cùng title, cùng ordered authors viết tắt y hệt và cùng year được gộp tự động; khác cách viết, danh sách rút gọn hoặc thiếu authors vẫn chờ review. Không suy tên đầy đủ từ chữ viết tắt.
 
+Ngoại lệ có bằng chứng trực tiếp từ source: hai bản ghi BibTeX hoặc lệnh \bibitem có toàn bộ raw entry giống hệt từng byte, cùng key và cùng các field đã trích, title/year có mặt, có thể gộp dù bộ trích chưa đọc được authors. Không áp dụng cho entry chỉ có key, danh sách authors chứa et al./others, DOI đối nghịch hoặc cặp đã được reviewer giữ riêng. Ghi quy tắc và occurrence IDs trong identity decisions.
+
 Không dùng phép nối bắc cầu mù quáng: A có DOI X, B thiếu DOI, C có DOI Y khác X thì B không được làm cầu nối X với Y dù title/authors/year trùng. Kiểm toàn cluster trước mỗi lần merge; cluster chứa nhiều DOI khác nhau phải được tách hoặc review. Sắp candidate theo thứ tự ổn định; khi B phù hợp nhiều cluster đối nghịch thì giữ B riêng chờ review, không chọn cluster gặp trước.
 
 Ví dụ nghiệm thu: title chỉ khác `\textbf{...}`/khoảng trắng, authors đầy đủ và year giống nhau thì gộp; cùng title/year nhưng tác giả khác thì giữ riêng; `A. Nguyen` với `An Nguyen` hoặc year null thì chờ review. Trong ví dụ ba versions của đề, v3 thiếu year vẫn gộp được nếu còn DOI chung; nếu v3 cũng thiếu DOI, giữ candidate và review evidence liên version thay vì suy identity chỉ từ key cũ.

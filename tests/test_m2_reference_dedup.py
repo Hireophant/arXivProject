@@ -79,6 +79,44 @@ class ReferenceDedupTests(unittest.TestCase):
         pending = unify_entries(PAPER, extracts(a, b))
         self.assertEqual(len(pending.entries), 2)
 
+    def test_byte_identical_reference_across_versions_merges_without_parsed_authors(self):
+        a = occurrence(1, "same", authors=[], complete=False)
+        b = occurrence(2, "same", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        merged = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(merged.entries), 1)
+        self.assertNotIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in merged.diagnostics])
+
+        b.raw += " different source"
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in pending.diagnostics])
+
+        a.raw = b.raw = r'\bibitem{same} A. Author et al., "A study", 2020.'
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+
+    def test_identical_raw_respects_explicit_keep_separate_review(self):
+        a = occurrence(1, "same", authors=[], complete=False)
+        b = occurrence(2, "same", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        review = IdentityDecision(
+            decision_id="keep-raw", arxiv_id=PAPER,
+            occurrence_ids=[a.occurrence_id, b.occurrence_id],
+            source_fingerprints={o.occurrence_id: o.source_fingerprint for o in (a, b)},
+            outcome="keep_separate", rule="human", evidence="Checked distinct contexts",
+            reviewer="Nguyen", input_snapshot_id="snapshot", code_revision="rev")
+        result = unify_entries(PAPER, extracts(a, b), review_decisions=[review])
+        self.assertEqual(len(result.entries), 2)
+
+    def test_identical_raw_does_not_override_conflicting_doi(self):
+        a = occurrence(1, "same", doi="10.1/x", authors=[], complete=False)
+        b = occurrence(2, "same", doi="10.1/y", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+        self.assertEqual({entry.doi for entry in result.entries}, {"10.1/x", "10.1/y"})
+
     def test_three_versions_keep_year_when_last_has_only_doi(self):
         a = occurrence(1, "old", year=2020, title="A study")
         b = occurrence(2, "new", doi="https://doi.org/10.1/x", year=2020, title="A study")

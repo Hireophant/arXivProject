@@ -42,7 +42,7 @@ _METADATA = frozenset(('label', 'bibliography', 'bibliographystyle', 'addbibreso
 _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'sffamily', 'ttfamily', 'normalfont', 'small', 'large', 'Large', 'tiny',
     'footnotesize', 'scriptsize', 'normalsize'))
-_METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
+_METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor', 'shorttitle', 'shortauthors',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
     'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
 _METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'crefalias', 'startcontents', 'printcontents', 'tikzset',
@@ -73,7 +73,7 @@ _PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('citetalias', 'citepalias', 'cite
     'degree', 'textless', 'textgreater', 'yrcite', 'phantomsection', 'farcs', 'mypar', 'Paragraph', 'looseness', 'slash', 'sout', 'eg', 'ie', 'cf', 'etc', 'vs', 'etal', 'onedot', 'Eg', 'Ie', 'Etal', 'answerYes', 'answerNo', 'answerNA'))
 _LAYOUT_DECLARATION_TARGETS = frozenset(('arraystretch', 'theadfont', 'multirowsetup', 'thefootnote', 'baselinestretch', 'tabcolsep', 'extrarowheight', 'abovecaptionskip', 'belowcaptionskip',
     'thesection', 'thesubsection', 'thesubsubsection', 'theparagraph', 'thesubparagraph', 'thefigure', 'thetable', 'theequation', 'thepage', 'thealgorithm', 'theHalgorithm', 'theHsection', 'theHfigure', 'theHtable', 'theHequation',
-    'parindent', 'bibindent', 'headrulewidth', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
+    'parindent', 'bibindent', 'headrulewidth', 'WriteBookmarks', 'floatpagepagefraction', 'textpagefraction', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
 _REF_TITLES = frozenset(('references', 'bibliography', 'literature cited', r'\refname', r'\bibname'))
 
 
@@ -263,6 +263,9 @@ class _Parser:
                     self.layout_command_ends[t.start] = end
             else:
                 self.layout_command_ends[t.start] = t.end
+        for match in re.finditer(
+                r'\\ifCLASSOPTIONcaptionsoff\b\s*\\(?:newpage|clearpage)\b\s*\\fi\b', self.text):
+            self.layout_command_ends[match.start()] = match.end()
         self.cjk_body_starts = {}
         for i,t in enumerate(self.tokens):
             if t.kind != 'begin' or t.name != 'CJK*' or i not in self.pairs:
@@ -543,8 +546,12 @@ class _Parser:
         # List placement options are not prose. Any genuine pre-item text must survive.
         prefix=re.sub(r'^\[[^\]]*\]\s*','',prefix)
         option_start=self.text.find('[',t.argument[1]+1 if t.argument else t.end,t.end)
-        if option_start>=0 and not _layout_list_options(self.text[option_start+1:t.end-1]):
-            self.report(t,'Semantic list options retained in raw content; normalizer support required')
+        if option_start>=0:
+            option=self.text[option_start+1:t.end-1]
+            legacy_numbering=(t.name in ('enumerate','compactenum') and
+                              re.fullmatch(r'\((?:\{?[A-Za-z]\}?\d*|[ivxIVX]+)\)',option.strip()))
+            if not _layout_list_options(option) and not legacy_numbering:
+                self.report(t,'Semantic list options retained in raw content; normalizer support required')
         if prefix:
             self.report(t,'Text before first list item retained in a synthetic item')
             item=self.add('item',list_node.local_id,t.end,first,content=prefix)

@@ -158,6 +158,24 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 if review:
                     decisions.append(_decision(arxiv_id, pair, "keep_separate", "review", review.evidence, review))
 
+    # Identical complete source entries are direct evidence even when the
+    # extractor cannot recover authors. A bare key or truncated list is not.
+    raw_groups: dict[tuple[str, str], list[BibOccurrence]] = defaultdict(list)
+    for occ in good:
+        if (occ.original_key and occ.entry.title and occ.entry.year is not None
+                and re.match(r'\s*(?:\\bibitem(?:\[[^\]]*\])?\{[^}]+\}|@\w+\s*\{[^,]+,)\s*\S', occ.raw)
+                and not re.search(r'\b(?:et\s+al\.?|others)\b', occ.raw, re.I)):
+            raw_groups[(occ.original_key, occ.raw)].append(occ)
+    for group in raw_groups.values():
+        anchor = group[0]
+        for occ in group[1:]:
+            if occ.entry != anchor.entry or root(anchor.occurrence_id) == root(occ.occurrence_id):
+                continue
+            pair = [anchor, occ]
+            if join(anchor.occurrence_id, occ.occurrence_id):
+                decisions.append(_decision(arxiv_id, pair, "merge", "identity_v1.exact_raw_and_key",
+                                           "Byte-identical reference entry, key and parsed fields"))
+
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
         _, (title, authors, year) = _identity(occ)
