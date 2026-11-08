@@ -45,7 +45,7 @@ _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
 _METADATA = _METADATA | frozenset(('icmltitle', 'icmlsetsymbol', 'icmlauthor',
     'icmlaffiliation', 'icmlcorrespondingauthor', 'icmlkeywords',
     'printAffiliationsAndNotice', 'onecolumn', 'flushbottom', 'ninept', 'quad'))
-_METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'tikzset',
+_METADATA = _METADATA | frozenset(('markboth', 'IEEEpubid', 'IEEEpubidadjcol', 'IEEEpeerreviewmaketitle', 'begingroup', 'endgroup', 'thefootnote', 'orcid', 'cortext', 'fntext', 'preprint', 'correspondingauthor', 'defcitealias', 'crefalias', 'startcontents', 'printcontents', 'tikzset',
     '\\', 'vskip', 'hskip', 'hrule', 'flushleft', 'icmltitlerunning', 'icmlauthorrunning', 'icmlEqualContribution', 'setstretch', 'facilities', 'software', 'lefttitle', 'righttitle', 'jnlPage', 'jnlDoiYr', 'doival', 'articletitt', 'corresp', 'address', 'arxivauthor', 'extrafootertext', 'authornote', 'authornotemark', 'Description', 'ccsdesc', 'fancyhf', 'fancyhead', 'fancyfoot', 'onecolumngrid', 'twocolumngrid', 'makeatletter', 'makeatother', 'blfootnote', 'maketitlesupplementary', 'IEEEdisplaynontitleabstractindextext', 'IEEEtitleabstractindextext', 'setlength', 'squeezetable', 'IEEEcompsocitemizethanks', 'IEEEcompsocthanksitem', 'IEEEraisesectionheading', 'addtocounter'))
 _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'icmlaffiliation': 2, 'icmlcorrespondingauthor': 2, 'icmlEqualContribution': 0,
@@ -73,7 +73,7 @@ _PROSE_COMMANDS = _PROSE_COMMANDS | frozenset(('citetalias', 'citepalias', 'cite
     'degree', 'textless', 'textgreater', 'yrcite', 'phantomsection', 'farcs', 'mypar', 'Paragraph', 'looseness', 'slash', 'sout', 'eg', 'ie', 'cf', 'etc', 'vs', 'etal', 'onedot', 'Eg', 'Ie', 'Etal', 'answerYes', 'answerNo', 'answerNA'))
 _LAYOUT_DECLARATION_TARGETS = frozenset(('arraystretch', 'theadfont', 'multirowsetup', 'thefootnote', 'baselinestretch', 'tabcolsep', 'extrarowheight', 'abovecaptionskip', 'belowcaptionskip',
     'thesection', 'thesubsection', 'thesubsubsection', 'theparagraph', 'thesubparagraph', 'thefigure', 'thetable', 'theequation', 'thepage', 'thealgorithm', 'theHalgorithm', 'theHsection', 'theHfigure', 'theHtable', 'theHequation',
-    'parindent', 'bibindent', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
+    'parindent', 'bibindent', 'headrulewidth', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
 _REF_TITLES = frozenset(('references', 'bibliography', 'literature cited', r'\refname', r'\bibname'))
 
 

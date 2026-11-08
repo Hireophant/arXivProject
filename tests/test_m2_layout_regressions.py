@@ -96,6 +96,29 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(any('Prompt Title' in n.content for n in tree.nodes))
         self.assertTrue(any('Box inner text.' in n.content for n in tree.nodes))
 
+    def test_appendix_toc_commands_do_not_appear_as_prose(self):
+        tree, publication = parse_body(
+            r'\appendix\crefalias{section}{appendix}'
+            r'\startcontents[sections]'
+            r'\printcontents[sections]{l}{1}{\setcounter{tocdepth}{2}}'
+            r'\section{Statistics}Actual appendix prose.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'heading'], ['Statistics'])
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Actual appendix prose.'])
+
+    def test_startcontents_does_not_consume_following_tex_group(self):
+        tree, publication = parse_body(r'\startcontents{\section{Real}Visible prose.}')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'heading'], ['Real'])
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Visible prose.'])
+
+    def test_body_header_rule_declaration_is_layout_only(self):
+        tree, publication = parse_body(
+            r'\renewcommand{\headrulewidth}{0.4pt}'
+            r'\begin{abstract}Abstract remains.\end{abstract}')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertIn('Abstract remains.', [n.content for n in tree.nodes if n.kind == 'sentence'])
+
     def test_unexpanded_conditional_is_not_silently_exported(self):
         _, publication = parse_body(r'\iffalse Hidden prose.\else Visible prose.\fi')
         self.assertFalse(publication.export_ready)

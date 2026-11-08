@@ -46,6 +46,7 @@ _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','te
     'mathcal','mathbb','text','operatorname','hat','bar','tilde','vec','dot','ddot')}
 _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength':2,
                  'addtolength':2,'setcounter':2,'addtocounter':2,'includegraphics':1,'addcontentsline':3,
+                 'crefalias':2,'startcontents':1,'printcontents':3,
                  'setstretch':1,'facilities':1,'software':1,'jnlPage':2,'jnlDoiYr':2,'doival':1,
                  'articletitt':1,'corresp':1,'lefttitle':1,'righttitle':1,'address':1,'authornote':1,
                  'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':1,'extrafootertext':1,
@@ -56,7 +57,7 @@ _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citea
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
     'footnote','footnotetext','author','title','lstinline'))
-_OPTIONAL = _OPTIONAL | frozenset(('printbibliography','addbibresource','documentclass','answerYes','answerNo','answerNA','acks'))
+_OPTIONAL = _OPTIONAL | frozenset(('printbibliography','addbibresource','documentclass','answerYes','answerNo','answerNA','acks','startcontents','printcontents'))
 
 
 @dataclass(frozen=True)
@@ -241,6 +242,8 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                         if text[p] not in ('{', '['):
                             break
                         if text[p]=='[' and name not in _OPTIONAL:
+                            break
+                        if name == 'startcontents' and text[p] != '[':
                             break
                         if name == 'item' and text[p] != '[':
                             break
