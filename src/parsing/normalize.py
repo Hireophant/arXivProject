@@ -7,14 +7,14 @@ belongs to reference_dedup; this module only consumes its version-specific key m
 from __future__ import annotations
 
 import re
-from collections import defaultdict, Counter
+from collections import defaultdict
 from copy import deepcopy
 from dataclasses import replace
 from typing import Iterator
 
 from .contracts import Diagnostic
 from .contracts import ParseConfig, RawNode, UnifiedBibliography, VersionTree
-from .khang_lex import _layout_list_options, _argument_space, scan, FLOAT_ENVS
+from .khang_lex import _layout_list_options, _argument_space, scan, FLOAT_ENVS, LITERAL_ENVS
 from .khang_macros import Declarations
 
 _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor',
@@ -79,7 +79,7 @@ def _protected_end(text: str, i: int) -> int | None:
         if stop < 0: raise ValueError('Unclosed verb')
         return stop + 1
     env = _BEGIN.match(text, i)
-    if env and env.group(1) in ('verbatim', 'verbatim*', 'lstlisting', 'minted'):
+    if env and env.group(1) in LITERAL_ENVS:
         closing = '\\end{' + env.group(1) + '}'
         stop = text.find(closing, env.end())
         if stop < 0: raise ValueError('Unclosed literal environment')
@@ -316,13 +316,10 @@ def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliogra
         lower_map_candidates[(v, k.casefold())].add(tgt)
     lower_map = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
 
-    lower_counts = Counter(e.citation_key.casefold() for e in bibliography.entries)
-    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries if lower_counts[e.citation_key.casefold()] == 1}
     for start, end, keys in _citation_spans(text):
         parts.extend((text[cursor:start], '{'+','.join(
             bibliography.key_map.get((version, key),
-                lower_map.get((version, key.casefold()),
-                    canonical_lower.get(key.casefold(), key))) for key in keys)+'}'))
+                lower_map.get((version, key.casefold()), key)) for key in keys)+'}'))
         cursor = end
     parts.append(text[cursor:])
     return ''.join(parts)
@@ -457,9 +454,6 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             if diagnostic not in diagnostics: diagnostics.append(deepcopy(diagnostic))
     nodes = []
     canonical = {entry.citation_key for entry in bibliography.entries}
-    lower_counts = Counter(e.citation_key.casefold() for e in bibliography.entries)
-    canonical_lower = {e.citation_key.casefold(): e.citation_key for e in bibliography.entries if lower_counts[e.citation_key.casefold()] == 1}
-
     lower_map_candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
     for (v, k), tgt in rewrite_bibliography.key_map.items():
         lower_map_candidates[(v, k.casefold())].add(tgt)
@@ -479,10 +473,10 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             for _, _, keys in _citation_spans(node.content):
                 for key in keys:
                     if key == '*': continue
-                    if ((tree.version, key) not in rewrite_bibliography.key_map
-                            and key not in canonical
-                            and (tree.version, key.casefold()) not in key_map_lower
-                            and key.casefold() not in canonical_lower):
+                    resolved = (key in canonical if tree.normalized_with is not None else
+                                (tree.version, key) in rewrite_bibliography.key_map
+                                or (tree.version, key.casefold()) in key_map_lower)
+                    if not resolved:
                         report('CITATION_UNRESOLVED', f'Unresolved citation {key!r} in {node.local_id}')
             # Unsupported cite families are preserved and explicitly need review.
             if _unsupported_cites(node.content): report('UNSUPPORTED_CONTENT', 'Unsupported citation command')

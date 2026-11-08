@@ -3,7 +3,7 @@ import unittest
 from copy import deepcopy
 from dataclasses import replace
 from m2_support.fixtures import make_raw_tree, make_unified_bibliography
-from src.parsing.contracts import ParseConfig, RawNode
+from src.parsing.contracts import BibEntry, ParseConfig, RawNode, UnifiedBibliography
 from src.parsing.normalize import normalize_leaf, normalize_tree, rebuild_component_content, rewrite_citations
 
 class NormalizeTests(unittest.TestCase):
@@ -67,6 +67,23 @@ class NormalizeTests(unittest.TestCase):
         errors=[d for d in out.diagnostics if d.code=='CITATION_UNRESOLVED']
         self.assertTrue(errors)
         self.assertTrue(all(d.version==1 and d.path=='main.tex' for d in errors))
+
+    def test_other_version_canonical_key_cannot_resolve_raw_citation(self):
+        raw=make_raw_tree(1)
+        raw.nodes[4].content=r'See \cite{onlyinv2}.'
+        raw.nodes[2].content=r'We study X. See \cite{onlyinv2}.'
+        bib=UnifiedBibliography(arxiv_id=raw.arxiv_id,
+            entries=[BibEntry(arxiv_id=raw.arxiv_id,citation_key='OnlyInV2')],
+            key_map={(2,'OnlyInV2'):'OnlyInV2'},occurrences=[])
+        self.assertEqual(rewrite_citations(raw.nodes[4].content,version=1,bibliography=bib),raw.nodes[4].content)
+        out=normalize_tree(raw,bib,self.config)
+        self.assertTrue(any(d.code=='CITATION_UNRESOLVED' and d.version==1 for d in out.diagnostics))
+
+    def test_tcblisting_citation_is_literal(self):
+        text=(r'\begin{tcblisting}{}\cite{beta}\end{tcblisting}'
+              r' Outside \cite{beta}.')
+        self.assertEqual(rewrite_citations(text,version=2,bibliography=self.bib),
+                         r'\begin{tcblisting}{}\cite{beta}\end{tcblisting} Outside \cite{alpha}.')
 
     def test_bottom_up_nested_order_and_boundaries(self):
         def n(i,p,k,c,pos): return RawNode(local_id=i,parent_local_id=p,kind=k,content=c,position=pos)

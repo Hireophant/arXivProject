@@ -21,7 +21,7 @@ _LAYOUT_GLUE = re.compile(r'\s*'+_LENGTH+r'(?:\s+plus\s+'+_STRETCH+r')?(?:\s+min
 _LIST_LAYOUT_KEYS = frozenset(('itemindent','labelindent','labelwidth','labelsep',
     'left','leftmargin','rightmargin','listparindent','itemsep','parsep','topsep','partopsep',
     'nosep','noitemsep'))
-LITERAL_ENVS = frozenset(('verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment'))
+LITERAL_ENVS = frozenset(('verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment', 'tcblisting'))
 MATH_ENVS = frozenset(('equation', 'equation*', 'displaymath', 'align', 'align*',
                        'alignat', 'alignat*', 'gather', 'gather*', 'multline', 'multline*',
                        'eqnarray', 'eqnarray*', 'flalign', 'flalign*', 'math', 'numcases', 'subcases'))
@@ -36,7 +36,7 @@ _NO_ARGS = frozenset(('appendix', 'par', 'maketitle', 'centering', 'noindent', '
                       'ttfamily', 'small', 'large', 'Large', 'tiny', 'footnotesize',
                       'normalsize', 'scriptsize', 'makeatletter', 'makeatother'))
 _NO_ARGS = _NO_ARGS | frozenset(('tableofcontents','listoffigures','listoftables',
-    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','answerYes','answerNo','answerNA','squeezetable','IEEEraisesectionheading'))
+    'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection','slash','maketitlesupplementary','IEEEdisplaynontitleabstractindextext','IEEEtitleabstractindextext','answerYes','answerNo','answerNA','squeezetable','IEEEraisesectionheading'))
 _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','textsf','textrm',
     'texttt','emph','textnormal','underline','section','subsection','subsubsection','chapter',
     'paragraph','subparagraph','caption','label','ref','eqref','autoref','cref','Cref','cite',
@@ -49,7 +49,7 @@ _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength'
                  'setstretch':1,'facilities':1,'software':1,'jnlPage':2,'jnlDoiYr':2,'doival':1,
                  'articletitt':1,'corresp':1,'lefttitle':1,'righttitle':1,'address':1,'authornote':1,
                  'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':1,'extrafootertext':1,
-                 'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'IEEEtitleabstractindextext':1,'acks':1,'sout':1})
+                 'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
                           'DeclareMathOperator','newtheorem','newenvironment','renewenvironment'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',

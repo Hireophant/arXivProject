@@ -72,6 +72,24 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(any(n.kind == 'heading' and n.content == 'Introduction' and n.heading_level == 1 for n in tree.nodes))
         self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
 
+    def test_ieee_title_abstract_wrapper_retains_abstract(self):
+        tree, publication = parse_body(
+            r'\IEEEtitleabstractindextext{\begin{abstract}Essential finding.\end{abstract}}'
+            r'\section{Introduction}Body sentence.')
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        sentences = [n.content for n in tree.nodes if n.kind == 'sentence']
+        self.assertIn('Essential finding.', sentences)
+        self.assertIn('Body sentence.', sentences)
+
+    def test_tcblisting_code_cannot_create_article_structure(self):
+        tree, publication = parse_body(
+            r'\begin{tcblisting}{}\section{Example only}Sample code.\end{tcblisting}'
+            r'\section{Actual section}Real prose.')
+        self.assertFalse(publication.export_ready)
+        self.assertTrue(any(d.code == 'UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'heading'], ['Actual section'])
+        self.assertTrue(any(r'\section{Example only}' in n.content for n in tree.nodes))
+
     def test_tcolorbox_with_title_retains_title_content(self):
         tree, publication = parse_body(r'\begin{tcolorbox}[title=\textbf{Prompt Title}, colback=white] Box inner text.\end{tcolorbox}')
         self.assertTrue(publication.export_ready, publication.diagnostics)

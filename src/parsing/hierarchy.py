@@ -52,7 +52,7 @@ _METADATA_ARITIES = {'icmlsetsymbol': 2, 'icmlauthor': 2,
                      'jnlPage': 2, 'jnlDoiYr': 2, 'doival': 1, 'articletitt': 1, 'corresp': 1,
                      'lefttitle': 1, 'righttitle': 1, 'facilities': 1, 'software': 1, 'setstretch': 1,
                      'address': 1, 'authornote': 1, 'authornotemark': 1, 'Description': 1,
-                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'IEEEtitleabstractindextext': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
+                     'ccsdesc': 1, 'arxivauthor': 1, 'extrafootertext': 1, 'blfootnote': 1, 'setlength': 2, 'IEEEcompsocitemizethanks': 1, 'addtocounter': 2}
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
     'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
@@ -388,7 +388,9 @@ class _Parser:
 
     def check_prose_token(self, t: Token) -> None:
         """Apply the same supported-command policy to prose and explicit labels."""
-        if t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
+        if t.kind=='literal' and t.name=='tcblisting':
+            self.report(t, 'Verbatim tcblisting retained for review')
+        elif t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
             if t.name in self.declared.environments:
                 self.report(t, 'Declared environment command \\' + t.name + ' retained in prose',
                             'MACRO_PRESERVED', severity='warning')
