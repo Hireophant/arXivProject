@@ -81,6 +81,34 @@ See the [notebook usage guide](docs/milestone1/HUONG_DAN_SU_DUNG_NOTEBOOK.md), [
 
 ## Milestone 2 integrated parser
 
+### Running the integrated M2 parser (Group 8 robust engine)
+
+The repository integrates Group 8's complete M2 parsing engine under `src/m2/`, adapted to support both standard directory structures and the prepared corpus format (`preparationM2`, with `sources/v1`, `manifest.json`, `inventory.csv`, etc.).
+
+To run the parser on your prepared dataset:
+```bash
+python -m src.m2.run_m2 \
+  --input /path/to/preparationM2/raw_m1/<DATASET_NAME> \
+  --output /path/to/m2_processed \
+  --workers 4 \
+  --parquet \
+  --archive
+```
+- `--input`: Root folder of the prepared M1 corpus.
+- `--output`: Destination directory for processed results.
+- `--workers`: Number of parallel worker processes (defaults to CPU count - 1).
+- `--parquet`: Also export sharded Parquet tables (`elements`, `hierarchy`, `bibtex`) ready for Milestone 3 handoff.
+- `--archive`: Pack output into `.tar.gz` for Google Drive backup.
+- `--force`: Reprocess already parsed publications.
+- `--inventory`: Quick audit of input papers and versions without parsing.
+
+To run the full suite of M2 unit and integration tests:
+```bash
+python -m unittest tests/test_m2_g8_*.py tests/test_m2_preparation_support.py -v
+```
+
+### Legacy notebook workflow
+
 The input preparation notebook stays separate: M1 backups → verified raw in
 `preparationM2` → optional transport ZIP/checksum → local Colab parsing.
 `src/preparation/transport.py` implements packaging/staging; the parser notebook

@@ -35,6 +35,8 @@ milestone1_demo/
 outputs/
 report_data/
 *.log
+*.zip
+HCMUS_CSC14119_Group8_arXivProject/
 
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
