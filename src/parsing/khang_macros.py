@@ -40,7 +40,7 @@ _INLINE = frozenset(('textbf','textit','textup','textsl','textsc','textsf','text
 _INLINE = _INLINE | frozenset(('sf','bf','rm','it','sc','sl','scalefont','fontsize','selectfont',
     'normalfont','sffamily','ttfamily','rmfamily','bfseries','itshape','scshape','small','footnotesize',
     'scriptsize','tiny','large','Large','le','ge','iff','bm','boldmath','unboldmath'))
-_INLINE = _INLINE | frozenset(('scalebox','resizebox','rotatebox','raisebox','parbox','fbox','footnote'))
+_INLINE = _INLINE | frozenset(('scalebox','resizebox','rotatebox','raisebox','parbox','fbox','footnote','noindent'))
 _NESTED_MATH_ENVS = frozenset(('aligned', 'alignedat', 'gathered', 'split'))
 
 
@@ -55,7 +55,9 @@ class Declarations:
     heading_templates: dict[str,tuple[str,str]] = field(default_factory=dict)
     math_wrappers: set[str] = field(default_factory=set)
     environments: set[str] = field(default_factory=set)
+    floats: set[str] = field(default_factory=set)
     environment_headers: dict = field(default_factory=dict)
+    listings: dict = field(default_factory=dict)
     environment_calls: dict[str,list[int]] = field(default_factory=dict,repr=False)
     acronyms: dict[str,tuple[str,str]] = field(default_factory=dict)
     ambiguous_acronyms: set[str] = field(default_factory=set)
@@ -132,10 +134,13 @@ def _group(text: str, offset: int) -> tuple[str,int]:
 def declarations(text: str) -> Declarations:
     """Inspect active preamble declarations without opening any source files."""
     result=Declarations()
+    if r"\newtcblisting" in text:
+        from .listing_semantics import declarations as listing_declarations
+        result.listings=listing_declarations(text)
     covered=0
     conditional_depth=0
     class_commands=set()
-    for token in scan(text):
+    for token in scan(text,literal_envs=result.listings):
         if token.start<covered:
             continue
         if token.kind=='begin' and token.name=='document':
@@ -155,6 +160,12 @@ def declarations(text: str) -> Declarations:
         if token.kind=='command' and token.name=='documentclass' and token.argument:
             if text[slice(*token.argument)].strip()=='amsart':
                 class_commands.update(('keywords','subjclass'))
+        if token.kind=='command' and token.name=='DeclareFloatingEnvironment' and token.argument and not token.malformed:
+            name=text[slice(*token.argument)].strip()
+            options=text[token.start+len(r'\DeclareFloatingEnvironment'):token.argument[0]-1].strip()
+            if (re.fullmatch(r'[A-Za-z][A-Za-z0-9]*',name) and
+                    (not options or re.fullmatch(r'\[(?:\s*(?:fileext|placement|name|listname|within)\s*=\s*[!A-Za-z0-9 \t]+\s*,?)+\]',options))):
+                result.floats.add(name)
         if token.kind not in ('command','declaration') or token.name not in _DEFINERS:
             continue
         match=_CONTROL.match(text,token.start)

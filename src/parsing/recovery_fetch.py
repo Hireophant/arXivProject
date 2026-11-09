@@ -14,7 +14,8 @@ from .recovery import archive_members,verify_manuscript,build_recovery_manifest
 
 
 def fetch_sources(raw_root:Path,cache_root:Path,*,limit:int|None=None,
-                  max_archive_bytes:int=128*1024**2,progress=None,dependencies:bool=False) -> dict:
+                  max_archive_bytes:int=128*1024**2,progress=None,dependencies:bool=False,
+                  versions: tuple[str, ...] = ()) -> dict:
     """Fetch a bounded visit, saving partial bytes and a machine-readable report.
 
     Existing complete/partial files are checksum-verified before resume. A rate
@@ -23,18 +24,27 @@ def fetch_sources(raw_root:Path,cache_root:Path,*,limit:int|None=None,
     if limit is not None and limit<1:raise ValueError('Recovery limit must be positive')
     if max_archive_bytes<1:raise ValueError('Recovery byte limit must be positive')
     cache_root=Path(cache_root).resolve();cache_root.mkdir(parents=True,exist_ok=True)
+    selected=set(versions)
+    available=set()
     jobs=[]
     for publication in load_publications(raw_root):
         for version in publication.versions:
             if version.source_status!='tex':continue
-            gathered=gather_version(version)
-            if dependencies:
-                if gathered.root_path is not None and not any(d.code=='INCLUDE_MISSING' for d in gathered.diagnostics):continue
-            if gathered.root_path is not None:
-                if not dependencies and not any(not b.exists for b in gathered.bib_paths):continue
-                if not dependencies and any(t.kind=='command' and t.name=='bibitem' for t in scan(gathered.latex)):continue
+            key=f'{version.arxiv_id}v{version.version}'
+            if selected:
+                if key not in selected:continue
+                available.add(key)
+            else:
+                gathered=gather_version(version)
+                if dependencies:
+                    if gathered.root_path is not None and not any(d.code=='INCLUDE_MISSING' for d in gathered.diagnostics):continue
+                if gathered.root_path is not None:
+                    if not dependencies and not any(not b.exists for b in gathered.bib_paths):continue
+                    if not dependencies and any(t.kind=='command' and t.name=='bibitem' for t in scan(gathered.latex)):continue
             receipt=json.loads((version.source_dir.parent/f'.v{version.version}.receipt.json').read_text())
             jobs.append((receipt['result']['archive_bytes'],version,receipt['files_sha256'],receipt['result'].get('source_paths')))
+    if selected-available:
+        raise ValueError('Selected versions are absent or have no verified TeX input: '+', '.join(sorted(selected-available)))
     jobs.sort(key=lambda row:(row[0],row[1].arxiv_id,row[1].version))
     report={'attempted':0,'completed':0,'events':[],'stopped':None};last_request=0.0
     with requests.Session() as session:
@@ -113,8 +123,11 @@ def main() -> None:
     parser.add_argument('--output',type=Path,required=True);parser.add_argument('--limit',type=int)
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--dependencies',action='store_true',help='Fetch original archives for unresolved roots/includes instead of bibliography-only failures')
+    parser.add_argument('--version', action='append', default=[], metavar='ARXIV_IDvN',
+                        help='Select one exact prepared TeX version. Repeat to select more than one.')
     args=parser.parse_args()
-    if not args.offline:print(json.dumps(fetch_sources(args.raw,args.cache,limit=args.limit,progress=print,dependencies=args.dependencies),ensure_ascii=False))
+    if not args.offline:print(json.dumps(fetch_sources(args.raw,args.cache,limit=args.limit,progress=print,
+        dependencies=args.dependencies,versions=tuple(args.version)),ensure_ascii=False))
     print(build_recovery_manifest(args.raw,args.cache,args.output))
 
 

@@ -315,92 +315,144 @@ def _bibitem_body(text: str) -> str:
     return ''.join(parts).strip()
 
 
+_YEAR = re.compile(r'(?<![\w./-])(?:19|20)\d{2}(?![\w/-]|\.\d)')
+
+
+def _ams_reference(fragment: str, arxiv_id: str) -> tuple[str, BibEntry, bool]:
+    """Read AMSRefs' three arguments and repeated author fields."""
+    key, cursor = _tex_group(fragment, _tex_space(fragment, len(r'\bib')))
+    kind, cursor = _tex_group(fragment, _tex_space(fragment, cursor))
+    body, _ = _tex_group(fragment, _tex_space(fragment, cursor))
+    key, kind = key.strip(), kind.strip()
+    if not key or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', kind):
+        raise ValueError('Invalid AMSRefs key or type')
+    fields: dict[str, list[str]] = {}
+    for assignment in _split(_bibitem_body(body)):
+        if not assignment:
+            continue
+        name, separator, raw_value = assignment.partition('=')
+        if not separator or not name.strip():
+            raise ValueError('Invalid AMSRefs field')
+        value, end = _tex_group(raw_value, _tex_space(raw_value, 0))
+        if _tex_space(raw_value, end) != len(raw_value):
+            raise ValueError('Unexpected content after AMSRefs field')
+        fields.setdefault(name.strip().lower(), []).append(value.strip())
+
+    def get(name: str) -> str | None:
+        return next(iter(fields.get(name, ())), None)
+
+    authors = [_bib_plain(name) for name in fields.get('author', [])]
+    date = re.fullmatch(r'((?:19|20)\d{2})(?:-\d{2}(?:-\d{2})?)?', get('date') or get('year') or '')
+    url = get('url')
+    doi = get('doi') or _bib_links(url or '')[0]
+    entry = BibEntry(arxiv_id=arxiv_id, citation_key=key, entry_type=kind, title=get('title'),
+                     authors=authors, year=int(date[1]) if date else None, doi=doi,
+                     journal=get('journal'), url=url)
+    return key, entry, bool(authors) and all(_authors(name)[1] for name in authors)
+
+
 def parse_bibitems(raw: str, *, arxiv_id: str, version: int, source_spans: list[SourceSpan],
                    source_fingerprint: str) -> BibliographyExtraction:
     """Extract citation items from one bibliography block without adding prose nodes."""
     result = BibliographyExtraction(arxiv_id=arxiv_id, version=version, occurrences=[])
     from .khang_lex import scan
-    matches = [token.start for token in scan(raw) if token.kind=='command' and token.name=='bibitem']
-    for index, start in enumerate(matches):
-        end = matches[index + 1] if index + 1 < len(matches) else len(raw)
+    matches = []
+    ams_depth = 0
+    for token in scan(raw, arities={'bib':3}):
+        if token.name=='biblist' and token.kind=='begin':ams_depth+=1
+        if token.name=='biblist' and token.kind=='end':ams_depth=max(0,ams_depth-1)
+        if token.kind=='command' and (token.name=='bibitem' or token.name=='bib' and ams_depth):
+            matches.append((token.start, token.name))
+    for index, (start, name) in enumerate(matches):
+        end = matches[index + 1][0] if index + 1 < len(matches) else len(raw)
         fragment = raw[start:end]
         try:
-            pos = len(r"\bibitem")
-            pos=_tex_space(fragment,pos)
-            if pos<len(fragment) and fragment[pos]=='[':_,pos=_tex_group(fragment,pos)
-            pos=_tex_space(fragment,pos)
-            key,pos=_tex_group(fragment,pos)
-            key = key.strip()
-            if not key: raise ValueError("Empty bibitem key")
-            body = _bibitem_body(fragment[pos:])
-            lines = [line.strip() for line in body.splitlines() if line.strip()]
-            year = re.search(r"\b(?:19|20)\d{2}\b(?!\.\d{4,5}\b)", body)
-            doi = re.search(r"(?:doi:|doi\.org/)(10\.\S+)", body, re.I)
-            quoted_title = re.search(r"``([^\n]+?)''|[“\"]([^”\"]+)[”\"]", body)
-            line_title = None
-            if len(lines) >= 2 and lines[0].endswith((",", ":")):
-                candidate = lines[1].strip(" ,.;")
-                if candidate and (lines[0].endswith(":") or
-                                  (lines[1].endswith(",") and len(lines) >= 3)):
-                    line_title = candidate
-            formatted = re.search(r"\\(?:textit|emph)\s*{([^{}]+)}|{\\it\s+([^{}]+)}", body)
-            if line_title and formatted and line_title.startswith(("\\", "{")):
-                line_title = formatted.group(1) or formatted.group(2)
-            elif not line_title and formatted and formatted.start() < (year.start() if year else len(body)):
-                # A formatted phrase immediately after the author is evidence for a title.
-                prefix = body[:formatted.start()].strip()
-                if prefix.endswith((",", ":")) and "\n" not in prefix:
-                    line_title = formatted.group(1) or formatted.group(2)
-            title = (quoted_title.group(1) or quoted_title.group(2)) if quoted_title else line_title
-            if quoted_title and body[quoted_title.end():].strip():title=title.rstrip(' ,')
-            author_text = (lines[0].strip(" ,.;:") if line_title else
-                           body[:quoted_title.start()].strip(" ,.;") if quoted_title else "")
-            if line_title:
-                names = re.split(r",\s*(?:and\s+)?|\s+and\s+", author_text)
-                authors = [name.strip() for name in names if name.strip()]
-                complete = False
+            if name == 'bib':
+                key, entry, complete = _ams_reference(fragment, arxiv_id)
+                issues = []
             else:
-                authors, complete = _authors(author_text) if author_text else ([], False)
-            if authors and any(len(name.replace("~", " ").split()) < 2 for name in authors):
-                authors, complete = [], False
-            journal_match = re.search(r"\\(?:emph|textit)\s*{([^{}]+)}", body)
-            volume_journal = (re.search(r"^(.+?)\s+\d+\s*\(\d{4}\)", lines[2])
-                              if line_title and len(lines) >= 3 else None)
-            entry = BibEntry(arxiv_id=arxiv_id, citation_key=key,
-                             title=title,
-                             authors=authors,
-                             year=int(year.group()) if year else None,
-                             doi=doi.group(1).rstrip(".,") if doi else None,
-                             journal=(journal_match.group(1) if journal_match and line_title and
-                                      journal_match.group(1) != title else
-                                      volume_journal.group(1).rstrip("\\").replace(r"\ ", " ").strip(" ,.;") if volume_journal else None))
-            # Structured .bbl fields and plain BibTeX's newblock grammar are
-            # stronger evidence than punctuation heuristics used above.
-            explicit=_bib_fields(body)
-            if explicit.get('title'):entry.title=_bib_plain(explicit['title'][0])
-            if explicit.get('author'):
-                entry.authors=[_bib_plain(a) for a in explicit['author']]
-                complete=all(_authors(a)[1] for a in entry.authors)
-            if explicit.get('journal'):entry.journal=_bib_plain(explicit['journal'][0])
-            if explicit.get('year') and re.fullmatch(r'\d{4}',explicit['year'][0]):entry.year=int(explicit['year'][0])
-            blocks=re.split(r'\\newblock\b',body)
-            if len(blocks)>=2 and not quoted_title and not explicit.get('title'):
-                names,complete=_newblock_authors(blocks[0])
-                if names:
-                    entry.authors=names
-                entry.title=_bib_plain(blocks[1].strip(' .\n')) or entry.title
-                if len(blocks)>=3:
-                    journal=re.search(r'{\\(?:em|it)\s+([^{}]+)}|\\(?:emph|textit)\s*{([^{}]+)}',blocks[2])
-                    if journal:entry.journal=journal[1] or journal[2]
-            explicit_doi,explicit_url=_bib_links(body)
-            if explicit_doi:entry.doi=explicit_doi
-            if explicit_url:entry.url=explicit_url
-            if not entry.url:
-                arxiv_ids = set(re.findall(r'\barXiv:\s*(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})'
-                                           r'(?:v\d+)?(?![\w/-]|\.\d)', body, re.I))
-                if len(arxiv_ids)==1:
-                    entry.url='https://arxiv.org/abs/'+arxiv_ids.pop()
-            issues = []
+                pos = len(r"\bibitem")
+                pos=_tex_space(fragment,pos)
+                if pos<len(fragment) and fragment[pos]=='[':_,pos=_tex_group(fragment,pos)
+                pos=_tex_space(fragment,pos)
+                key,pos=_tex_group(fragment,pos)
+                key = key.strip()
+                if not key: raise ValueError("Empty bibitem key")
+                body = _bibitem_body(fragment[pos:])
+                lines = [line.strip() for line in body.splitlines() if line.strip()]
+                year = _YEAR.search(body)
+                doi = re.search(r"(?:doi:|doi\.org/)(10\.\S+)", body, re.I)
+                quoted_title = re.search(r"``([^\n]+?)''|[“\"]([^”\"]+)[”\"]", body)
+                line_title = None
+                if len(lines) >= 2 and lines[0].endswith((",", ":")):
+                    candidate = lines[1].strip(" ,.;")
+                    if candidate and (lines[0].endswith(":") or
+                                      (lines[1].endswith(",") and len(lines) >= 3)):
+                        line_title = candidate
+                formatted = re.search(r"\\(?:textit|emph)\s*{([^{}]+)}|{\\it\s+([^{}]+)}", body)
+                if line_title and formatted and line_title.startswith(("\\", "{")):
+                    line_title = formatted.group(1) or formatted.group(2)
+                elif not line_title and formatted and formatted.start() < (year.start() if year else len(body)):
+                    # A formatted phrase immediately after the author is evidence for a title.
+                    prefix = body[:formatted.start()].strip()
+                    if prefix.endswith((",", ":")) and "\n" not in prefix:
+                        line_title = formatted.group(1) or formatted.group(2)
+                title = (quoted_title.group(1) or quoted_title.group(2)) if quoted_title else line_title
+                if quoted_title and body[quoted_title.end():].strip():title=title.rstrip(' ,')
+                if quoted_title:
+                    year = _YEAR.search(body, quoted_title.end()) or re.search(r'(?<=\()(?:19|20)\d{2}(?=\))', body[:quoted_title.start()])
+                elif line_title and (title_start := body.find(line_title)) >= 0:
+                    year = _YEAR.search(body, title_start + len(line_title))
+                author_text = (lines[0].strip(" ,.;:") if line_title else
+                               body[:quoted_title.start()].strip(" ,.;") if quoted_title else "")
+                if line_title:
+                    names = re.split(r",\s*(?:and\s+)?|\s+and\s+", author_text)
+                    authors = [name.strip() for name in names if name.strip()]
+                    complete = False
+                else:
+                    authors, complete = _authors(author_text) if author_text else ([], False)
+                if authors and any(len(name.replace("~", " ").split()) < 2 for name in authors):
+                    authors, complete = [], False
+                journal_match = re.search(r"\\(?:emph|textit)\s*{([^{}]+)}", body)
+                volume_journal = (re.search(r"^(.+?)\s+\d+\s*\(\d{4}\)", lines[2])
+                                  if line_title and len(lines) >= 3 else None)
+                entry = BibEntry(arxiv_id=arxiv_id, citation_key=key,
+                                 title=title,
+                                 authors=authors,
+                                 year=int(year.group()) if year else None,
+                                 doi=doi.group(1).rstrip(".,") if doi else None,
+                                 journal=(journal_match.group(1) if journal_match and line_title and
+                                          journal_match.group(1) != title else
+                                          volume_journal.group(1).rstrip("\\").replace(r"\ ", " ").strip(" ,.;") if volume_journal else None))
+                # Structured .bbl fields and plain BibTeX's newblock grammar are
+                # stronger evidence than punctuation heuristics used above.
+                explicit=_bib_fields(body)
+                if explicit.get('title'):entry.title=_bib_plain(explicit['title'][0])
+                if explicit.get('author'):
+                    entry.authors=[_bib_plain(a) for a in explicit['author']]
+                    complete=all(_authors(a)[1] for a in entry.authors)
+                if explicit.get('journal'):entry.journal=_bib_plain(explicit['journal'][0])
+                if explicit.get('year') and re.fullmatch(r'\d{4}',explicit['year'][0]):entry.year=int(explicit['year'][0])
+                blocks=re.split(r'\\newblock\b',body)
+                if len(blocks)>=2 and not quoted_title and not explicit.get('title'):
+                    names,complete=_newblock_authors(blocks[0])
+                    if names:
+                        entry.authors=names
+                    entry.title=_bib_plain(blocks[1].strip(' .\n')) or entry.title
+                    if len(blocks)>=3:
+                        publication_year = _YEAR.search(' '.join(blocks[2:]))
+                        entry.year = int(publication_year.group()) if publication_year else None
+                        journal=re.search(r'{\\(?:em|it)\s+([^{}]+)}|\\(?:emph|textit)\s*{([^{}]+)}',blocks[2])
+                        if journal:entry.journal=journal[1] or journal[2]
+                explicit_doi,explicit_url=_bib_links(body)
+                if explicit_doi:entry.doi=explicit_doi
+                if explicit_url:entry.url=explicit_url
+                if not entry.url:
+                    arxiv_ids = set(re.findall(r'\barXiv:\s*(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})'
+                                               r'(?:v\d+)?(?![\w/-]|\.\d)', body, re.I))
+                    if len(arxiv_ids)==1:
+                        entry.url='https://arxiv.org/abs/'+arxiv_ids.pop()
+                issues = []
         except (ValueError, IndexError, KeyError) as exc:
             key, entry, complete = None, None, False
             issues = [_issue(arxiv_id, version, str(exc))]
@@ -444,48 +496,73 @@ def extract_entries(gathered: GatherResult, tree: VersionTree, *, recovery: Reco
             result.occurrences.append(_occ(version.arxiv_id,version.version,gathered.latex[start:end],
                 key,item.entry,source.ranges(start,end),version.source_fingerprint or '',item.authors_complete,item.diagnostics))
             result.diagnostics.extend(parsed.diagnostics)
-    missing, seen = False, set()
+    missing = set()
+    seen = set()
     for location in gathered.bib_paths:
-        if location.kind != "bib":
-            missing |= not location.exists
+        declaration = (location.kind, location.path)
+        if declaration in seen:
             continue
-        if location.path in seen: continue
-        seen.add(location.path)
+        seen.add(declaration)
         root, relative = version.source_dir, Path(location.path)
-        if root is None or relative.is_absolute() or ".." in relative.parts:
-            missing = True
+        if not location.exists or root is None or relative.is_absolute() or ".." in relative.parts:
+            missing.add(declaration)
             continue
-        from .gather import source_path
-        target = source_path(root,relative.as_posix()).resolve()
-        if not target.is_relative_to(root.resolve()) or not target.is_file():
-            missing = True
+        from .gather import read_source
+        try:
+            content, _ = read_source(root, location.path)
+        except (ValueError, OSError):
+            missing.add(declaration)
             continue
-        data = target.read_bytes()
-        try: content = data.decode("utf-8-sig")
-        except UnicodeDecodeError: content = data.decode("latin-1")
-        parsed = parse_bibtex(content, arxiv_id=version.arxiv_id, version=version.version,
-                              path=location.path, source_fingerprint=version.source_fingerprint or "")
+        if location.kind == 'bib':
+            parsed = parse_bibtex(content, arxiv_id=version.arxiv_id, version=version.version,
+                                  path=location.path, source_fingerprint=version.source_fingerprint or "")
+        else:
+            parsed = parse_bibitems(content, arxiv_id=version.arxiv_id, version=version.version,
+                                    source_spans=[SourceSpan(path=location.path,start=0,end=len(content))],
+                                    source_fingerprint=version.source_fingerprint or '')
         result.occurrences.extend(parsed.occurrences)
         result.diagnostics.extend(parsed.diagnostics)
+
     for block in tree.bibliography_blocks:
         parsed = parse_bibitems(block.raw, arxiv_id=version.arxiv_id, version=version.version,
-                                source_spans=block.source_spans,
-                                source_fingerprint=version.source_fingerprint or "")
+                                source_spans=block.source_spans, source_fingerprint=version.source_fingerprint or "")
         result.occurrences.extend(parsed.occurrences)
         result.diagnostics.extend(parsed.diagnostics)
+
     if missing and recovery is not None:
-        for path,content,digest in recovery.bibliographies(version,gathered.root_path):
-            parsed=parse_bibitems(content,arxiv_id=version.arxiv_id,version=version.version,
+        named_paths = {path for kind,path in missing if kind=='bbl'}
+        root_fallback = any(kind=='bib' for kind,_ in missing)
+        for path,content,digest in recovery.bibliographies(version,gathered.root_path,paths=named_paths,
+                                                            allow_root=root_fallback):
+            parsed = parse_bibitems(content, arxiv_id=version.arxiv_id, version=version.version,
                 source_spans=[SourceSpan(path=path,start=0,end=len(content))],
                 source_fingerprint=version.source_fingerprint or '')
-            known={o.original_key for o in result.occurrences if o.original_key}
-            result.occurrences.extend(o for o in parsed.occurrences if o.original_key not in known)
+            valid = bool(parsed.occurrences) and not any(d.severity=='error' for d in parsed.diagnostics)
+            if path in named_paths:
+                # An explicit include is part of the manuscript. Preserve even
+                # repeated keys so the identity checker can detect conflicts.
+                result.occurrences.extend(parsed.occurrences)
+                if valid:
+                    missing.discard(('bbl',path))
+            elif valid:
+                # The compiled bibliography supplies missing citation records.
+                # It cannot recover uncited entries from missing .bib databases.
+                known = {o.original_key for o in result.occurrences if o.original_key}
+                result.occurrences.extend(o for o in parsed.occurrences if o.original_key not in known)
+                missing_bib = sorted(name for kind,name in missing if kind=='bib')
+                missing.difference_update({('bib',name) for name in missing_bib})
+                result.diagnostics.append(Diagnostic(code='BIBLIOGRAPHY_COMPILED_ONLY',severity='warning',
+                    message='Using verified compiled bibliography for missing databases: '+', '.join(missing_bib),
+                    arxiv_id=version.arxiv_id,version=version.version,path=path))
             result.diagnostics.extend(parsed.diagnostics)
-            result.diagnostics.append(Diagnostic(code='BIBLIOGRAPHY_RECOVERED',severity='warning',
-                message=f'Original-archive bibliography {path}; SHA-256 {digest}; recovery manifest {recovery.digest}',
-                arxiv_id=version.arxiv_id,version=version.version,path=path))
-    if missing and not result.occurrences:
+            if valid:
+                result.diagnostics.append(Diagnostic(code='BIBLIOGRAPHY_RECOVERED',severity='warning',
+                    message=f'Original-archive bibliography {path}; SHA-256 {digest}; recovery manifest {recovery.digest}',
+                    arxiv_id=version.arxiv_id,version=version.version,path=path))
+
+    for _,path in sorted(missing):
         result.diagnostics.append(Diagnostic(code="BIBLIOGRAPHY_MISSING", severity="error",
-                                             message="Declared bibliography file missing", arxiv_id=version.arxiv_id,
-                                             version=version.version, affected_versions=[version.version]))
+                                             message=f"Declared bibliography file missing: {path}", path=path,
+                                             arxiv_id=version.arxiv_id, version=version.version,
+                                             affected_versions=[version.version]))
     return result

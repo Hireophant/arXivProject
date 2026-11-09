@@ -28,7 +28,7 @@ from typing import Literal
 
 CONTRACT_VERSION = "m2-contract-1.0"
 OUTPUT_SCHEMA_VERSION = "m2-working-1.0"
-NORMALIZATION_VERSION = "cleanup_v2+math_v1+component_content_v2+identity_v2+harvmac_v1"
+NORMALIZATION_VERSION = "cleanup_v3+math_v2+component_content_v2+identity_v3+harvmac_v1"
 NodeKind = Literal["document", "heading", "paragraph", "itemize", "item", "sentence", "block_formula", "figure"]
 SourceStatus = Literal["tex", "no_tex", "blocked"]
 VersionStatus = Literal["parsed", "empty_no_tex", "partial", "failed", "blocked_input"]
@@ -104,6 +104,11 @@ class Diagnostic:
     path: str | None = None
     offset: int | None = None
     affected_versions: list[int] = field(default_factory=list)
+
+    def identity(self) -> tuple:
+        """Hashable form of the same fields used by diagnostic equality."""
+        return (self.code, self.severity, self.message, self.arxiv_id, self.version,
+                self.path, self.offset, tuple(self.affected_versions))
 
 
 # Một kiểu diagnostic duy nhất giữa các owner; tên cũ vẫn import được.

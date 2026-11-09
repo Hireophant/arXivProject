@@ -16,7 +16,8 @@ METADATA_ARITIES = dict(address=1, subjclass=1, preprint=1, correspondingauthor=
     shorttitle=1,shortauthors=1,tnotetext=1,cortext=1,fntext=1,credit=1,
     tnotemark=0,cormark=0,fnmark=0,corref=1,fnref=1,WriteBookmarks=0,
     phantom=1,hphantom=1,vphantom=1,sisetup=1,makeatletter=0,makeatother=0,typeout=1)
-TEXT_ARITIES = dict(abstract=1, IEEEPARstart=2, texorpdfstring=2, textcolor=2,
+TEXT_ARITIES = dict(abstract=1, IEEEPARstart=2, texorpdfstring=2, textcolor=2, ensuremath=1,
+    nameref=1, hyperlink=2, rule=2, ion=2,
     SI=2, qty=2, SIrange=3, qtyrange=3, num=1, numrange=2, numlist=1,
     si=1, unit=1, ce=1, bmhead=1)
 SYMBOLS = dict(AA='Å', aa='å', AE='Æ', ae='æ', OE='Œ', oe='œ', ss='ß',
@@ -41,23 +42,24 @@ METADATA_ARITIES.update(dict(institute=1,authorrunning=1,titlerunning=1,
     pacs=1,subtitle=1,printcredits=0,backmatter=0,frontmatter=0,
     qedhere=0,indent=0,allowbreak=0,selectfont=0,allowdisplaybreaks=0,
     captionsetup=1,hypersetup=1,lhead=1,rhead=1,chead=1,lfoot=1,rfoot=1,cfoot=1,
-    numberwithin=2,refstepcounter=1,enlargethispage=1,theoremstyle=1))
+    numberwithin=2,refstepcounter=1,enlargethispage=1,theoremstyle=1,collaboration=1,printccsdesc=0))
 METADATA_ARITIES.update({name:0 for name in ('LARGE','huge','Huge','sf','tt','sc','sl','em','bf','it','rm')})
 ARITIES = {**METADATA_ARITIES, **TEXT_ARITIES, **{k:0 for k in SYMBOLS},
            **{k:1 for k in ACRONYM_COMMANDS}, **ACRONYM_DEFS,
            'includegraphics':1, 'captionof':2, 'href':2, 'begingroup':0, 'endgroup':0,
     'subfloat':1,'subcaptionbox':2,'resizebox':3,'scalebox':2,'rotatebox':2,
     'raisebox':2,'parbox':2,
-    'color':1,'fontsize':2,'scalefont':1,
+    'color':1,'fontsize':2,'scalefont':1,'addcontentsline':3,'counterwithin':2,'counterwithout':2,
+    'addtocontents':2,'DeclareFloatingEnvironment':1,'teaser':1,
            **{name:1 for name in CITATION_SINGLE|CITATION_MULTI}}
-FLOAT_COMMANDS=frozenset(('includegraphics','captionof','subfloat','subcaptionbox','resizebox','scalebox','rotatebox'))
+FLOAT_COMMANDS=frozenset(('includegraphics','captionof','subfloat','subcaptionbox','resizebox','scalebox','rotatebox','teaser'))
 OPTIONAL = frozenset((*CITATION_SINGLE,*CITATION_MULTI,*ACRONYM_COMMANDS, *ACRONYM_DEFS,*PLURAL_DEFS,*FLOAT_COMMANDS,
     'tnotetext','cortext','fntext','tnotemark','cormark','fnmark','affiliation', 'SI','qty','SIrange',
     'qtyrange','num','numrange','numlist','si','unit','ce','captionof','includegraphics','subjclass','textcolor'))
 OPTIONAL = OPTIONAL | frozenset(('captionsetup','allowdisplaybreaks','enlargethispage'))
-OPTIONAL = OPTIONAL | frozenset(('color','raisebox','parbox'))
+OPTIONAL = OPTIONAL | frozenset(('color','raisebox','parbox','rule','collaboration','DeclareFloatingEnvironment'))
 TRANSPARENT_ENVS = frozenset(('small','large','Large','scriptsize','footnotesize',
-    'normalsize','tiny','acronym','spacing','tcolorbox','mdframed','adjustwidth','adjustwidth*'))
+    'normalsize','tiny','acronym','spacing','tcolorbox','mdframed','adjustwidth','adjustwidth*','landscape'))
 UNIT_COMMANDS = frozenset(('metre','meter','second','ampere','kelvin','mole','candela',
     'gram','kilogram','hertz','newton','pascal','joule','watt','coulomb','volt','farad',
     'ohm','siemens','weber','tesla','henry','lumen','lux','becquerel','gray','sievert',
@@ -74,7 +76,7 @@ UNIT_COMMANDS = frozenset(('metre','meter','second','ampere','kelvin','mole','ca
     'text','mathrm','mathsf','mathit','textnormal'))
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z@])')
 
-_MATH_LAYOUT = re.compile(r'\\(?:arraycolsep|jot|leftskip|rightskip|abovedisplayskip|belowdisplayskip|'
+_MATH_LAYOUT = re.compile(r'\\(?:arraycolsep|jot|leftskip|rightskip|baselineskip|abovedisplayskip|belowdisplayskip|'
     r'abovedisplayshortskip|belowdisplayshortskip)\b\s*=?\s*'
     r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|pc|in|bp|cm|mm|dd|cc|sp|ex|em)(?![A-Za-z])')
 
@@ -83,6 +85,42 @@ def math_layout_end(text: str,start: int) -> int | None:
     """Only literal spacing assignments; never consume following prose."""
     match=_MATH_LAYOUT.match(text,start)
     return match.end() if match else None
+
+
+def literal_roman(text: str, start: int) -> tuple[str, int] | None:
+    """Evaluate the literal Roman-number idiom, never an arbitrary expansion."""
+    match = re.match(r'\\uppercase\s*\\expandafter\s*\{\s*\\romannumeral\s*([0-9]{1,4})'
+                     r'\s*(?:\\relax\s*)?\}', text[start:start+100])
+    if not match or not 0 < int(match[1]) < 4000:
+        return None
+    number = int(match[1])
+    parts = []
+    for value, symbol in ((1000,'M'),(900,'CM'),(500,'D'),(400,'CD'),(100,'C'),(90,'XC'),
+                          (50,'L'),(40,'XL'),(10,'X'),(9,'IX'),(5,'V'),(4,'IV'),(1,'I')):
+        count, number = divmod(number, value)
+        parts.append(symbol * count)
+    return ''.join(parts), start+match.end()
+
+
+def static_layout_end(text: str, start: int, name: str) -> int | None:
+    """Recognize non-body counter and table-of-contents directives."""
+    if name not in ('addcontentsline','addtocontents','counterwithin','counterwithout','vspace','hspace'):
+        return None
+    try:
+        spans, end = arguments(text, start, name, arity=1 if name in ('vspace','hspace') else None)
+    except ValueError:
+        return None
+    values = [text[a:b].strip() for a,b in spans]
+    if name in ('vspace','hspace'):
+        return end if re.fullmatch(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|pc|in|bp|cm|mm|dd|cc|sp|ex|em)',values[0]) else None
+    if name == 'addcontentsline':
+        destinations = {'toc':{'part','chapter','section','subsection','subsubsection','paragraph'},
+                        'lof':{'figure'},'lot':{'table'}}
+        return end if values[1] in destinations.get(values[0], ()) else None
+    if name == 'addtocontents':
+        counter = re.fullmatch(r'(?:\\protect\s*)?\\setcounter\s*\{tocdepth\}\s*\{[+-]?\d+\}',values[1])
+        return end if values[0]=='toc' and counter else None
+    return end if all(re.fullmatch(r'[A-Za-z@]+',value) for value in values) else None
 
 
 def empty_prose(text: str,depth: int=0) -> bool:
@@ -165,7 +203,14 @@ def visible_tokens(text: str, offset: int=0, depth: int=0, context=None):
     from .khang_macros import MATH_ENVS
     arities={**ARITIES,**(context.arities if context else {})}
     math_depth=0
+    float_depth=0
     for token in scan(text,arities=arities,optional_names=context.defaults if context else ()):
+        if context and token.name in context.floats:
+            if token.kind=='begin':float_depth+=1
+            if token.kind=='end':float_depth=max(0,float_depth-1)
+            continue
+        if float_depth:
+            continue
         if context and token.kind=='command' and token.name in context.math_aliases:
             kind,_=context.math_aliases[token.name]
             yield token,offset
@@ -351,6 +396,18 @@ def numbering_definition(text: str, token) -> bool:
     """Recognize only explicit counter-format/layout definitions, never prose macros."""
     from .khang_macros import declarations
     fragment=text[token.start:token.end];candidate=declarations(fragment)
+    title_page = candidate.bodies.get('ps@titlepage')
+    if title_page is not None:
+        for part in scan(title_page):
+            source=title_page[part.start:part.end].strip()
+            if part.kind in ('comment','break') or not source:
+                continue
+            if (re.fullmatch(r'\\def\s*\\@(?:odd|even)(?:head|foot)\s*\{\s*\}',source)
+                    or re.fullmatch(r'\\let\s*\\@mkboth\s*=?\s*\\@gobbletwo',source)
+                    or re.fullmatch(r'\\let\s*\\(?:sub)?sectionmark\s*=?\s*\\Empty(?:Sub)?Sectionmark',source)):
+                continue
+            return False
+        return True
     counters=('equation','figure','table','algorithm','footnote','section','subsection',
               'subsubsection','page','enumi','enumii','enumiii','enumiv')
     names={prefix+name for prefix in ('the','theH') for name in counters}

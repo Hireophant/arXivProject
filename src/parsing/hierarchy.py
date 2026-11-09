@@ -127,6 +127,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
     figure. Ordinary prose groups stay opaque to the sentence splitter.
     """
     def expand(token: Token, depth: int) -> list[Token]:
+        from .latex_semantics import literal_roman, static_layout_end
         if declared.plain_family=='harvmac' and token.kind=='command' and token.name in ('Date','listrefs','bye'):
             return [replace(token,kind='layout')]
         if declared.plain_family=='harvmac' and token.kind=='command' and token.name=='ifig':
@@ -150,6 +151,27 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             if dependency:return [replace(token,kind='float_command' if dependency=='drawing' else 'layout')]
         if token.kind=='command':
             current=declared.at(token.start)
+            if token.name not in current.bodies and token.name not in current.opaque_macros:
+                layout_end=static_layout_end(text,token.start,token.name)
+                if layout_end is not None:
+                    return [replace(token,kind='layout',end=layout_end)]
+                if token.name=='uppercase' and not ({'expandafter','romannumeral'} & (current.bodies.keys() | current.opaque_macros)):
+                    roman=literal_roman(text,token.start)
+                    if roman:
+                        return [replace(token,kind='text',end=roman[1])]
+                if token.name=='twocolumn' and depth<64:
+                    from .khang_lex import _argument_space
+                    start=_argument_space(text,token.start+len(r'\twocolumn'))
+                    if start<len(text) and text[start]=='[':
+                        end,valid=group_end(text,start,'[',']')
+                        if valid and not _icml_frontmatter(text[start+1:end-1]):
+                            inner=[replace(t,start=t.start+start+1,end=t.end+start+1,
+                                           argument=tuple(p+start+1 for p in t.argument) if t.argument else None)
+                                   for t in scan(text[start+1:end-1],arities=declared.arities,optional_names=declared.defaults,literal_envs=declared.listings)]
+                            if not any(t.malformed for t in inner) and len(_environment_pairs(inner)[1])==0:
+                                return [Token('group_delimiter',token.start,start+1),
+                                        *(part for t in inner for part in expand(t,depth+1)),
+                                        Token('group_delimiter',end-1,end)]
             if (current.arities.get(token.name)==1 and token.name not in current.defaults
                     and current.inline(token.name)):
                 # A wrapper that renders exactly #1 may expose its argument's
@@ -167,9 +189,9 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
                         a,b=spans[0]
                         inner=[replace(t,start=t.start+a,end=t.end+a,
                             argument=(t.argument[0]+a,t.argument[1]+a) if t.argument else None)
-                            for t in scan(text[a:b],arities=declared.arities,optional_names=declared.defaults)]
+                            for t in scan(text[a:b],arities=declared.arities,optional_names=declared.defaults,literal_envs=declared.listings)]
                         if any(t.kind in ('begin','end','block','break') or
-                                t.kind=='command' and t.name in _HEADINGS.keys()|FLOAT_COMMANDS|current.math_wrappers|current.math_aliases.keys() for t in inner):
+                                t.kind=='command' and t.name in _HEADINGS.keys()|FLOAT_COMMANDS|current.math_wrappers|current.math_aliases.keys()|{'item'} for t in inner):
                             return [Token('group_delimiter',token.start,a),
                                 *(part for t in inner for part in expand(t,depth+1)),
                                 Token('group_delimiter',b,token.end)]
@@ -186,7 +208,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             a,b = token.argument
             body=[replace(t,start=t.start+a,end=t.end+a,
                           argument=(t.argument[0]+a,t.argument[1]+a) if t.argument else None)
-                  for t in scan(text[a:b], arities=declared.arities,optional_names=declared.defaults)]
+                  for t in scan(text[a:b], arities=declared.arities,optional_names=declared.defaults,literal_envs=declared.listings)]
             return [Token('begin',token.start,a,'abstract'),
                     *(part for t in body for part in expand(t,depth+1)),
                     Token('end',b,token.end,'abstract')]
@@ -214,7 +236,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             return [token]
         inner=[replace(t,start=t.start+token.start+1,end=t.end+token.start+1,
                        argument=(t.argument[0]+token.start+1,t.argument[1]+token.start+1) if t.argument else None)
-               for t in scan(text[token.start+1:token.end-1],arities=declared.arities,optional_names=declared.defaults)]
+               for t in scan(text[token.start+1:token.end-1],arities=declared.arities,optional_names=declared.defaults,literal_envs=declared.listings)]
         opened=[]
         for child in inner:
             opened.extend(expand(child,depth+1))
@@ -224,7 +246,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
         return [Token('group_delimiter',token.start,token.start+1), *opened,
                 Token('group_delimiter',token.end-1,token.end)]
     result=[];covered=-1
-    for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities},optional_names=declared.defaults):
+    for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities},optional_names=declared.defaults,literal_envs=declared.listings):
         if token.start<covered:continue
         parts=expand(token,0);result.extend(parts);covered=max(t.end for t in parts)
     return result
@@ -280,7 +302,7 @@ def _bib_ranges(text: str, tokens: list[Token], pairs: dict[int,int]) -> list[tu
     for i,t in enumerate(tokens):
         if t.start < inside_until:
             continue
-        if t.kind == 'begin' and t.name == 'thebibliography':
+        if t.kind == 'begin' and t.name in ('thebibliography', 'bibdiv', 'biblist'):
             end = tokens[pairs[i]].end if i in pairs else next(
                 (tokens[j].start for j in boundaries if j > i), len(text))
             ranges.append((t.start,end)); inside_until=end
@@ -415,7 +437,7 @@ class _Parser:
             if t.start < max(metadata_end,layout_end,cjk_args_end):
                 continue
             if t.kind=='begin' and (t.name in MATH_ENVS or
-                    (t.name in _FLOATS and t.name not in self.declared.environments)):
+                    (t.name in _FLOATS|self.declared.floats and t.name not in self.declared.environments)):
                 closing=self.pairs.get(i)
                 leaf_end=max(leaf_end,self.tokens[closing].end if closing is not None else len(self.text))
             if t.start < leaf_end:
@@ -501,7 +523,7 @@ class _Parser:
         if a == b:
             return
         paragraph = self.add('paragraph',parent,start+a,start+b,content=text[a:b])
-        for x,y in _sentence_ranges(text[a:b]):
+        for x,y in _sentence_ranges(text[a:b],literal_envs=self.declared.listings):
             self.add('sentence',paragraph.local_id,start+a+x,start+a+y,content=text[a+x:a+y])
 
     def check_prose_token(self, t: Token) -> None:
@@ -624,7 +646,7 @@ class _Parser:
                         pass
                     elif t.name=='CJK*' and t.start in self.cjk_body_starts:
                         self.body(self.cjk_body_starts[t.start],inner_end,current(),headings=headings)
-                    elif t.name in MATH_ENVS or (t.name in _FLOATS and t.name not in self.declared.environments):
+                    elif t.name in MATH_ENVS or (t.name in _FLOATS|self.declared.floats and t.name not in self.declared.environments):
                         kind='block_formula' if t.name in MATH_ENVS and t.name!='math' else 'figure'
                         if t.name=='math':
                             self.prose(t.start,stop,current())

@@ -61,8 +61,12 @@ _INTEGRITY = frozenset(('INVALID_SCHEMA','INVALID_STRUCTURE','ROOT_UNRESOLVED','
 
 def _unique_diagnostics(issues: list[ValidationIssue]) -> list[ValidationIssue]:
     result = []
+    seen = set()
     for issue in issues:
-        if issue not in result: result.append(issue)
+        key = issue.identity()
+        if key not in seen:
+            seen.add(key)
+            result.append(issue)
     return result
 
 
@@ -79,12 +83,17 @@ def validate_publication(publication: ParsedPublication) -> list[ValidationIssue
     """
     issues = []
     paper = publication.arxiv_id
+    type_errors = _type_errors(publication, ParsedPublication, 'publication')
+    if type_errors:
+        return [ValidationIssue(code='INVALID_SCHEMA',severity='error',message=message,arxiv_id=paper)
+                for message in dict.fromkeys(type_errors)]
+    existing = {issue.identity() for issue in publication.diagnostics}
     def add(code: str, message: str, version: int | None = None) -> None:
         issue = ValidationIssue(code=code,severity='error',message=message,arxiv_id=paper,version=version)
-        if issue not in publication.diagnostics and issue not in issues: issues.append(issue)
-    type_errors = _type_errors(publication, ParsedPublication, 'publication')
-    for message in type_errors: add('INVALID_SCHEMA',message)
-    if type_errors: return issues
+        key = issue.identity()
+        if key not in existing:
+            existing.add(key)
+            issues.append(issue)
     versions = set(publication.version_states)
     if not paper or not versions or any(v < 1 for v in versions) or set(publication.root_ids) != versions:
         add('INVALID_STRUCTURE','Expected version/root coverage mismatch')

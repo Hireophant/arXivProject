@@ -7,6 +7,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from dataclasses import fields
+from functools import lru_cache
 from itertools import combinations
 
 from .contracts import BibliographyExtraction, BibEntry, BibOccurrence, Diagnostic, FieldConflict, IdentityDecision, UnifiedBibliography
@@ -29,6 +30,7 @@ def _plain(value: str | None) -> str:
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
 
 
+@lru_cache(maxsize=8192)
 def _title_identity(value: str | None) -> str:
     """Normalize typography in prose while preserving math/literal meaning."""
     if not value:return ''
@@ -106,6 +108,7 @@ def _authors_compatible(la: tuple[str, ...], ra: tuple[str, ...]) -> bool:
         return False
     return all(_author_compatible(x, y) for x, y in zip(la, ra))
 
+@lru_cache(maxsize=16384)
 def _plain_author(a: str | None) -> str:
     a = re.sub(r"\b([A-Za-z])\.(?=[A-Za-z]\.)",r"\1. ",a or "")
     a = _plain(a)
@@ -170,13 +173,14 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
 
     def root(identifier: str) -> str:
         while parent[identifier] != identifier:
+            parent[identifier] = parent[parent[identifier]]
             identifier = parent[identifier]
         return identifier
 
     def join(a: str, b: str, *, force: bool = False) -> bool:
         ra, rb = root(a), root(b)
         if ra == rb: return True
-        if any(frozenset((left, right)) in keep_pairs for left in members[ra] for right in members[rb]):
+        if keep_pairs and any(frozenset((left, right)) in keep_pairs for left in members[ra] for right in members[rb]):
             return False
         combined_dois = cluster_dois[ra] | cluster_dois[rb]
         if not force and len(combined_dois) > 1:

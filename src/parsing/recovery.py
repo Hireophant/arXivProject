@@ -86,6 +86,8 @@ class RecoveryStore:
      raise ValueError('Recovered bibliography disagrees with original archive')
     if artifact.get('role')=='source' and PurePosixPath(artifact['member']).suffix.lower() not in _DEPENDENCY_SUFFIXES:
      raise ValueError('Invalid recovered source dependency kind')
+    if artifact.get('role','bibliography')=='bibliography' and PurePosixPath(artifact['member']).suffix.lower()!='.bbl':
+     raise ValueError('Invalid recovered bibliography kind')
    # Only arXiv's explicit top-level source metadata is an override.
    if entry.get('root_override'):
     readme=json.loads(members.get('00README.json',b'{}'))
@@ -95,16 +97,17 @@ class RecoveryStore:
    self.verified.add(key)
   return entry
 
- def bibliographies(self,version,root):
+ def bibliographies(self,version,root,*,paths=(),allow_root=True):
   entry=self.entry_for(version)
   if not entry:return []
-  expected=PurePosixPath(root).with_suffix('.bbl').as_posix() if root else None
+  expected=set(paths)
+  if root and allow_root:expected.add(PurePosixPath(root).with_suffix('.bbl').as_posix())
   def decode(path):
    data=path.read_bytes()
    try:return data.decode('utf-8-sig')
    except UnicodeDecodeError:return data.decode('latin-1')
   return [(artifact['member'],decode(_file(self.path.parent,artifact['path'])),artifact['sha256'])
-          for artifact in entry['artifacts'] if artifact.get('role','bibliography')=='bibliography' and artifact['member']==expected]
+          for artifact in entry['artifacts'] if artifact.get('role','bibliography')=='bibliography' and artifact['member'] in expected]
 
  def sources(self,version):
   entry=self.entry_for(version)
@@ -132,7 +135,7 @@ def build_recovery_manifest(raw_root:Path,archives:Path,destination:Path) -> Pat
  """Build an offline supplement from already downloaded, version-named archives.
 
  No generated reference metadata or guessed citation keys are used. A changed
- manuscript fails verification. Only an original root-matching .bbl is selected.
+ manuscript fails verification. Consumption is limited to declared paths and the root bibliography.
  """
  from .inputs import load_publications
  from .gather import find_root
@@ -158,15 +161,16 @@ def build_recovery_manifest(raw_root:Path,archives:Path,destination:Path) -> Pat
     selected=PurePosixPath(root).with_suffix('.bbl').as_posix() if root else None
     relative=f'archives/{key}.source';_file(destination,relative).parent.mkdir(exist_ok=True)
     _file(destination,relative).write_bytes(data);artifacts=[]
-    if selected in members:
-     blob=members[selected]
-     try:blob.decode('utf-8')
-     except UnicodeDecodeError:blob.decode('latin-1')
-     relative_bbl=f'bibliographies/{key}.bbl';_file(destination,relative_bbl).parent.mkdir(exist_ok=True)
-     _file(destination,relative_bbl).write_bytes(blob)
-     artifacts.append(dict(path=relative_bbl,member=selected,sha256=_sha(blob)))
-    for member,blob in members.items():
-     if PurePosixPath(member).suffix.lower() not in _DEPENDENCY_SUFFIXES:continue
+    for member,blob in sorted(members.items()):
+     suffix=PurePosixPath(member).suffix.lower()
+     if suffix=='.bbl':
+      relative_bbl=(f'bibliographies/{key}.bbl' if member==selected else
+                    f'bibliographies/{key}/{_sha(member.encode())}.bbl')
+      target=_file(destination,relative_bbl);target.parent.mkdir(parents=True,exist_ok=True)
+      target.write_bytes(blob)
+      artifacts.append(dict(path=relative_bbl,member=member,sha256=_sha(blob)))
+      continue
+     if suffix not in _DEPENDENCY_SUFFIXES:continue
      relative_source=f'dependencies/{key}/{_sha(member.encode())}{PurePosixPath(member).suffix.lower()}'
      _file(destination,relative_source).parent.mkdir(parents=True,exist_ok=True)
      _file(destination,relative_source).write_bytes(blob)

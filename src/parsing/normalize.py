@@ -17,7 +17,7 @@ from .contracts import ParseConfig, RawNode, UnifiedBibliography, VersionTree
 from .khang_lex import _layout_list_options, _argument_space, scan, group_end, FLOAT_ENVS, LITERAL_ENVS
 from .khang_macros import Declarations
 from .list_semantics import counter_actions
-from .latex_semantics import SYMBOLS, arguments, ACRONYM_DEFS, expand_acronyms, TRANSPARENT_ENVS, BOX_ENVS, box_header, expand_package_overrides, expand_unit_aliases, ENV_ARGUMENTS, CITATION_SINGLE, CITATION_MULTI, multi_citation_spans, math_layout_end, macro_arguments
+from .latex_semantics import SYMBOLS, arguments, ACRONYM_DEFS, expand_acronyms, TRANSPARENT_ENVS, BOX_ENVS, box_header, expand_package_overrides, expand_unit_aliases, ENV_ARGUMENTS, CITATION_SINGLE, CITATION_MULTI, multi_citation_spans, math_layout_end, macro_arguments, literal_roman, static_layout_end
 
 _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor',
                     'citeyear', 'citeyearpar', 'Citep', 'Citet', 'Cite', 'nocite',
@@ -34,7 +34,7 @@ _END = re.compile(r'\\end\s*\{\s*([^{}]+?)\s*\}')
 _LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize\*?|description|enumerate\*?|compactitem|compactenum|inparaenum|inparaitem)\}|\\item\b')
 _MATH_ENVS = {'equation', 'equation*', 'displaymath', 'align', 'align*',
               'gather', 'gather*', 'eqnarray', 'eqnarray*', 'multline', 'multline*',
-              'alignat', 'alignat*', 'flalign', 'flalign*', 'numcases', 'subcases'}
+              'alignat', 'alignat*', 'flalign', 'flalign*', 'numcases', 'subnumcases', 'subcases'}
 _TRANSPARENT_WRAP = re.compile(r'\\(?:begin|end)\{(?:center|flushleft|flushright|sloppypar|minipage)\}|\\(?:centering|raggedright|raggedleft)\b')
 
 
@@ -140,7 +140,31 @@ def _environment_end(text: str, start: int, name: str) -> int:
     raise ValueError('Unclosed math environment')
 
 
-def _math_body(text: str) -> str:
+def _math_atom(text: str, command: re.Match[str], context: Declarations | None,
+               seen: frozenset[str]) -> tuple[str, int] | None:
+    """Expand only substitutions that preserve the surrounding TeX argument shape."""
+    name = command[1]
+    if (context is None or name in seen or name not in context.bodies
+            or any(binding[2]==name for binding in context.bindings) or not context.inline(name)):
+        return None
+    values, end, _ = macro_arguments(text, command.start(), name, context)
+    template = context.bodies[name]
+    if any(number not in values for number in re.findall(r'#([1-9])',template)):
+        return None
+    body = re.sub(r'#([1-9])', lambda m:values[m[1]], template).strip()
+    # A single token or an already braced group can replace a control sequence
+    # even in an unbraced argument. Adding new braces would change semantics.
+    atom = re.fullmatch(r'\\(?:[A-Za-z@]+|[^A-Za-z@])|[^\s\\%${}&#_^]', body)
+    braced = body.startswith('{') and group_end(body,0)==(len(body),True)
+    if not (atom or braced) or re.search(r'(?<!\\)\$|\\[\[(]',body):
+        return None
+    rendered = _math_body(body, context, seen | {name})
+    if re.search(r'\\[A-Za-z@]+$',rendered) and re.match(r'[A-Za-z@]',text[end:]):
+        rendered += ' '
+    return rendered, end
+
+
+def _math_body(text: str, context: Declarations | None = None, seen: frozenset[str] = frozenset()) -> str:
     # TeX comments consume the newline; remove them before trimming so the
     # emitted closing delimiter cannot accidentally become part of a comment.
     parts,i = [],0
@@ -150,12 +174,73 @@ def _math_body(text: str) -> str:
             if text[i] != '%': parts.append(text[i:end])
             i = end;continue
         command = _COMMAND.match(text,i)
-        if command: parts.append(command.group());i = command.end()
+        if command:
+            if command[1]=='uppercase' and _intrinsic_roman(context):
+                roman=literal_roman(text,i)
+                if roman:
+                    rendered,i=roman
+                    parts.append(rendered)
+                    continue
+            replacement = _math_atom(text, command, context, seen)
+            if replacement:
+                rendered, i = replacement
+                parts.append(rendered)
+            else:
+                parts.append(command.group());i = command.end()
         else: parts.append(text[i]);i += 1
     return ''.join(parts).strip()
 
 
-def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
+def _intrinsic_roman(context: Declarations | None) -> bool:
+    return context is None or not ({'uppercase','expandafter','romannumeral'} & (context.bodies.keys() | context.opaque_macros))
+
+
+def _case_rows(text: str, context: Declarations | None) -> str:
+    """Convert cases-package LR explanations into text cells and retain row breaks."""
+    start = _skip_space(text, 0)
+    if start >= len(text) or text[start] != '{':
+        raise ValueError('Numbered cases requires a braced left-hand side')
+    end = _balanced(text, start)
+    lhs = _math_body(text[start+1:end-1], context)
+    body = text[end:]
+    result = []
+    row_start = 0
+    separator = None
+
+    def row(stop: int) -> str:
+        if separator is None:
+            return _math_body(body[row_start:stop], context)
+        formula = _math_body(body[row_start:separator], context)
+        explanation = _clean(body[separator+1:stop], math_context=context)
+        return formula + r'&\text{' + explanation + '}'
+
+    for token in scan(body):
+        if token.start < row_start:
+            continue
+        if token.malformed or token.kind=='block':
+            raise ValueError('Malformed cell in numbered cases')
+        if token.kind=='command' and token.name in ('label','tag','nonumber','notag'):
+            raise ValueError('Explicit row numbering in cases needs source context')
+        if token.kind=='text':
+            for match in re.finditer('&', body[token.start:token.end]):
+                if separator is not None:
+                    raise ValueError('Numbered cases accepts at most two columns')
+                separator = token.start+match.start()
+        if token.kind=='command' and token.name=='\\':
+            result.append(row(token.start))
+            stop = token.end
+            optional = _skip_space(body, stop)
+            if optional < len(body) and body[optional]=='[':
+                stop = _balanced(body,optional,'[',']')
+            result.append(body[token.start:stop])
+            row_start, separator = stop, None
+    if body[row_start:].strip():
+        result.append(row(len(body)))
+    return lhs + r'\begin{cases}' + ''.join(result) + r'\end{cases}'
+
+
+def _clean(text: str, *, table: bool = False, trim: bool = True,
+           math_context: Declarations | None = None) -> str:
     """Normalize prose fragments without rewriting whitespace inside protected fragments."""
     out: list[str] = []
     i = 0
@@ -171,7 +256,13 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             i += 1
             continue
         drawing = _BEGIN.match(text,i)
-        if drawing and drawing.group(1) in ('tikzpicture','tikzcd'):
+        if drawing and drawing.group(1) == 'math':
+            end = _environment_end(text, drawing.end(), 'math')
+            out.append('$' + _math_body(text[drawing.end():end], math_context) + '$')
+            i = _END.match(text,end).end()
+            continue
+        if drawing and (drawing.group(1) in ('tikzpicture','tikzcd') or
+                        math_context is not None and drawing.group(1) in math_context.floats):
             # Drawing programs may bind names such as \color as loop variables.
             # Preserve the program instead of treating those tokens as prose.
             end=_environment_end(text,drawing.end(),drawing.group(1))
@@ -181,7 +272,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
         if delimiter:
             closing = {'$$':'$$', '\\[':'\\]', '\\(':'\\)', '$':'$'}[delimiter]
             end = _math_end(text, i + len(delimiter), closing)
-            body = _math_body(text[i+len(delimiter):end])
+            body = _math_body(text[i+len(delimiter):end], math_context)
             out.append('$'+body+'$' if delimiter in ('$', '\\(') else '\\begin{equation}'+body+'\\end{equation}')
             i = end + len(closing)
             continue
@@ -190,6 +281,17 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             out.append(text[i]); i += 1
             continue
         name = match.group(1)
+        if name=='uppercase' and _intrinsic_roman(math_context):
+            roman=literal_roman(text,i)
+            if roman:
+                rendered,i=roman
+                out.append(rendered)
+                continue
+        if math_context is None or (name not in math_context.bodies and name not in math_context.opaque_macros):
+            layout_end=static_layout_end(text,i,name)
+            if layout_end is not None:
+                i=layout_end
+                continue
         opening_table=_BEGIN.match(text,i);closing_table=_END.match(text,i)
         tables=('table','table*','tabular','tabular*','tabularx','tabulary','longtable',
                 'longtblr','tblr','deluxetable','deluxetable*','sidewaystable')
@@ -202,7 +304,12 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
         layout_end=math_layout_end(text,i)
         if layout_end is not None:i=layout_end;continue
         start = _skip_space(text, match.end())
-        if name in ('bfseries','itshape','scshape','rmfamily','sffamily','ttfamily','normalfont',
+        if name == 'ensuremath' and start < len(text) and text[start]=='{':
+            end = _balanced(text,start)
+            out.append('$' + _math_body(text[start+1:end-1],math_context) + '$')
+            i = end
+            continue
+        if name in ('bfseries','itshape','scshape','rmfamily','sffamily','ttfamily','normalfont','noindent',
                     'sf','tt','sc','sl','em','bf','it','rm','small','large','Large','LARGE','huge','Huge',
                     'tiny','scriptsize','footnotesize','normalsize','selectfont'):
             i=match.end();continue
@@ -216,7 +323,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             between=_skip_space(text,spans[0][1]+1)
             if name!='newacronym' and between<len(text) and text[between]=='[':
                 stop=_balanced(text,between,'[',']');short=text[between+1:stop-1]
-            out.append(_clean(short)+': '+_clean(long)+'; ');i=end;continue
+            out.append(_clean(short,math_context=math_context)+': '+_clean(long,math_context=math_context)+'; ');i=end;continue
         if name in ('begingroup','endgroup'):
             i=match.end();continue
         if name in SYMBOLS:
@@ -224,23 +331,23 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
         if name in ('IEEEPARstart','texorpdfstring','textcolor'):
             spans,end=arguments(text,i,name)
             chosen=spans if name=='IEEEPARstart' else spans[:1] if name=='texorpdfstring' else spans[1:]
-            out.append(''.join(_clean(text[a:b],trim=False) for a,b in chosen));i=end;continue
+            out.append(''.join(_clean(text[a:b],trim=False,math_context=math_context) for a,b in chosen));i=end;continue
         if name in ('SI','si','SIrange'):
             canonical={'SI':'qty','si':'unit','SIrange':'qtyrange'}[name]
             out.append('\\'+canonical);i=match.end();continue
         if name in ('scalebox','resizebox','rotatebox','raisebox','parbox'):
             spans,end=arguments(text,i,name)
-            out.append(_clean(text[slice(*spans[-1])],table=table,trim=False));i=end;continue
+            out.append(_clean(text[slice(*spans[-1])],table=table,trim=False,math_context=math_context));i=end;continue
         if name == 'item' and start < len(text) and text[start] == '[':
             end = _balanced(text,start,'[',']')
-            out.append('\\item {'+_clean(text[start+1:end-1],table=table)+'} ')
+            out.append('\\item {'+_clean(text[start+1:end-1],table=table,math_context=math_context)+'} ')
             i = end
             continue
         if name == 'item':
             out.append('\\item '); i=match.end(); continue
         if name in _WRAPPERS and start < len(text) and text[start] == '{':
             end = _balanced(text, start)
-            fragment = _clean(text[start+1:end-1], table=table, trim=False)
+            fragment = _clean(text[start+1:end-1], table=table, trim=False, math_context=math_context)
             if name in _HEADING_WRAPPERS: fragment=' '+fragment+' '
             if out and out[-1].endswith(' '): fragment = fragment.lstrip(' ')
             if fragment: out.append(fragment)
@@ -265,7 +372,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
                 end,title,known=box_header(text,env.end())
                 if known:
                     out.append(' ')
-                    if title:out.append(_clean(text[slice(*title)])+' ')
+                    if title:out.append(_clean(text[slice(*title)],math_context=math_context)+' ')
                     i=end;continue
             else:
                 i=env.end()
@@ -290,8 +397,10 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             name = env.group(1)
             closing = '\\end{' + name + '}'
             end = _environment_end(text,env.end(),name)
-            body = _math_body(text[env.end():end])
+            raw_body = text[env.end():end]
             base = name.rstrip('*')
+            body = (_case_rows(raw_body, math_context) if base in ('numcases','subnumcases')
+                    else _math_body(raw_body, math_context))
             inner = {'align':'aligned', 'eqnarray':'aligned', 'gather':'gathered', 'alignat':'alignedat', 'flalign':'aligned'}.get(base)
             if inner: body = '\\begin{'+inner+'}'+body+'\\end{'+inner+'}'
             # multline keeps its explicit rows in gathered form, never flattens to a single row.
@@ -395,7 +504,15 @@ def _unsupported_cites(text: str) -> list[str]:
     return names
 
 
-def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliography) -> str:
+def _lower_citation_keys(key_map: dict[tuple[int,str],str]) -> dict[tuple[int,str],str]:
+    candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
+    for (version,key), target in key_map.items():
+        candidates[version,key.casefold()].add(target)
+    return {pair:next(iter(targets)) for pair,targets in candidates.items() if len(targets)==1}
+
+
+def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliography,
+                      lower_map: dict[tuple[int,str],str] | None = None) -> str:
     """Chỉ đổi keys trong citation commands được hỗ trợ bằng key_map theo version.
     Scan balanced braces và optional args; hỗ trợ cite/citep/citet cùng star/multi-key có test.
     Không thay key xuất hiện trong prose, URL, verbatim hoặc comment; giữ optional args và thứ tự keys.
@@ -403,10 +520,8 @@ def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliogra
     Không tự gộp entry; chỉ dùng UnifiedBibliography của Nguyên.
     """
     parts, cursor = [], 0
-    lower_map_candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
-    for (v, k), tgt in bibliography.key_map.items():
-        lower_map_candidates[(v, k.casefold())].add(tgt)
-    lower_map = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
+    if lower_map is None:
+        lower_map = _lower_citation_keys(bibliography.key_map)
 
     for start, end, keys in _citation_spans(text):
         parts.extend((text[cursor:start], '{'+','.join(
@@ -417,7 +532,9 @@ def rewrite_citations(text: str, *, version: int, bibliography: UnifiedBibliogra
     return ''.join(parts)
 
 
-def normalize_leaf(node: RawNode, *, version: int, bibliography: UnifiedBibliography, config: ParseConfig) -> RawNode:
+def normalize_leaf(node: RawNode, *, version: int, bibliography: UnifiedBibliography, config: ParseConfig,
+                   math_context: Declarations | None = None,
+                   lower_map: dict[tuple[int,str],str] | None = None) -> RawNode:
     """Trả COPY không mutate node/source input. Rewrite cites rồi cleanup theo kind.
     Bỏ wrapper formatting nhưng giữ text; bỏ centering/placement/midrule đúng ngữ cảnh.
     Inline math -> $...$; block -> equation wrapper thống nhất, align giữ hàng và alignment semantics.
@@ -427,9 +544,28 @@ def normalize_leaf(node: RawNode, *, version: int, bibliography: UnifiedBibliogr
     normalized_with phân biệt canonical keys với raw keys có thể trùng tên nhưng chỉ tài liệu khác.
     Không thể suy trạng thái raw/canonical chỉ từ một chuỗi không có provenance marker.
     """
-    text = rewrite_citations(node.content, version=version, bibliography=bibliography)
-    return replace(node, content=_clean(text, table=node.subtype == 'table'),
+    text = rewrite_citations(node.content, version=version, bibliography=bibliography, lower_map=lower_map)
+    return replace(node, content=_clean(text, table=node.subtype == 'table', math_context=math_context),
                    source_spans=deepcopy(node.source_spans))
+
+
+def _canonical_listings(text: str, context: Declarations) -> str:
+    if not context.listings:
+        return text
+    from .listing_semantics import render
+    parts = []
+    cursor = 0
+    for token in scan(text,literal_envs=context.listings):
+        if token.kind!='literal' or token.name not in context.listings:
+            continue
+        opening = _BEGIN.match(text,token.start)
+        if token.malformed or opening is None:
+            raise ValueError('Unclosed source-declared literal listing')
+        parts.append(text[cursor:token.start])
+        parts.append(render(text,opening,token.end,context.listings[token.name]))
+        cursor = token.end
+    parts.append(text[cursor:])
+    return ''.join(parts)
 
 
 def _expand_math_aliases(text: str, context: Declarations, depth: int = 0, origin: int = 0) -> str:
@@ -559,25 +695,31 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
     # applying that raw-key rewrite to an already normalized tree a second time.
     rewrite_bibliography = replace(bibliography,key_map={}) if tree.normalized_with is not None else bibliography
     diagnostics = deepcopy(tree.diagnostics)
+    diagnostic_keys = {issue.identity() for issue in diagnostics}
+
+    def append_diagnostic(issue: Diagnostic) -> None:
+        key = issue.identity()
+        if key not in diagnostic_keys:
+            diagnostic_keys.add(key)
+            diagnostics.append(issue)
+
     for diagnostic in bibliography.diagnostics:
         if diagnostic.version == tree.version or tree.version in diagnostic.affected_versions or (
                 diagnostic.version is None and not diagnostic.affected_versions):
-            if diagnostic not in diagnostics: diagnostics.append(deepcopy(diagnostic))
+            if diagnostic.identity() not in diagnostic_keys:
+                append_diagnostic(deepcopy(diagnostic))
     nodes = []
     canonical = {entry.citation_key for entry in bibliography.entries}
-    lower_map_candidates: dict[tuple[int, str], set[str]] = defaultdict(set)
-    for (v, k), tgt in rewrite_bibliography.key_map.items():
-        lower_map_candidates[(v, k.casefold())].add(tgt)
-    key_map_lower = {pair: next(iter(tgts)) for pair, tgts in lower_map_candidates.items() if len(tgts) == 1}
+    key_map_lower = _lower_citation_keys(rewrite_bibliography.key_map)
     expansion_failed = False
     for node in tree.nodes:
         def report(code: str, message: str) -> None:
             span = node.source_spans[0] if node.source_spans else None
             issue = Diagnostic(code=code, severity='error', message=message, arxiv_id=tree.arxiv_id,
                                version=tree.version, path=span.path if span else None, offset=span.start if span else None)
-            if issue not in diagnostics: diagnostics.append(issue)
+            append_diagnostic(issue)
         try:
-            expanded = replace(node,content=_expand_math_aliases(node.content,macro_context,origin=min((s.flat_start for s in node.source_spans if s.flat_start is not None),default=0))) if macro_context else node
+            expanded = replace(node,content=_expand_math_aliases(_canonical_listings(node.content,macro_context),macro_context,origin=min((s.flat_start for s in node.source_spans if s.flat_start is not None),default=0))) if macro_context else node
             if macro_context and macro_context.environment_headers:
                 from .environment_semantics import expand_headers
                 expanded=replace(expanded,content=expand_headers(expanded.content,macro_context,node.source_spans))
@@ -585,7 +727,9 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
                 expanded=replace(expanded,content=expand_package_overrides(expanded.content,macro_context,source_spans=node.source_spans))
                 expanded=replace(expanded,content=expand_unit_aliases(expanded.content,macro_context))
                 expanded=replace(expanded,content=expand_acronyms(expanded.content,macro_context,node.source_spans))
-            cleaned = normalize_leaf(expanded, version=tree.version, bibliography=rewrite_bibliography, config=config)
+            cleaned = normalize_leaf(expanded, version=tree.version, bibliography=rewrite_bibliography, config=config,
+                                     math_context=macro_context if tree.normalized_with is None else None,
+                                     lower_map=key_map_lower)
             if node.kind=='block_formula' and node.subtype in _MATH_ENVS and not cleaned.content.startswith('\\begin{equation}'):
                 report('UNSUPPORTED_CONTENT','Math alias requires matching gathered declaration context')
             if node.kind == 'document': cleaned.content = f'Version {tree.version} root'
@@ -609,7 +753,8 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
         # Keep the original semantic errors, but roll back package expansions
         # for this version so a failed call cannot create artificial D3 loss.
         try:
-            nodes=[normalize_leaf(node,version=tree.version,bibliography=rewrite_bibliography,config=config)
+            nodes=[normalize_leaf(node,version=tree.version,bibliography=rewrite_bibliography,config=config,
+                                  lower_map=key_map_lower)
                    for node in tree.nodes]
         except ValueError:
             nodes=deepcopy(tree.nodes)
@@ -654,7 +799,7 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
         nodes = rebuild_component_content(nodes)
     except ValueError as exc:
         issue = Diagnostic(code='INVALID_STRUCTURE', severity='error', message=str(exc), arxiv_id=tree.arxiv_id, version=tree.version)
-        if issue not in diagnostics: diagnostics.append(issue)
+        append_diagnostic(issue)
     return replace(tree, nodes=nodes, bibliography_blocks=deepcopy(tree.bibliography_blocks),
                    diagnostics=diagnostics, normalized_with=config.normalization_version)
 

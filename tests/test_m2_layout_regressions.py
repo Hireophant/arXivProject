@@ -43,11 +43,13 @@ class LayoutRegressions(unittest.TestCase):
         self.assertTrue(publication.export_ready, publication.diagnostics)
         self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'], ['Body sentence.'])
 
-    def test_twocolumn_with_unknown_optional_body_still_needs_review(self):
+    def test_twocolumn_preserves_visible_optional_body_and_checks_its_macros(self):
         tree, publication = parse_body(r'\twocolumn[Important visible prose.]Body sentence.')
-        self.assertFalse(publication.export_ready)
-        self.assertTrue(any(d.code == 'UNSUPPORTED_CONTENT' for d in publication.diagnostics))
-        self.assertTrue(any('Important visible prose' in n.content for n in tree.nodes))
+        self.assertTrue(publication.export_ready, publication.diagnostics)
+        self.assertEqual([n.content for n in tree.nodes if n.kind == 'sentence'],
+                         ['Important visible prose.', 'Body sentence.'])
+        _, unsupported = parse_body(r'\twocolumn[\unknown{Meaning}]Body.')
+        self.assertFalse(unsupported.export_ready)
 
     def test_twocolumn_with_unclosed_metadata_environment_needs_review(self):
         _, publication = parse_body(r'\twocolumn[\icmltitle{Title}\begin{icmlauthorlist}]Body.')

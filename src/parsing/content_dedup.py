@@ -62,6 +62,7 @@ def assemble_publication(trees: list[VersionTree], bibliography: UnifiedBibliogr
                 for (kind,content),eid in identities.items()}
     if len(elements) != len(identities): raise ValueError('Secondary ID collision')
     occurrences, edges, roots, diagnostics = [], set(), {}, deepcopy(bibliography.diagnostics)
+    diagnostic_keys = {issue.identity() for issue in diagnostics}
     for tree in trees:
         index = {n.local_id:n for n in tree.nodes}
         if len(index) != len(tree.nodes): raise ValueError('Duplicate occurrence ID')
@@ -90,7 +91,10 @@ def assemble_publication(trees: list[VersionTree], bibliography: UnifiedBibliogr
                 parent_local_id=node.parent_local_id,element_id=eid,position=node.position,
                 source_spans=deepcopy(node.source_spans),heading_level=node.heading_level,subtype=node.subtype))
         for diagnostic in tree.diagnostics:
-            if diagnostic not in diagnostics: diagnostics.append(deepcopy(diagnostic))
+            key = diagnostic.identity()
+            if key not in diagnostic_keys:
+                diagnostic_keys.add(key)
+                diagnostics.append(deepcopy(diagnostic))
     before = Counter(n.kind for t in trees for n in t.nodes)
     after = Counter(e.kind for e in elements.values())
     counts = [DedupCount(kind=k,before=before[k],after=after[k]) for k in NODE_KINDS if before[k] or after[k]]

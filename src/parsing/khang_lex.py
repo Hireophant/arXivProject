@@ -7,6 +7,7 @@ Opaque arguments/math/literals keep structural lookalikes out of the token strea
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 from typing import Iterator
 
@@ -24,7 +25,7 @@ _LIST_LAYOUT_KEYS = frozenset(('itemindent','labelindent','labelwidth','labelsep
 LITERAL_ENVS = frozenset(('verbatim', 'verbatim*', 'Verbatim', 'lstlisting', 'minted', 'comment', 'tcblisting'))
 MATH_ENVS = frozenset(('equation', 'equation*', 'displaymath', 'align', 'align*',
                        'alignat', 'alignat*', 'gather', 'gather*', 'multline', 'multline*',
-                       'eqnarray', 'eqnarray*', 'flalign', 'flalign*', 'math', 'numcases', 'subcases'))
+                       'eqnarray', 'eqnarray*', 'flalign', 'flalign*', 'math', 'numcases', 'subnumcases', 'subcases'))
 FLOAT_ENVS = frozenset(('figure','figure*','table','table*','tabular','tabular*','longtable',
     'Figure','deluxetable','deluxetable*','tabularx','tabularx*','tabulary','sidewaystable',
     'sidewaystable*','sidewaysfigure','wrapfigure','wraptable','algorithm','algorithm*',
@@ -54,7 +55,7 @@ _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength'
                  'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
                           'DeclareMathOperator','DeclareSIUnit','newtheorem','newenvironment','renewenvironment',
-                          'newtcolorbox','renewtcolorbox'))
+                          'newtcolorbox','renewtcolorbox','newtcblisting','renewtcblisting'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
@@ -196,10 +197,23 @@ def _verb_end(text: str, start: int) -> tuple[int, bool]:
     return (len(text), False) if end < 0 else (end + 1, True)
 
 
-def _delimited_end(text: str, start: int, closing: str) -> tuple[int, bool]:
+_END_INLINE_MATH = re.compile(r'\\end\s*\{\s*math\s*\}')
+
+
+@lru_cache(maxsize=64)
+def listing_end(name: str) -> re.Pattern[str]:
+    return re.compile(r'(?m)^[ \t]*\\end\s*\{\s*'+re.escape(name)+r'\s*\}[ \t]*(?=\r?$)')
+
+
+def _delimited_end(text: str, start: int, closing: str | re.Pattern[str]) -> tuple[int, bool]:
     i = start
+    pattern = closing if isinstance(closing, re.Pattern) else None
     while i < len(text):
-        if text.startswith(closing, i):
+        if pattern is not None:
+            match = pattern.match(text, i)
+            if match:
+                return match.end(), True
+        elif text.startswith(closing, i):
             return i + len(closing), True
         if text[i] == '%':
             i = line_end(text,i)
@@ -248,10 +262,11 @@ def _declaration_end(text: str, offset: int, name: str) -> tuple[int, tuple[int,
     return end,argument,False
 
 
-def scan(text: str, *, arities: dict[str,int] | None = None, optional_names=()) -> Iterator[Token]:
+def scan(text: str, *, arities: dict[str,int] | None = None, optional_names=(), literal_envs=()) -> Iterator[Token]:
     """Scan once; command arguments are opaque and never cleaned or expanded."""
     from .latex_semantics import ARITIES, OPTIONAL, ENV_ARGUMENTS, BOX_ENVS, CITATION_MULTI, multi_citation_spans, math_layout_end
     optional = _OPTIONAL | OPTIONAL | frozenset(optional_names)
+    literals = LITERAL_ENVS | frozenset(literal_envs)
     i, plain = 0, 0
     while i < len(text):
         token = None
@@ -384,7 +399,14 @@ def scan(text: str, *, arities: dict[str,int] | None = None, optional_names=()) 
                                 p=_argument_space(text,end)
                                 if p>=len(text) or text[p]!='{':malformed=True;break
                                 end,ok=group_end(text,p);malformed=malformed or not ok
-                        if name == 'begin' and env in LITERAL_ENVS:
+                        if name == 'begin' and env == 'math':
+                            stop, ok = _delimited_end(text, end, _END_INLINE_MATH)
+                            token = Token('inline', i, stop, env, malformed=not ok)
+                        elif name == 'begin' and env in literals and env not in LITERAL_ENVS:
+                            closing = listing_end(env).search(text,end)
+                            token = Token('literal',i,closing.end() if closing else len(text),env,
+                                          malformed=closing is None)
+                        elif name == 'begin' and env in literals:
                             closing = '\\end{' + env + '}'
                             stop = text.find(closing, end)
                             token = Token('comment' if env == 'comment' else 'literal', i,

@@ -18,7 +18,7 @@ _URL = re.compile(r"(?:https?://|www\.|doi:|10\.\d{4,9}/)[^\s<>]+", re.IGNORECAS
 _CLOSERS = '\"\'”’»)]}'
 
 
-def _sentence_ranges(text: str) -> Iterator[tuple[int, int]]:
+def _sentence_ranges(text: str, *, literal_envs=()) -> Iterator[tuple[int, int]]:
     """Offsets into text, using a forward cursor even for repeated sentences."""
     protected_dots = set()
     for pattern in (_ABBREVIATION, _URL):
@@ -30,7 +30,7 @@ def _sentence_ranges(text: str) -> Iterator[tuple[int, int]]:
             protected_dots.update(i for i in range(match.start(), stop) if text[i] in '.!?')
     start = 0
     math_depth = 0
-    for token in scan(text):
+    for token in scan(text,literal_envs=literal_envs):
         if token.kind == 'begin' and token.name in MATH_ENVS:
             math_depth += 1
         elif token.kind == 'end' and token.name in MATH_ENVS:

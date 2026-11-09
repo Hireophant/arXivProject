@@ -45,9 +45,11 @@ python -m src.parsing.recovery_fetch \
   --offline
 ```
 
-Gói chọn `.bbl` có tên khớp root TeX; root override chỉ lấy từ `00README.json` của source arXiv nếu có đúng một `toplevel` hợp lệ. Không chọn root hay bibliography khác theo phỏng đoán. `.bib` đã có được ưu tiên; `.bbl` chỉ bù các key thiếu. Các source không có `.bbl`, không khớp bản thảo, hoặc không tải được vẫn cần xử lý riêng.
+Khi TeX gọi trực tiếp `.bbl`, M2 lấy đúng đường dẫn đã khai báo trong archive xác minh. Khi thiếu `.bib`, M2 có thể dùng `.bbl` cùng tên với root để bù các key thiếu và ghi cảnh báo về phần chưa khôi phục được từ cơ sở dữ liệu gốc. Root override lấy từ `00README.json` khi có đúng một `toplevel` hợp lệ. Các source không có bibliography phù hợp, không khớp bản thảo hoặc không tải được vẫn cần xử lý riêng.
 
 Thêm `--dependencies` vào lệnh tải khi cần ưu tiên version có lỗi tìm root hoặc include. Gói recovery mới có thể chứa `.inc`, `.sty`, `.cls`, `.fd`, `.def` và `.clo` từ archive đã xác minh. M2 dùng các tệp này để kiểm bằng chứng tồn tại và giải quyết include tường minh. M2 phân tích tĩnh nên các package và class tùy chỉnh có mã thực thi vẫn cần được kiểm riêng.
+
+Thêm `--version 2606.15889v1` để chỉ thử tải đúng version đó. Có thể lặp `--version` để chọn vài version cụ thể. Chế độ này bỏ bước tìm ứng viên bằng gather. Nó vẫn kiểm receipt, archive và fingerprint trước khi đưa dữ liệu vào bundle.
 
 Khi chạy thử trên Colab, giữ `RUN_BENCHMARK = False` và đặt `PAPERS_THIS_RUN` bằng số bài muốn xử lý trong lượt đó, chẳng hạn `10`. Giữ `BACKUP_ENABLED = True` để notebook nối tiến độ từ bản backup đã xác minh. Parser mới có chữ ký code và revision chuẩn hóa mới, nên output cũ cần parse lại trước khi dùng làm kết quả của bản mới.
 
