@@ -16,11 +16,13 @@ from .contracts import BibliographyBlock, Diagnostic, GatherResult, RawNode, Sou
 from .khang_lex import MATH_ENVS, FLOAT_ENVS, Token, scan, group_end, _layout_list_options, _supported_list_options
 from .khang_macros import Declarations, declarations, safe_body_declarations
 from .sentences import _sentence_ranges
+from .dependency_kinds import kind as dependency_kind
+from .list_semantics import counter_actions
 
 _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
              'subsubsection': 3, 'paragraph': 4, 'subparagraph': 5}
 _HEADINGS.update({'acknowledgments': 1, 'acknowledgements': 1, 'acks': 1})
-_LISTS = frozenset(('itemize', 'enumerate', 'description', 'compactitem', 'compactenum'))
+_LISTS = frozenset(('itemize', 'enumerate', 'description', 'compactitem', 'compactenum','enumerate*','itemize*','inparaenum','inparaitem'))
 _FLOATS = FLOAT_ENVS
 _METADATA_ENVS = frozenset(('icmlauthorlist', 'arxivauthorlist', 'CCSXML'))
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
@@ -61,7 +63,7 @@ _METADATA = _METADATA | frozenset(('definecolor','addtolength','it','bf','rm'))
 _METADATA_ARITIES.update(definecolor=3,addtolength=2)
 # These commands are preserved raw; Danh owns actual cleanup and citation rewrite.
 _PROSE_COMMANDS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
-    'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox',
+    'textsc', 'textnormal', 'text', 'underline', 'mbox', 'makebox', 'fbox','centerline',
     'ref', 'eqref', 'autoref', 'cref', 'Cref', 'pageref', 'url', 'href', 'path', 'nolinkurl',
     'cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor', 'citeyear', 'citeyearpar',
     'Citep', 'Citet', 'Cite', 'autocite', 'parencite', 'textcite', 'footcite', 'smartcite',
@@ -82,7 +84,7 @@ _LAYOUT_DECLARATION_TARGETS = frozenset(('arraystretch', 'theadfont', 'multirows
     'parindent', 'bibindent', 'headrulewidth', 'WriteBookmarks', 'floatpagepagefraction', 'textpagefraction', 'cprime', 'labelitemi', 'labelitemii', 'labelitemiii', 'labelitemiv', 'labelenumi', 'labelenumii', 'labelenumiii', 'labelenumiv', 'arxivconsists of font', '@noticestring', 'noticestring', '@oldmaketitle', '@maketitle', 'oldmaketitle', 'maketitle'))
 from .latex_semantics import (METADATA_ARITIES as PACKAGE_METADATA, TEXT_ARITIES,
     ARITIES as PACKAGE_ARITIES, SYMBOLS, ACRONYM_COMMANDS, ACRONYM_DEFS,
-    TRANSPARENT_ENVS, arguments, validate_unit_call, BOX_ENVS, box_header, numbering_definition, layout_let_end, FLOAT_COMMANDS, CITATION_SINGLE, CITATION_MULTI, empty_prose)
+    TRANSPARENT_ENVS, arguments, validate_unit_call, BOX_ENVS, box_header, numbering_definition, layout_let_end, FLOAT_COMMANDS, CITATION_SINGLE, CITATION_MULTI, empty_prose, macro_arguments)
 _METADATA = _METADATA | frozenset(PACKAGE_METADATA)
 _METADATA_ARITIES = {**PACKAGE_METADATA, **_METADATA_ARITIES}
 _PROSE_COMMANDS = _PROSE_COMMANDS | CITATION_SINGLE | CITATION_MULTI | frozenset((*TEXT_ARITIES,*SYMBOLS,*ACRONYM_COMMANDS,*ACRONYM_DEFS))
@@ -125,9 +127,53 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
     figure. Ordinary prose groups stay opaque to the sentence splitter.
     """
     def expand(token: Token, depth: int) -> list[Token]:
+        if declared.plain_family=='harvmac' and token.kind=='command' and token.name in ('Date','listrefs','bye'):
+            return [replace(token,kind='layout')]
+        if declared.plain_family=='harvmac' and token.kind=='command' and token.name=='ifig':
+            return [replace(token,kind='float_command')]
+        if declared.plain_family=='harvmac' and token.kind=='declaration' and token.name=='let':
+            raw=text[token.start:token.end]
+            binding=re.fullmatch(r'\\let\s*\\([A-Za-z@]+)\s*=?\s*\\if(?:true|false)',raw)
+            if binding and not re.search(r'\\'+re.escape(binding[1])+r'(?![A-Za-z@])',text[token.end:]):
+                return [replace(token,kind='layout')]
+        if token.kind=='begin' and token.name in declared.environment_headers:
+            from .environment_semantics import header
+            try:
+                end,title,_=header(text,token,declared)
+                token=replace(token,end=end,rendered_argument=title)
+            except ValueError:token=replace(token,malformed=True)
         if token.kind in ('command','declaration') and token.name=='let':
             end=layout_let_end(text,token.start)
             if end is not None:return [replace(token,kind='layout',end=end)]
+        if token.kind=='command' and token.name=='input' and token.argument:
+            dependency=dependency_kind(text[slice(*token.argument)])
+            if dependency:return [replace(token,kind='float_command' if dependency=='drawing' else 'layout')]
+        if token.kind=='command':
+            current=declared.at(token.start)
+            if (current.arities.get(token.name)==1 and token.name not in current.defaults
+                    and current.inline(token.name)):
+                # A wrapper that renders exactly #1 may expose its argument's
+                # actual structure before sentence splitting. No invented text
+                # or synthetic source offsets are needed.
+                from .normalize import _clean,_content_tokens
+                from .latex_semantics import expand_package_overrides
+                body=current.bodies[token.name]
+                try:proof=expand_package_overrides(body.replace('#1','M2PARAMETER'),current,depth=1)
+                except ValueError:proof=''
+                if body.count('#1')==1 and _content_tokens(_clean(proof))==_content_tokens('M2PARAMETER'):
+                    try:_,_,spans=macro_arguments(text,token.start,token.name,current)
+                    except ValueError:spans=[]
+                    if len(spans)==1:
+                        a,b=spans[0]
+                        inner=[replace(t,start=t.start+a,end=t.end+a,
+                            argument=(t.argument[0]+a,t.argument[1]+a) if t.argument else None)
+                            for t in scan(text[a:b],arities=declared.arities,optional_names=declared.defaults)]
+                        if any(t.kind in ('begin','end','block','break') or
+                                t.kind=='command' and t.name in _HEADINGS.keys()|FLOAT_COMMANDS|current.math_wrappers|current.math_aliases.keys() for t in inner):
+                            return [Token('group_delimiter',token.start,a),
+                                *(part for t in inner for part in expand(t,depth+1)),
+                                Token('group_delimiter',b,token.end)]
+        if token.kind=='command' and token.name.isspace():return [replace(token,kind='layout')]
         if token.kind=='command' and token.name in ('begingroup','endgroup'):
             return [replace(token,kind='begin' if token.name=='begingroup' else 'end',name='__texgroup__')]
         if token.kind=='command' and token.name in ('looseness','hyphenpenalty','exhyphenpenalty','clubpenalty','widowpenalty'):
@@ -140,7 +186,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             a,b = token.argument
             body=[replace(t,start=t.start+a,end=t.end+a,
                           argument=(t.argument[0]+a,t.argument[1]+a) if t.argument else None)
-                  for t in scan(text[a:b], arities=declared.arities)]
+                  for t in scan(text[a:b], arities=declared.arities,optional_names=declared.defaults)]
             return [Token('begin',token.start,a,'abstract'),
                     *(part for t in body for part in expand(t,depth+1)),
                     Token('end',b,token.end,'abstract')]
@@ -157,7 +203,8 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             token=replace(token,kind=kind,name=name)
         elif token.kind=='command' and token.name in declared.heading_aliases:
             prefix,suffix=declared.heading_templates.get(token.name,('',''))
-            title=prefix+text[slice(*token.argument)]+suffix if token.argument else None
+            try:values,_,_=macro_arguments(text,token.start,token.name,declared);title=prefix+values['1']+suffix
+            except (ValueError,KeyError):title=None
             token=replace(token,name=declared.heading_aliases[token.name],rendered_argument=title)
         if token.kind=='command' and token.name in _HEADINGS and token.argument and empty_prose(_title(text,token)):
             return [replace(token,name='par',argument=None)]
@@ -167,7 +214,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
             return [token]
         inner=[replace(t,start=t.start+token.start+1,end=t.end+token.start+1,
                        argument=(t.argument[0]+token.start+1,t.argument[1]+token.start+1) if t.argument else None)
-               for t in scan(text[token.start+1:token.end-1],arities=declared.arities)]
+               for t in scan(text[token.start+1:token.end-1],arities=declared.arities,optional_names=declared.defaults)]
         opened=[]
         for child in inner:
             opened.extend(expand(child,depth+1))
@@ -177,7 +224,7 @@ def _tokens(text: str, declared: Declarations) -> list[Token]:
         return [Token('group_delimiter',token.start,token.start+1), *opened,
                 Token('group_delimiter',token.end-1,token.end)]
     result=[];covered=-1
-    for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities}):
+    for token in scan(text,arities={**_METADATA_ARITIES,**declared.arities},optional_names=declared.defaults):
         if token.start<covered:continue
         parts=expand(token,0);result.extend(parts);covered=max(t.end for t in parts)
     return result
@@ -278,8 +325,14 @@ class _Parser:
         self.g = gathered
         self.text = gathered.latex
         self.declared = declared
+        from .plain_tex import prepare as prepare_plain
+        self.plain=prepare_plain(gathered,declared)
         self.safe_body_declarations = safe_body_declarations(self.text, declared)
         self.tokens = _tokens(self.text, declared)
+        if self.plain:
+            self.tokens.extend((Token('begin',self.plain.start-1,self.plain.start,'document'),
+                                Token('end',self.plain.end,self.plain.end,'document')))
+            self.tokens.sort(key=lambda t:(t.start,0 if t.kind in ('begin','end') and t.start==t.end else 1))
         self.starts = [t.start for t in self.tokens]
         self.pairs, self.env_errors = _environment_pairs(self.tokens)
         self.source = _SourceIndex(gathered.source_map)
@@ -398,7 +451,7 @@ class _Parser:
                     if not self.text[slice(*spans[1])].strip():
                         self.mask.append((t.start,stop));continue
                 except ValueError:pass
-            if t.kind in ('comment','group_delimiter','declaration','layout') or (t.kind == 'command' and t.name in _METADATA and not (t.name in PACKAGE_METADATA and (t.name in self.declared.bodies or t.name in self.declared.opaque_macros))):
+            if t.kind in ('comment','group_delimiter','declaration','layout') or (t.kind == 'command' and t.name in _METADATA and not (t.name in PACKAGE_METADATA and (t.name in self.declared.at(t.start).bodies or t.name in self.declared.at(t.start).opaque_macros))):
                 self.mask.append((t.start,t.end))
         self.mask_ends = [b for a,b in self.mask]
         self.reported = set()
@@ -453,11 +506,12 @@ class _Parser:
 
     def check_prose_token(self, t: Token) -> None:
         """Apply the same supported-command policy to prose and explicit labels."""
+        declared=self.declared.at(t.start)
         if t.kind=='literal' and t.name=='tcblisting':
             self.report(t, 'Verbatim tcblisting retained for review')
             return
-        if t.kind=='command' and t.name in PACKAGE_ARITIES and (t.name in self.declared.bodies or t.name in self.declared.opaque_macros):
-            if self.declared.inline(t.name) and t.name not in self.declared.opaque_macros:
+        if t.kind=='command' and t.name in PACKAGE_ARITIES and (t.name in declared.bodies or t.name in declared.opaque_macros):
+            if declared.inline(t.name) and t.name not in declared.opaque_macros:
                 self.report(t,'Source-defined package override retained: '+t.name,'MACRO_PRESERVED',severity='warning')
             else:self.report(t,'Unsupported package-command override: '+t.name)
             return
@@ -465,7 +519,7 @@ class _Parser:
             try:
                 spans,_=arguments(self.text,t.start,t.name)
                 key=self.text[slice(*spans[0])].strip()
-                if key not in self.declared.acronyms or key in self.declared.ambiguous_acronyms:
+                if key not in declared.acronyms or key in declared.ambiguous_acronyms:
                     raise ValueError('Acronym has no unique source definition: '+key)
             except ValueError as exc:self.report(t,str(exc))
             return
@@ -477,9 +531,9 @@ class _Parser:
             except ValueError as exc:self.report(t,str(exc))
             return
         if t.kind=='command' and t.name not in _PROSE_COMMANDS and t.name not in _METADATA and len(t.name)>1:
-            if t.name in self.declared.environments:
+            if t.name in declared.environments:
                 self.report(t,'Declared environment command retained: '+t.name,'MACRO_PRESERVED',severity='warning')
-            elif self.declared.inline(t.name):
+            elif declared.inline(t.name):
                 self.report(t,'Declared inline macro \\'+t.name+' retained with its raw arguments',
                             'MACRO_PRESERVED',severity='warning')
             elif t.name in self.restatable_macros:
@@ -500,7 +554,7 @@ class _Parser:
             target_name = raw.lstrip('\\').strip('{ }\\')
             if target_name in _LAYOUT_DECLARATION_TARGETS:
                 self.report(t, 'Layout declaration \\' + target_name + ' retained in source; spacing needs normalization', 'LAYOUT_PRESERVED', severity='warning')
-            elif target_name and self.declared.inline(target_name):
+            elif target_name and declared.inline(target_name):
                 self.report(t, 'Declared inline macro \\' + target_name + ' retained in source', 'MACRO_PRESERVED', severity='warning')
             else:
                 self.report(t,'Body-local macro definition retained in source; dynamic scope needs review')
@@ -552,7 +606,9 @@ class _Parser:
                     h=self.add('heading',parent,t.start,t.end,content='Acknowledgments',level=1)
                     heading_stack.append((1,h.local_id));cursor=t.end
                 elif t.kind=='float_command':
-                    try:arguments(self.text,t.start,t.name)
+                    try:
+                        if self.declared.plain_family=='harvmac' and t.name=='ifig':macro_arguments(self.text,t.start,t.name,self.declared)
+                        else:arguments(self.text,t.start,t.name)
                     except ValueError as exc:self.report(t,str(exc))
                     self.add('figure',current(),t.start,t.end,content=self.text[t.start:t.end],subtype=t.name)
                     cursor=t.end
@@ -583,6 +639,9 @@ class _Parser:
                     elif t.name=='document':
                         self.body(t.end,inner_end,current())
                     else:
+                        if t.name in self.declared.environment_headers and t.rendered_argument:
+                            paragraph=self.add('paragraph',current(),t.start,t.end,content=t.rendered_argument)
+                            self.add('sentence',paragraph.local_id,t.start,t.end,content=t.rendered_argument)
                         if t.name in BOX_ENVS:
                             # Token.end includes options only after they have been
                             # proved static; recover title from the original header.
@@ -616,12 +675,17 @@ class _Parser:
         last=close if close is not None else bisect_right(self.starts,stop-1)
         inner_end=self.tokens[close].start if close is not None else stop
         list_node=self.add('itemize',parent,t.start,stop,subtype=t.name)
+        actions=counter_actions(self.text[t.start:stop])
+        restored=list(list_node.content)
+        for _,_,_,a,b in actions:restored[a:b]=self.text[t.start+a:t.start+b]
+        list_node.content=''.join(restored)
+        valid_counters={t.start+a for _,_,_,a,b in actions}
         items=[]; i=begin+1
         while i < last:
             token=self.tokens[i]
             if token.kind=='command' and token.name=='item':
                 items.append(i)
-            if t.name in ('enumerate','compactenum') and token.kind=='command' and token.name=='setcounter':
+            if t.name in ('enumerate','compactenum','enumerate*','inparaenum') and token.kind=='command' and token.name=='setcounter' and token.start not in valid_counters:
                 self.report(token,'Enumeration counter change requires review')
             if token.kind=='begin' and i in self.pairs:
                 i=self.pairs[i]+1
@@ -652,7 +716,7 @@ class _Parser:
                 label=_title(self.text,it)
                 content=label+' '+self.content(it.end,end).strip()
                 label_raw=self.text[slice(*it.argument)]
-                for label_token in scan(label_raw,arities=self.declared.arities):
+                for label_token in scan(label_raw,arities=self.declared.arities,optional_names=self.declared.defaults):
                     shifted=replace(label_token,start=it.argument[0]+label_token.start,end=it.argument[0]+label_token.end)
                     if label_token.malformed or label_token.kind in ('begin','end','block'):
                         self.report(shifted,'Unsupported structure or malformed content in item label')

@@ -233,7 +233,7 @@ def process_publication(publication: PublicationInput, config: ParseConfig) -> P
         try:
             recovered=recovery.entry_for(version) if recovery is not None and version.source_status=='tex' else None
             override=recovered.get('root_override') if recovered else None
-            gathered = _stage('gather',lambda:gather_version(version,root_override=override) if override else gather_version(version))
+            gathered = _stage('gather',lambda:gather_version(version,root_override=override,recovery=recovery) if recovery else gather_version(version))
             macro_context = declarations(gathered.latex)
             tree = _stage('tree',lambda:parse_version(gathered,macro_context=macro_context))
             macro_contexts[version.version] = macro_context

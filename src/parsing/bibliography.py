@@ -224,7 +224,18 @@ def parse_bibtex(text: str, *, arxiv_id: str, version: int, path: str, source_fi
         if text[text.rfind('\n',0,match.start())+1:match.start()].lstrip().startswith('%'):continue
         start, kind = match.start(), match.group(1).lower()
         try:
-            body, cursor = _group(text, match.end() - 1)
+            opening=match.end()-1; recovered_prefix=False
+            # A duplicated entry opener contains no fields or key to preserve.
+            # Read the balanced inner entry, retaining the complete original raw
+            # occurrence and offsets; do not guess missing braces/field values.
+            duplicate=re.compile(r'\s*@'+re.escape(kind)+r'\s*([{(])',re.I).match(text,opening+1)
+            if duplicate and kind not in ('comment','preamble','string'):
+                inner_open=duplicate.end()-1
+                body,cursor=_group(text,inner_open)
+                if cursor<len(text) and text[cursor]==('}' if text[opening]=='{' else ')'):cursor+=1
+                recovered_prefix=True
+            else:
+                body, cursor = _group(text, opening)
             raw = text[start:cursor]
             if kind in {"comment", "preamble"}: continue
             if kind == "string":
@@ -249,11 +260,25 @@ def parse_bibtex(text: str, *, arxiv_id: str, version: int, path: str, source_fi
                              doi=fields.get("doi") or None, journal=fields.get("journal") or None,
                              url=fields.get("url") or None)
             issues = []
+            if recovered_prefix:
+                issues.append(Diagnostic(code='BIB_PREFIX_RECOVERED',severity='warning',
+                    message='Recovered balanced entry after an exact duplicated type/opener; original raw retained',
+                    arxiv_id=arxiv_id,version=version,path=path,offset=start))
+            eprint=fields.get('eprint','').strip()
+            if (not entry.url and fields.get('archiveprefix','').casefold()=='arxiv'
+                    and re.fullmatch(r'(?:[a-z-]+(?:\.[a-z-]+)?/)?(?:\d{4}\.\d{4,5}|\d{7})(?:v\d+)?',eprint,re.I)):
+                entry.url='https://arxiv.org/abs/'+eprint
+                issues.append(Diagnostic(code='BIB_EXPLICIT_ARXIV',severity='warning',
+                    message='Reference URL derived from explicit archivePrefix=arXiv and eprint fields',
+                    arxiv_id=arxiv_id,version=version,path=path,offset=start))
+            if entry.doi:
+                explicit_doi,_=_bib_links(entry.doi)
+                if explicit_doi:entry.doi=explicit_doi
             if key is None:
                 issues.append(Diagnostic(code='BIB_KEY_GENERATED',severity='warning',
                     message='Anonymous source entry retained with deterministic generated key',
                     arxiv_id=arxiv_id,version=version,path=path,offset=start))
-                result.diagnostics.extend(issues)
+            result.diagnostics.extend(issues)
         except (ValueError, KeyError) as exc:
             cursor = text.find("@", match.end())
             if cursor < 0: cursor = len(text)
@@ -271,14 +296,33 @@ def parse_bibtex(text: str, *, arxiv_id: str, version: int, path: str, source_fi
     return result
 
 
+def _bibitem_body(text: str) -> str:
+    """Remove TeX comments from field extraction, keeping literal URL bytes."""
+    from .normalize import _COMMAND, _protected_end
+    parts = []
+    cursor = index = 0
+    while index < len(text):
+        end = _protected_end(text, index)
+        if end is not None:
+            if text[index] == '%':
+                parts.append(text[cursor:index])
+                cursor = end
+            index = end
+            continue
+        command = _COMMAND.match(text, index)
+        index = command.end() if command else index + 1
+    parts.append(text[cursor:])
+    return ''.join(parts).strip()
+
+
 def parse_bibitems(raw: str, *, arxiv_id: str, version: int, source_spans: list[SourceSpan],
                    source_fingerprint: str) -> BibliographyExtraction:
     """Extract citation items from one bibliography block without adding prose nodes."""
     result = BibliographyExtraction(arxiv_id=arxiv_id, version=version, occurrences=[])
-    matches = list(re.finditer(r"\\bibitem\b", raw))
-    for index, match in enumerate(matches):
-        start = match.start()
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(raw)
+    from .khang_lex import scan
+    matches = [token.start for token in scan(raw) if token.kind=='command' and token.name=='bibitem']
+    for index, start in enumerate(matches):
+        end = matches[index + 1] if index + 1 < len(matches) else len(raw)
         fragment = raw[start:end]
         try:
             pos = len(r"\bibitem")
@@ -288,9 +332,9 @@ def parse_bibitems(raw: str, *, arxiv_id: str, version: int, source_spans: list[
             key,pos=_tex_group(fragment,pos)
             key = key.strip()
             if not key: raise ValueError("Empty bibitem key")
-            body = fragment[pos:].strip()
+            body = _bibitem_body(fragment[pos:])
             lines = [line.strip() for line in body.splitlines() if line.strip()]
-            year = re.search(r"\b(?:19|20)\d{2}\b", body)
+            year = re.search(r"\b(?:19|20)\d{2}\b(?!\.\d{4,5}\b)", body)
             doi = re.search(r"(?:doi:|doi\.org/)(10\.\S+)", body, re.I)
             quoted_title = re.search(r"``([^\n]+?)''|[“\"]([^”\"]+)[”\"]", body)
             line_title = None
@@ -308,6 +352,7 @@ def parse_bibitems(raw: str, *, arxiv_id: str, version: int, source_spans: list[
                 if prefix.endswith((",", ":")) and "\n" not in prefix:
                     line_title = formatted.group(1) or formatted.group(2)
             title = (quoted_title.group(1) or quoted_title.group(2)) if quoted_title else line_title
+            if quoted_title and body[quoted_title.end():].strip():title=title.rstrip(' ,')
             author_text = (lines[0].strip(" ,.;:") if line_title else
                            body[:quoted_title.start()].strip(" ,.;") if quoted_title else "")
             if line_title:
@@ -350,6 +395,11 @@ def parse_bibitems(raw: str, *, arxiv_id: str, version: int, source_spans: list[
             explicit_doi,explicit_url=_bib_links(body)
             if explicit_doi:entry.doi=explicit_doi
             if explicit_url:entry.url=explicit_url
+            if not entry.url:
+                arxiv_ids = set(re.findall(r'\barXiv:\s*(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})'
+                                           r'(?:v\d+)?(?![\w/-]|\.\d)', body, re.I))
+                if len(arxiv_ids)==1:
+                    entry.url='https://arxiv.org/abs/'+arxiv_ids.pop()
             issues = []
         except (ValueError, IndexError, KeyError) as exc:
             key, entry, complete = None, None, False
@@ -382,6 +432,18 @@ def extract_entries(gathered: GatherResult, tree: VersionTree, *, recovery: Reco
     result = BibliographyExtraction(arxiv_id=version.arxiv_id, version=version.version, occurrences=[],
                                     diagnostics=[*gathered.diagnostics, *tree.diagnostics])
     if gathered.status in {"failed", "empty_no_tex", "blocked_input"}: return result
+    from .plain_tex import detect as plain_profile,supported as supported_plain
+    profile=plain_profile(gathered.latex)
+    if profile is not None and supported_plain(gathered):
+        from .hierarchy import _SourceIndex
+        source=_SourceIndex(gathered.source_map)
+        for key,body,start,end in profile.references:
+            parsed=parse_bibitems('\\bibitem{'+key+'}'+body,arxiv_id=version.arxiv_id,
+                version=version.version,source_spans=[],source_fingerprint=version.source_fingerprint or '')
+            item=parsed.occurrences[0]
+            result.occurrences.append(_occ(version.arxiv_id,version.version,gathered.latex[start:end],
+                key,item.entry,source.ranges(start,end),version.source_fingerprint or '',item.authors_complete,item.diagnostics))
+            result.diagnostics.extend(parsed.diagnostics)
     missing, seen = False, set()
     for location in gathered.bib_paths:
         if location.kind != "bib":

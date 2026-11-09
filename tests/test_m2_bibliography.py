@@ -81,7 +81,7 @@ class BibliographyTests(unittest.TestCase):
                                 source_spans=[SourceSpan(path="main.tex", start=0, end=len(raw))],
                                 source_fingerprint="f")
         self.assertEqual([o.entry.title for o in result.occurrences],
-                         ["Radical ideals and coherent frames", "Infinite Conformal Symmetry,"])
+                         ["Radical ideals and coherent frames", "Infinite Conformal Symmetry"])
         self.assertEqual(result.occurrences[0].entry.authors, [r"B.\ Banaschewski"])
         self.assertEqual(result.occurrences[0].entry.journal, "Journal of Frames")
 

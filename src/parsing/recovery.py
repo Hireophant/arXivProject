@@ -16,6 +16,7 @@ except ImportError:
 
 _KIND='m2-bibliography-recovery-1.0'
 _CURRENT=ContextVar('m2_bibliography_recovery',default=None)
+_DEPENDENCY_SUFFIXES=frozenset(('.inc','.sty','.cls','.fd','.def','.clo'))
 
 
 def _sha(data):return hashlib.sha256(data).hexdigest()
@@ -39,7 +40,7 @@ def archive_members(data:bytes) -> dict[str,bytes]:
    if not member.isfile():continue
    total+=member.size
    if total>512*1024**2:raise ValueError('Source expansion exceeds recovery limit')
-   if name.suffix.lower() not in ('.tex','.bib','.bbl') and name.name!='00README.json':continue
+   if name.suffix.lower() not in {'.tex','.bib','.bbl'} | _DEPENDENCY_SUFFIXES and name.name!='00README.json':continue
    if member.size>32*1024**2:raise ValueError('Source text exceeds recovery limit')
    key=name.as_posix()
    if key in members:raise ValueError('Duplicate source archive member')
@@ -78,9 +79,13 @@ class RecoveryStore:
   key=(version.arxiv_id,version.version)
   if key not in self.verified:
    members=archive_members(data);verify_manuscript(members,entry['source_hashes'],version.source_fingerprint,entry.get('source_paths'))
+   if 'known_files' in entry and set(entry['known_files'])!=set(members):
+    raise ValueError('Recovery file-existence evidence disagrees with archive')
    for artifact in entry['artifacts']:
     if artifact['member'] not in members or _sha(members[artifact['member']])!=artifact['sha256']:
      raise ValueError('Recovered bibliography disagrees with original archive')
+    if artifact.get('role')=='source' and PurePosixPath(artifact['member']).suffix.lower() not in _DEPENDENCY_SUFFIXES:
+     raise ValueError('Invalid recovered source dependency kind')
    # Only arXiv's explicit top-level source metadata is an override.
    if entry.get('root_override'):
     readme=json.loads(members.get('00README.json',b'{}'))
@@ -99,7 +104,19 @@ class RecoveryStore:
    try:return data.decode('utf-8-sig')
    except UnicodeDecodeError:return data.decode('latin-1')
   return [(artifact['member'],decode(_file(self.path.parent,artifact['path'])),artifact['sha256'])
-          for artifact in entry['artifacts'] if artifact['member']==expected]
+          for artifact in entry['artifacts'] if artifact.get('role','bibliography')=='bibliography' and artifact['member']==expected]
+
+ def sources(self,version):
+  entry=self.entry_for(version)
+  if not entry:return {},set()
+  sources={}
+  for artifact in entry['artifacts']:
+   if artifact.get('role')!='source':continue
+   data=_file(self.path.parent,artifact['path']).read_bytes()
+   try:text=data.decode('utf-8-sig');encoding='utf-8-sig'
+   except UnicodeDecodeError:text=data.decode('latin-1');encoding='latin-1'
+   sources[artifact['member']]=(text,encoding,artifact['sha256'])
+  return sources,set(entry.get('known_files',()))
 
 
 def load_recovery(path:Path|None) -> RecoveryStore|None:
@@ -136,7 +153,7 @@ def build_recovery_manifest(raw_root:Path,archives:Path,destination:Path) -> Pat
     readme=json.loads(members.get('00README.json',b'{}'))
     roots=[s['filename'] for s in readme.get('sources',[]) if s.get('usage')=='toplevel']
     override=roots[0] if len(roots)==1 and roots[0] in logical_hashes else None
-    try:root=override or find_root(version.source_dir)
+    try:root=override or find_root(version.source_dir,known_files=members)
     except ValueError:root=None
     selected=PurePosixPath(root).with_suffix('.bbl').as_posix() if root else None
     relative=f'archives/{key}.source';_file(destination,relative).parent.mkdir(exist_ok=True)
@@ -148,12 +165,20 @@ def build_recovery_manifest(raw_root:Path,archives:Path,destination:Path) -> Pat
      relative_bbl=f'bibliographies/{key}.bbl';_file(destination,relative_bbl).parent.mkdir(exist_ok=True)
      _file(destination,relative_bbl).write_bytes(blob)
      artifacts.append(dict(path=relative_bbl,member=selected,sha256=_sha(blob)))
-    entries[key]=dict(source_fingerprint=version.source_fingerprint,source_hashes=hashes,
+    for member,blob in members.items():
+     if PurePosixPath(member).suffix.lower() not in _DEPENDENCY_SUFFIXES:continue
+     relative_source=f'dependencies/{key}/{_sha(member.encode())}{PurePosixPath(member).suffix.lower()}'
+     _file(destination,relative_source).parent.mkdir(parents=True,exist_ok=True)
+     _file(destination,relative_source).write_bytes(blob)
+     artifacts.append(dict(path=relative_source,member=member,sha256=_sha(blob),role='source'))
+    entries[key]=dict(source_fingerprint=version.source_fingerprint,source_hashes=hashes,known_files=sorted(members),
        source_url=f'https://export.arxiv.org/src/{key}',archive=relative,archive_sha256=_sha(data),
        root_override=override,artifacts=artifacts)
     if mapping:entries[key]['source_paths']=mapping
    except (ValueError,OSError,KeyError,tarfile.TarError) as exc:
     failures.append(dict(arxiv_id=version.arxiv_id,version=version.version,error=str(exc)))
  manifest=destination/'manifest.json';manifest.write_bytes(_canonical(dict(kind=_KIND,entries=entries)))
- (destination/'report.json').write_bytes(_canonical(dict(entries=len(entries),bibliographies=sum(len(e['artifacts']) for e in entries.values()),failures=failures)))
+ (destination/'report.json').write_bytes(_canonical(dict(entries=len(entries),
+    bibliographies=sum(a.get('role','bibliography')=='bibliography' for e in entries.values() for a in e['artifacts']),
+    dependencies=sum(a.get('role')=='source' for e in entries.values() for a in e['artifacts']),failures=failures)))
  return manifest

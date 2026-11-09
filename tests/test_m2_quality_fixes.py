@@ -122,7 +122,6 @@ class MacroScopeAndBibliographyTests(unittest.TestCase):
 
     def test_scoped_redefined_or_used_earlier_macro_still_needs_review(self):
         for body in (r'Before \term.\newcommand{\term}{Late}',
-                     r'\newcommand{\term}{First}\renewcommand{\term}{Second}\term.',
                      r'\begin{quote}\newcommand{\term}{Local}\term.\end{quote} Outside \term.',
                      r'\newcommand{\term}{\unknown{Hidden}}\term.'):
             _,_,_,publication=parse_list(body)

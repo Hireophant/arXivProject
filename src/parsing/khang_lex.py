@@ -53,7 +53,8 @@ _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength'
                  'authornotemark':1,'Description':1,'ccsdesc':1,'arxivauthor':2,'extrafootertext':1,
                  'fancyhead':1,'fancyfoot':1,'fancyhf':1,'blfootnote':1,'acks':1,'sout':1})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
-                          'DeclareMathOperator','DeclareSIUnit','newtheorem','newenvironment','renewenvironment'))
+                          'DeclareMathOperator','DeclareSIUnit','newtheorem','newenvironment','renewenvironment',
+                          'newtcolorbox','renewtcolorbox'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
@@ -102,6 +103,14 @@ def group_end(text: str, start: int, opener: str = '{', closer: str = '}', *, co
                 i = end
                 if not ok:
                     return i, False
+            elif m and m[1] in ('url', 'path', 'nolinkurl', 'href'):
+                p = _argument_space(text, m.end())
+                if p < len(text) and text[p] == '{':
+                    i, ok = group_end(text, p, comments=False)
+                    if not ok:
+                        return i, False
+                else:
+                    i = m.end()
             else:
                 i += 2
             continue
@@ -132,6 +141,9 @@ def _supported_list_options(options: str) -> bool:
     Cross-list state (resume/series), arbitrary macros and malformed groups still
     need review. This does not execute or erase numbering instructions.
     """
+    literal=options.strip()
+    if literal and '=' not in literal and literal.casefold() not in ('resume','resume*','series','start'):
+        if re.fullmatch(r'(?:[-–—•]+|[([]?(?:[aAiI1]|iv|IV)[).:]?[)]?)',literal):return True
     parts = []
     start = i = 0
     while i < len(options):
@@ -236,10 +248,10 @@ def _declaration_end(text: str, offset: int, name: str) -> tuple[int, tuple[int,
     return end,argument,False
 
 
-def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
+def scan(text: str, *, arities: dict[str,int] | None = None, optional_names=()) -> Iterator[Token]:
     """Scan once; command arguments are opaque and never cleaned or expanded."""
     from .latex_semantics import ARITIES, OPTIONAL, ENV_ARGUMENTS, BOX_ENVS, CITATION_MULTI, multi_citation_spans, math_layout_end
-    optional = _OPTIONAL | OPTIONAL
+    optional = _OPTIONAL | OPTIONAL | frozenset(optional_names)
     i, plain = 0, 0
     while i < len(text):
         token = None
@@ -268,7 +280,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                         stop=value.end() if value else p+1 if p<len(text) else p
                         token=Token('declaration',i,stop,name,argument=(target.start(1),target.end(1)),malformed=p>=len(text))
                     else:token=Token('declaration',i,end,name,malformed=True)
-                elif name in ('vskip','hskip','kern') and (length := (_LAYOUT_LENGTH if name=='kern' else _LAYOUT_GLUE).match(text,end)):
+                elif name in ('vskip','hskip','vglue','hglue','kern') and (length := (_LAYOUT_LENGTH if name=='kern' else _LAYOUT_GLUE).match(text,end)):
                     token=Token('layout',i,length.end(),name)
                 elif name in ('def','gdef','edef','xdef'):
                     p=_argument_space(text,end)
@@ -309,6 +321,11 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                     # the intrinsic structural signature of known commands.
                     limit = _ARITIES.get(name,(arities or {}).get(name,ARITIES.get(name,1)))
                     if name in _NO_ARGS or len(name)==1: limit=0
+                    if limit==0 and name in optional:
+                        p=_argument_space(text,end)
+                        if p<len(text) and text[p]=='[':
+                            end,ok=group_end(text,p,'[',']')
+                            malformed=malformed or not ok
                     if name in _DECLARATIONS: limit=1000000
                     if name=='item': limit=1
                     count = 0
@@ -324,6 +341,11 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                                 count += 1
                                 continue
                         if text[p] not in ('{', '['):
+                            if name in (arities or {}) and text[p] not in '}%':
+                                value=_COMMAND.match(text,p)
+                                end=value.end() if value else p+1
+                                if argument is None:argument=(p,end)
+                                count+=1;continue
                             break
                         if text[p]=='[' and name not in optional:
                             break
@@ -344,7 +366,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                             break
                     if name in ('begin', 'end') and argument is not None:
                         env = text[argument[0]:argument[1]].strip()
-                        if name=='begin' and env in ('itemize','enumerate','description','compactitem','compactenum','minipage',
+                        if name=='begin' and env in ('itemize','enumerate','description','compactitem','compactenum','enumerate*','itemize*','inparaenum','inparaitem','minipage',
                                                      'tcolorbox','tcblisting','strip','wrapfigure','wraptable',
                                                      'acronym','spacing','restatable','adjustwidth*',*BOX_ENVS,'adjustwidth','IEEEbiography','IEEEbiographynophoto','longtblr','tblr'):
                             p=_argument_space(text,end)

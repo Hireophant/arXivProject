@@ -14,7 +14,7 @@ from .recovery import archive_members,verify_manuscript,build_recovery_manifest
 
 
 def fetch_sources(raw_root:Path,cache_root:Path,*,limit:int|None=None,
-                  max_archive_bytes:int=128*1024**2,progress=None) -> dict:
+                  max_archive_bytes:int=128*1024**2,progress=None,dependencies:bool=False) -> dict:
     """Fetch a bounded visit, saving partial bytes and a machine-readable report.
 
     Existing complete/partial files are checksum-verified before resume. A rate
@@ -28,9 +28,11 @@ def fetch_sources(raw_root:Path,cache_root:Path,*,limit:int|None=None,
         for version in publication.versions:
             if version.source_status!='tex':continue
             gathered=gather_version(version)
+            if dependencies:
+                if gathered.root_path is not None and not any(d.code=='INCLUDE_MISSING' for d in gathered.diagnostics):continue
             if gathered.root_path is not None:
-                if not any(not b.exists for b in gathered.bib_paths):continue
-                if any(t.kind=='command' and t.name=='bibitem' for t in scan(gathered.latex)):continue
+                if not dependencies and not any(not b.exists for b in gathered.bib_paths):continue
+                if not dependencies and any(t.kind=='command' and t.name=='bibitem' for t in scan(gathered.latex)):continue
             receipt=json.loads((version.source_dir.parent/f'.v{version.version}.receipt.json').read_text())
             jobs.append((receipt['result']['archive_bytes'],version,receipt['files_sha256'],receipt['result'].get('source_paths')))
     jobs.sort(key=lambda row:(row[0],row[1].arxiv_id,row[1].version))
@@ -110,8 +112,9 @@ def main() -> None:
     parser.add_argument('--raw',type=Path,required=True);parser.add_argument('--cache',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True);parser.add_argument('--limit',type=int)
     parser.add_argument('--offline',action='store_true')
+    parser.add_argument('--dependencies',action='store_true',help='Fetch original archives for unresolved roots/includes instead of bibliography-only failures')
     args=parser.parse_args()
-    if not args.offline:print(json.dumps(fetch_sources(args.raw,args.cache,limit=args.limit,progress=print),ensure_ascii=False))
+    if not args.offline:print(json.dumps(fetch_sources(args.raw,args.cache,limit=args.limit,progress=print,dependencies=args.dependencies),ensure_ascii=False))
     print(build_recovery_manifest(args.raw,args.cache,args.output))
 
 

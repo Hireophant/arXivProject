@@ -9,10 +9,14 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path, PurePosixPath
 import re
-from typing import Literal
+from typing import Literal,Iterable
+from .recovery import RecoveryStore
 
 from .khang_lex import scan
 from .conditionals import active_source
+from .root_evidence import class_in_all_file_branches,metadata_root
+from .dependency_kinds import kind as dependency_kind
+from .plain_tex import detect as plain_profile,HARVMAC_SHA256
 try:
     from ..source_paths import source_inventory,source_path
 except ImportError:
@@ -102,8 +106,7 @@ def _resolve_include_path(source_dir: Path, raw_target: str, current_file: str,
 
 def _has_active_documentclass(text: str) -> bool:
     """Recognize an active declaration, excluding literal/comment examples."""
-    return any(t.kind == 'command' and t.name == 'documentclass' and t.argument is not None
-               for t in scan(text))
+    return class_in_all_file_branches(text)
 
 
 def _is_subfiles_document(text: str) -> bool:
@@ -111,7 +114,7 @@ def _is_subfiles_document(text: str) -> bool:
                and text[slice(*t.argument)].strip() == 'subfiles' for t in scan(text))
 
 
-def find_root(source_dir: Path) -> str:
+def find_root(source_dir: Path, *, evidence_log: list | None = None, known_files: Iterable[str]=()) -> str:
     """Trả root path relative POSIX có documentclass đang có hiệu lực.
 
     Đọc các file .tex, bỏ qua comment/verbatim; không strip phần sau escaped percent.
@@ -121,12 +124,13 @@ def find_root(source_dir: Path) -> str:
     if not source_dir.exists():
         raise ValueError(f"Source directory does not exist: {source_dir}")
 
+    inventory=source_inventory(source_dir)
     candidates: list[str] = []
     texts: dict[str, str] = {}
-    for rel_posix in sorted(p for p in source_inventory(source_dir) if PurePosixPath(p).suffix.lower()=='.tex'):
+    for rel_posix in sorted(p for p in inventory if PurePosixPath(p).suffix.lower()=='.tex'):
         try:
             text, _ = read_source(source_dir, rel_posix)
-            text, _, _ = active_source(text)
+            text, _, _ = active_source(text,known_files=set(inventory)|set(known_files))
             texts[rel_posix] = text
             if _has_active_documentclass(text):
                 candidates.append(rel_posix)
@@ -171,8 +175,14 @@ def find_root(source_dir: Path) -> str:
                 document_candidates.append(candidate)
         if document_candidates:
             candidates = document_candidates
+    if len(candidates)>1:
+        evidence=metadata_root(source_dir,texts,candidates)
+        if evidence:
+            if evidence_log is not None:evidence_log.append(dict(root=evidence[0],metadata_sha256=evidence[1],candidates=list(candidates)))
+            candidates=[evidence[0]]
     if len(candidates) == 0:
-        raise ValueError(f"No active \\documentclass found in {source_dir}")
+        candidates=[name for name,text in texts.items() if plain_profile(text) is not None]
+        if not candidates:raise ValueError(f"No active \\documentclass found in {source_dir}")
     if len(candidates) > 1:
         raise ValueError(f"Multiple active \\documentclass candidates found: {candidates}")
 
@@ -200,7 +210,7 @@ def _parse_braced_arg(text: str, start_idx: int) -> tuple[str, int] | None:
     return None
 
 
-def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
+def expand_includes(version: VersionInput, root_path: str, *, supplements: dict[str,tuple[str,str,str]] | None=None, known_files: Iterable[str]=()) -> GatherResult:
     """Theo input/include bắc cầu theo thứ tự; include lặp hợp lệ xuất hiện lại.
 
     Dùng recursion stack để chặn cycle, không dùng visited-set toàn cục.
@@ -212,7 +222,9 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
     flattened_parts: list[str] = []
     source_map: list[SourceSpan] = []
     source_files_map: dict[str, SourceFile] = {}
-    inventory_files = tuple(source_inventory(source_dir))
+    supplements=supplements or {}
+    inventory_files = tuple(set(source_inventory(source_dir))|set(supplements))
+    existence_files=set(inventory_files)|set(known_files)
     bib_paths: list[BibliographyLocation] = []
     diagnostics: list[Diagnostic] = list(version.diagnostics)
     current_flat_len = 0
@@ -221,8 +233,32 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                  imported: bool = False) -> None:
         nonlocal current_flat_len
         try:
-            file_text, source_file = read_source(source_dir, rel_path)
-            file_text, conditional_errors, resolved = active_source(file_text)
+            if rel_path in supplements:
+                file_text,encoding,digest=supplements[rel_path]
+                source_file=SourceFile(path=rel_path,encoding=encoding,sha256=digest)
+                diagnostics.append(Diagnostic(code='DEPENDENCY_RECOVERED',severity='warning',
+                    message='Verified original-archive dependency: '+rel_path+' sha256='+digest,
+                    arxiv_id=version.arxiv_id,version=version.version,path=rel_path))
+            else:file_text, source_file = read_source(source_dir, rel_path)
+            plain=plain_profile(file_text) if rel_path==root_path else None
+            verified_plain=False
+            if plain:
+                library,_=_resolve_source_path(source_dir,'harvmac',rel_path,'.tex',inventory_files)
+                if library:
+                    _,style=read_source(source_dir,library);source_files_map[library]=style
+                    verified_plain=style.sha256==HARVMAC_SHA256
+                if not verified_plain:
+                    diagnostics.append(Diagnostic(code='UNSUPPORTED_CONTENT',severity='error',
+                        message='Harvmac layout revision is not the audited protocol; no TeX execution attempted',
+                        arxiv_id=version.arxiv_id,version=version.version,path=rel_path))
+            if verified_plain:
+                body,conditional_errors,resolved=active_source(file_text[plain.start:plain.end],known_files=existence_files,ordinary_commands={'ifig'})
+                conditional_errors=[(message,offset+plain.start) for message,offset in conditional_errors]
+                file_text=file_text[:plain.start]+body+file_text[plain.end:]
+                diagnostics.append(Diagnostic(code='PLAIN_TEX_PROTOCOL',severity='warning',
+                    message='Harvmac body boundaries and protocol verified against layout SHA-256 '+HARVMAC_SHA256,
+                    arxiv_id=version.arxiv_id,version=version.version,path=library))
+            else:file_text, conditional_errors, resolved = active_source(file_text,known_files=existence_files)
             for message,offset in conditional_errors:
                 diagnostics.append(Diagnostic(code='UNSUPPORTED_CONTENT',severity='error',
                     message=message,arxiv_id=version.arxiv_id,version=version.version,
@@ -328,6 +364,14 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
                                                        (arg_str.rstrip('/'), file_arg.lstrip('/')) if part)
 
                                 if cmd_name in ("input", "include", "subfile", "subfileinclude", "import", "subimport"):
+                                    if verified_plain and arg_str.strip() in ('harvmac','harvmac.tex'):
+                                        i=cmd_end;continue
+                                    dependency=dependency_kind(arg_str)
+                                    if dependency is not None:
+                                        diagnostics.append(Diagnostic(code='EXTERNAL_'+dependency.upper()+'_DEPENDENCY',severity='warning',
+                                            message='M1-excluded '+dependency+' dependency retained as source expression: '+arg_str,
+                                            arxiv_id=version.arxiv_id,version=version.version,path=rel_path,offset=cmd_start))
+                                        i=cmd_end;continue
                                     # Emit text trước lệnh include
                                     if cmd_start > last_idx:
                                         chunk = file_text[last_idx:cmd_start]
@@ -500,7 +544,7 @@ def expand_includes(version: VersionInput, root_path: str) -> GatherResult:
     )
 
 
-def gather_version(version: VersionInput, *, root_override: str | None = None) -> GatherResult:
+def gather_version(version: VersionInput, *, root_override: str | None = None, recovery: RecoveryStore | None=None) -> GatherResult:
     """API chính của module gather."""
     if version.source_status == "no_tex":
         return GatherResult(
@@ -547,7 +591,9 @@ def gather_version(version: VersionInput, *, root_override: str | None = None) -
         )
 
     try:
-        root = root_override or find_root(version.source_dir)
+        root_evidence=[]
+        supplements,known_files=recovery.sources(version) if recovery else ({},set())
+        root = root_override or find_root(version.source_dir,evidence_log=root_evidence,known_files=known_files)
         if root_override:
             read_source(version.source_dir, root_override)  # containment and existence
     except Exception as e:
@@ -570,7 +616,11 @@ def gather_version(version: VersionInput, *, root_override: str | None = None) -
             diagnostics=list(version.diagnostics) + [diag],
         )
 
-    gathered=expand_includes(version, root)
+    gathered=expand_includes(version, root,supplements=supplements,known_files=known_files)
+    for evidence in root_evidence:
+        gathered.diagnostics.append(Diagnostic(code='ROOT_FROM_METADATA',severity='warning',
+            message='Unique manuscript title matches M1 metadata: '+str(evidence),
+            arxiv_id=version.arxiv_id,version=version.version,path=root))
     if root_override:
         gathered.diagnostics.append(Diagnostic(code='ROOT_FROM_RECOVERY',severity='warning',
             message='Root selected from verified original-archive metadata: '+root,

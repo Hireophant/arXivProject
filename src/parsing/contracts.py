@@ -28,7 +28,7 @@ from typing import Literal
 
 CONTRACT_VERSION = "m2-contract-1.0"
 OUTPUT_SCHEMA_VERSION = "m2-working-1.0"
-NORMALIZATION_VERSION = "cleanup_v1+math_v1+component_content_v1+identity_v1"
+NORMALIZATION_VERSION = "cleanup_v2+math_v1+component_content_v2+identity_v2+harvmac_v1"
 NodeKind = Literal["document", "heading", "paragraph", "itemize", "item", "sentence", "block_formula", "figure"]
 SourceStatus = Literal["tex", "no_tex", "blocked"]
 VersionStatus = Literal["parsed", "empty_no_tex", "partial", "failed", "blocked_input"]
@@ -62,7 +62,7 @@ class ParseConfig:
 class SourceSpan:
     """Vị trí nguồn [start,end) zero-based theo Unicode characters sau decode, KHÔNG bytes.
     path là POSIX relative tới source archive của version, không tới file include đang gọi.
-    Supplement .bbl có thể chỉ có trong recovery bundle đã xác minh; diagnostic ghi SHA/provenance.
+    Supplement .bbl/dependency có thể chỉ có trong recovery bundle đã xác minh; diagnostic ghi SHA/provenance.
     Decode bytes UTF-8-SIG strict trước, Latin-1 strict fallback; không normalize newlines.
     flat_start/end cùng quy ước trong GatherResult.latex; cả hai None với .bib ngoài luồng.
     Mỗi lần include lặp có flat range riêng. Newline tổng hợp không giả thành source span.

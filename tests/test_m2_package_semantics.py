@@ -241,14 +241,16 @@ class PartialNormalizationTests(unittest.TestCase):
   self.assertFalse(any(d.code=='INVALID_STRUCTURE' for d in p.diagnostics),p.diagnostics)
   _check_storage(p)
 
- def test_opaque_optional_metadata_keeps_partial_children_consistent(self):
+ def test_declared_optional_metadata_keeps_meaning_and_children_consistent(self):
   from src.parsing.serialization import _check_storage
   _,_,p=parse(r'\documentclass{article}\newcommand{\subjclass}[2][]{\textbf{#2}}'
              r'\begin{document}An \emph{important} result. '
              r'\subjclass[2020]{35J20}\end{document}')
-  self.assertFalse(p.export_ready)
+  self.assertTrue(p.export_ready,p.diagnostics)
   self.assertFalse(any(d.code=='INVALID_STRUCTURE' for d in p.diagnostics),p.diagnostics)
   _check_storage(p)
+
+  self.assertTrue(any("35J20" in e.content for e in p.elements))
 
  def test_empty_color_formatting_does_not_create_an_empty_element(self):
   _,tree,p=parse(r'\documentclass{article}\begin{document}'

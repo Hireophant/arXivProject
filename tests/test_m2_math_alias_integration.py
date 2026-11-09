@@ -96,12 +96,14 @@ class MathAliasIntegrationTests(unittest.TestCase):
         self.assertTrue(out.export_ready,out.diagnostics)
         self.assertTrue(any(r'\begin{aligned}*x=1' in e.content for e in out.elements if e.kind=='block_formula'))
 
-    def test_unsupported_redefinition_invalidates_prior_math_proof(self):
+    def test_optional_text_redefinition_replaces_prior_math_proof(self):
         out=self.parse(r'\def\be{\begin{equation}}\def\ee{\end{equation}}'
                        r'\renewcommand{\be}[1][Opening]{#1}\renewcommand{\ee}[1][Closing]{#1}',
                        r'\be Important meaning.\ee')
-        self.assertFalse(out.export_ready)
+        self.assertTrue(out.export_ready,out.diagnostics)
         self.assertFalse(any(e.kind=='block_formula' for e in out.elements))
+
+        self.assertTrue(any("Opening" in e.content and "Closing" in e.content for e in out.elements))
 
     def test_providecommand_does_not_replace_an_existing_macro(self):
         out=self.parse(r'\def\be{Opening}\providecommand{\be}{\begin{equation}}',

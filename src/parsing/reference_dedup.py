@@ -18,9 +18,52 @@ def _hash(value: object) -> str:
 
 
 def _plain(value: str | None) -> str:
+    accents={"'":"\u0301",'`':'\u0300','^':'\u0302','"':'\u0308','~':'\u0303',
+             '=':'\u0304','.':'\u0307','u':'\u0306','v':'\u030c','H':'\u030b',
+             'r':'\u030a','c':'\u0327','k':'\u0328'}
+    value=re.sub(r"\\(['`^\"~=.uvHrck])\s*(?:\{([A-Za-z])\}|([A-Za-z]))",
+        lambda m:unicodedata.normalize('NFC',(m[2] or m[3])+accents[m[1]]),value or '')
     value = re.sub(r"\\(?:textbf|textit|emph|mathrm|mbox)\s*{", "{", value or "")
     value = value.replace("{", "").replace("}", "").replace("~", " ").replace("\\ ", " ")
+    value=value.replace(r'\&','&').replace(r'\_','_').replace(r'\%','%')
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
+
+
+def _title_identity(value: str | None) -> str:
+    """Normalize typography in prose while preserving math/literal meaning."""
+    if not value:return ''
+    from .normalize import _clean,_protected_end,_math_end,_BEGIN,_END,_MATH_ENVS,_environment_end,_COMMAND
+    try:
+        text=_clean(value);parts=[];prose=[];i=0
+        def flush():
+            if prose:
+                normalized=_plain(''.join(prose))
+                if normalized:parts.append(('prose',normalized))
+                prose.clear()
+        while i<len(text):
+            end=_protected_end(text,i)
+            if end is not None:
+                flush();parts.append(('literal',text[i:end]));i=end;continue
+            if text[i]=='$':
+                end=_math_end(text,i+1,'$')+1
+                flush();parts.append(('math',text[i:end]));i=end;continue
+            begin=_BEGIN.match(text,i)
+            if begin and begin[1] in _MATH_ENVS:
+                end=_END.match(text,_environment_end(text,begin.end(),begin[1])).end()
+                flush();parts.append(('math',text[i:end]));i=end;continue
+            control=_COMMAND.match(text,i)
+            if control and control[1].isalpha() and control[1] not in ('v','u','H','c','r','k'):
+                # Unknown command names and their argument grouping are not
+                # ordinary title prose; preserve all original syntax/case.
+                return 'opaque:'+unicodedata.normalize('NFC',value)
+            if control:
+                prose.append(control[0]);i=control.end();continue
+            prose.append(text[i]);i+=1
+        flush()
+        return json.dumps(parts,ensure_ascii=False,separators=(',',':')) if parts else ''
+    except ValueError:
+        # A malformed source title is never repaired by deleting math syntax.
+        return 'raw:'+unicodedata.normalize('NFC',value)
 
 
 def _doi(value: str | None) -> str:
@@ -76,7 +119,7 @@ def _plain_author(a: str | None) -> str:
 def _identity(occ: BibOccurrence) -> tuple[str, tuple[str, tuple[str, ...], int | None]]:
     entry = occ.entry
     assert entry is not None
-    return _doi(entry.doi), (_plain(entry.title), tuple(_plain_author(a) for a in entry.authors), entry.year)
+    return _doi(entry.doi), (_title_identity(entry.title), tuple(_plain_author(a) for a in entry.authors), entry.year)
 
 
 def _decision(arxiv_id: str, pair: list[BibOccurrence], outcome: str, rule: str, evidence: str,
@@ -87,7 +130,7 @@ def _decision(arxiv_id: str, pair: list[BibOccurrence], outcome: str, rule: str,
                             outcome=outcome, rule=rule, evidence=evidence,
                             reviewer=review.reviewer if review else None,
                             input_snapshot_id=review.input_snapshot_id if review else None,
-                            code_revision=review.code_revision if review else "identity_v1")
+                            code_revision=review.code_revision if review else "identity_v2")
 
 
 def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
@@ -103,6 +146,8 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     diagnostics = [d for e in extractions for d in e.diagnostics]
     good = [o for o in occurrences if o.entry is not None]
     by_id = {o.occurrence_id: o for o in good}
+    identities={o.occurrence_id:_identity(o) for o in good}
+    def identity(occ):return identities[occ.occurrence_id]
     reviews: dict[frozenset[str], IdentityDecision] = {}
     for review in review_decisions or []:
         key = frozenset(review.occurrence_ids)
@@ -119,7 +164,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     members = {o.occurrence_id: {o.occurrence_id} for o in good}
     cluster_dois: dict[str, set[str]] = {}
     for o in good:
-        d = _identity(o)[0]
+        d = identity(o)[0]
         cluster_dois[o.occurrence_id] = {d} if d else set()
     keep_pairs = {pair for pair, review in reviews.items() if review.outcome == "keep_separate"}
 
@@ -146,7 +191,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     # DOI groups are authoritative. A DOI-less entry may join only one DOI cluster.
     doi_groups: dict[str, list[BibOccurrence]] = defaultdict(list)
     for occ in good:
-        doi = _identity(occ)[0]
+        doi = identity(occ)[0]
         if doi: doi_groups[doi].append(occ)
     decisions: list[IdentityDecision] = []
     for group in doi_groups.values():
@@ -163,9 +208,15 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     # extractor cannot recover authors. A bare key or truncated list is not.
     raw_groups: dict[tuple[str, str], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
-        if (occ.original_key and occ.entry.title and occ.entry.year is not None
-                and re.match(r'\s*(?:\\bibitem(?:\[[^\]]*\])?\{[^}]+\}|@\w+\s*\{[^,]+,)\s*\S', occ.raw)
-                and not re.search(r'\b(?:et\s+al\.?|others)\b', occ.raw, re.I)):
+        if not occ.original_key or not occ.entry.title:
+            continue
+        ordinary = (occ.entry.year is not None and
+                    re.match(r'\s*(?:\\bibitem(?:\[[^\]]*\])?\{[^}]+\}|@\w+\s*\{[^,]+,)\s*\S', occ.raw))
+        # In Harvmac references, an explicit institutional report number can
+        # identify an unchanged entry even if no publication year is stated.
+        plain_report = (occ.entry.authors and re.match(r'\s*\\lref\s*\\[A-Za-z@]+\s*\{', occ.raw)
+                        and re.search(r'(?m)^[ \t]*[A-Z][A-Z0-9-]+-\d{2,4}/\d{1,5}\.?[ \t]*\r?$', occ.raw))
+        if (ordinary or plain_report) and not re.search(r'\b(?:et\s+al\.?|others)\b', occ.raw, re.I):
             raw_groups[(occ.original_key, occ.raw)].append(occ)
     for group in raw_groups.values():
         anchor = group[0]
@@ -188,11 +239,11 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 identifiers.add(match[1].lower())
         if len(identifiers)==1:arxiv_groups[next(iter(identifiers))].append(occ)
     for group in arxiv_groups.values():
-        if len({_identity(o)[0] for o in group if _identity(o)[0]})>1:continue
+        if len({identity(o)[0] for o in group if identity(o)[0]})>1:continue
         anchor=group[0]
         for occ in group[1:]:
             if root(anchor.occurrence_id)==root(occ.occurrence_id):continue
-            _,(at,_,ay)=_identity(anchor);_,(bt,_,by)=_identity(occ)
+            _,(at,_,ay)=identity(anchor);_,(bt,_,by)=identity(occ)
             if (at and bt and at!=bt) or (ay is not None and by is not None and ay!=by):continue
             if join(anchor.occurrence_id,occ.occurrence_id):
                 decisions.append(_decision(arxiv_id,[anchor,occ],'merge','identity_v2.arxiv',
@@ -200,7 +251,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
 
     signatures: dict[tuple[str, tuple[str, ...], int], list[BibOccurrence]] = defaultdict(list)
     for occ in good:
-        _, (title, authors, year) = _identity(occ)
+        _, (title, authors, year) = identity(occ)
         # Identical abbreviated names are evidence; a truncated author list is not.
         if title and authors and year is not None and (
             occ.authors_complete or (
@@ -212,12 +263,12 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
                 signatures[(title, authors, year)].append(occ)
     pending_pairs: set[tuple[str, str]] = set()
     for group in signatures.values():
-        dois = {_identity(o)[0] for o in group if _identity(o)[0]}
+        dois = {identity(o)[0] for o in group if identity(o)[0]}
         if len(dois) > 1:
             for occ in group:
-                if not _identity(occ)[0]:
+                if not identity(occ)[0]:
                     for other in group:
-                        if _identity(other)[0]:
+                        if identity(other)[0]:
                             pending_pairs.add(tuple(sorted((occ.occurrence_id, other.occurrence_id))))
             continue
         anchor = group[0]
@@ -236,9 +287,9 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
         if review.outcome != "merge" or len(review.occurrence_ids) != 2:
             continue
         for identifier in pair:
-            if not _identity(by_id[identifier])[0]:
-                reviewed_dois[identifier].update(_identity(by_id[other])[0] for other in pair - {identifier}
-                                                 if _identity(by_id[other])[0])
+            if not identity(by_id[identifier])[0]:
+                reviewed_dois[identifier].update(identity(by_id[other])[0] for other in pair - {identifier}
+                                                 if identity(by_id[other])[0])
     contradictory_reviews = {identifier for identifier, dois in reviewed_dois.items() if len(dois) > 1}
     for pair, review in sorted(reviews.items(), key=lambda item: sorted(item[0])):
         left, right = (by_id[i] for i in sorted(pair))
@@ -249,7 +300,7 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
             pending_pairs.add(tuple(sorted(pair)))
             continue
         combined = members[root(left.occurrence_id)] | members[root(right.occurrence_id)]
-        dois = {_identity(by_id[i])[0] for i in combined if _identity(by_id[i])[0]}
+        dois = {identity(by_id[i])[0] for i in combined if identity(by_id[i])[0]}
         if len(dois) > 1 and not combined.issubset(set(review.occurrence_ids)):
             pending_pairs.add(tuple(sorted(pair)))
             continue
@@ -259,14 +310,14 @@ def unify_entries(arxiv_id: str, extractions: list[BibliographyExtraction], *,
     # Missing year or incomplete authors can be reviewed, but never merged by key alone.
     title_groups: dict[str, list[BibOccurrence]] = defaultdict(list)
     for occ in good:
-        title = _identity(occ)[1][0]
+        title = identity(occ)[1][0]
         if title: title_groups[title].append(occ)
     for group in title_groups.values():
         for index, left in enumerate(group):
             for right in group[index + 1:]:
                 if root(left.occurrence_id) == root(right.occurrence_id): continue
-                ld, (lt, la, ly) = _identity(left)
-                rd, (rt, ra, ry) = _identity(right)
+                ld, (lt, la, ly) = identity(left)
+                rd, (rt, ra, ry) = identity(right)
                 if ld and rd and ld != rd: continue
                 if la and ra and la != ra and left.authors_complete and right.authors_complete: continue
                 if ly is not None and ry is not None and ly != ry: continue

@@ -152,11 +152,11 @@ class RealListRegressions(unittest.TestCase):
                          ['Results', 'Acknowledgments'])
         self.assertIn('Support.', [n.content for n in normalized.nodes if n.kind=='sentence'])
 
-    def test_enumeration_with_counter_change_needs_review(self):
-        _,_,_,publication=parse_list(
+    def test_static_enumeration_counter_change_is_preserved(self):
+        _,_,normalized,publication=parse_list(
             r'\begin{enumerate}\setcounter{enumi}{4}\item Fifth.\end{enumerate}')
-        self.assertFalse(publication.export_ready)
-        self.assertTrue(any(d.code=='UNSUPPORTED_CONTENT' for d in publication.diagnostics))
+        self.assertTrue(publication.export_ready,publication.diagnostics)
+        self.assertTrue(any(r'\setcounter{enumi}{4}' in n.content for n in normalized.nodes if n.kind=='itemize'))
 
     def test_tcolorbox_and_ieee_environments_parsed_transparently(self):
         _, _, normalized, publication = parse_list(

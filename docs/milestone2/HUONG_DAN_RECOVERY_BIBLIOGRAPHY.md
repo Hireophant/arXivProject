@@ -47,6 +47,10 @@ python -m src.parsing.recovery_fetch \
 
 Gói chọn `.bbl` có tên khớp root TeX; root override chỉ lấy từ `00README.json` của source arXiv nếu có đúng một `toplevel` hợp lệ. Không chọn root hay bibliography khác theo phỏng đoán. `.bib` đã có được ưu tiên; `.bbl` chỉ bù các key thiếu. Các source không có `.bbl`, không khớp bản thảo, hoặc không tải được vẫn cần xử lý riêng.
 
+Thêm `--dependencies` vào lệnh tải khi cần ưu tiên version có lỗi tìm root hoặc include. Gói recovery mới có thể chứa `.inc`, `.sty`, `.cls`, `.fd`, `.def` và `.clo` từ archive đã xác minh. M2 dùng các tệp này để kiểm bằng chứng tồn tại và giải quyết include tường minh. M2 phân tích tĩnh nên các package và class tùy chỉnh có mã thực thi vẫn cần được kiểm riêng.
+
+Khi chạy thử trên Colab, giữ `RUN_BENCHMARK = False` và đặt `PAPERS_THIS_RUN` bằng số bài muốn xử lý trong lượt đó, chẳng hạn `10`. Giữ `BACKUP_ENABLED = True` để notebook nối tiến độ từ bản backup đã xác minh. Parser mới có chữ ký code và revision chuẩn hóa mới, nên output cũ cần parse lại trước khi dùng làm kết quả của bản mới.
+
 ## Kiểm tra provenance
 
 `BIBLIOGRAPHY_RECOVERED` ghi original member path, SHA và manifest recovery. `SourceSpan` trỏ tới member path gốc, có thể tra trong archive/gói recovery thay vì tìm trong raw whitelist. Checkpoint signature bao gồm digest manifest; parser kiểm cả checksum artifact và nội dung archive. Profile của run/backup lưu manifest recovery để truy nguyên cấu hình. Giữ gói recovery cùng các artifact để kiểm source bytes sau này.

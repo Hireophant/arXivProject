@@ -14,9 +14,10 @@ from typing import Iterator
 
 from .contracts import Diagnostic
 from .contracts import ParseConfig, RawNode, UnifiedBibliography, VersionTree
-from .khang_lex import _layout_list_options, _argument_space, scan, FLOAT_ENVS, LITERAL_ENVS
+from .khang_lex import _layout_list_options, _argument_space, scan, group_end, FLOAT_ENVS, LITERAL_ENVS
 from .khang_macros import Declarations
-from .latex_semantics import SYMBOLS, arguments, ACRONYM_DEFS, expand_acronyms, TRANSPARENT_ENVS, BOX_ENVS, box_header, expand_package_overrides, expand_unit_aliases, ENV_ARGUMENTS, CITATION_SINGLE, CITATION_MULTI, multi_citation_spans, math_layout_end
+from .list_semantics import counter_actions
+from .latex_semantics import SYMBOLS, arguments, ACRONYM_DEFS, expand_acronyms, TRANSPARENT_ENVS, BOX_ENVS, box_header, expand_package_overrides, expand_unit_aliases, ENV_ARGUMENTS, CITATION_SINGLE, CITATION_MULTI, multi_citation_spans, math_layout_end, macro_arguments
 
 _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor',
                     'citeyear', 'citeyearpar', 'Citep', 'Citet', 'Cite', 'nocite',
@@ -24,11 +25,13 @@ _CITES = frozenset(('cite', 'citep', 'citet', 'citealt', 'citealp', 'citeauthor'
                     'citetalias', 'citepalias', 'citenum', 'citeonline', 'onlinecite'))
 _CITES = _CITES | CITATION_SINGLE | CITATION_MULTI
 _WRAPPERS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
-                       'textnormal', 'textup', 'textsl', 'underline', 'mbox', 'abstract'))
+                       'textnormal', 'textup', 'textsl', 'underline', 'mbox', 'abstract','centerline','footnote','footnotetext'))
+_HEADING_WRAPPERS = frozenset(('part','chapter','section','subsection','subsubsection','paragraph','subparagraph'))
+_WRAPPERS = _WRAPPERS | _HEADING_WRAPPERS
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z])')
-_BEGIN = re.compile(r'\\begin\{([^}]+)\}')
-_END = re.compile(r'\\end\{([^}]+)\}')
-_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate|compactitem|compactenum)\}|\\item\b')
+_BEGIN = re.compile(r'\\begin\s*\{\s*([^{}]+?)\s*\}')
+_END = re.compile(r'\\end\s*\{\s*([^{}]+?)\s*\}')
+_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize\*?|description|enumerate\*?|compactitem|compactenum|inparaenum|inparaitem)\}|\\item\b')
 _MATH_ENVS = {'equation', 'equation*', 'displaymath', 'align', 'align*',
               'gather', 'gather*', 'eqnarray', 'eqnarray*', 'multline', 'multline*',
               'alignat', 'alignat*', 'flalign', 'flalign*', 'numcases', 'subcases'}
@@ -39,26 +42,9 @@ def _balanced(text: str, start: int, opener: str = '{', closer: str = '}') -> in
     """Return exclusive end, respecting nested braces, escapes and comments."""
     if start >= len(text) or text[start] != opener:
         raise ValueError(f'Expected {opener} at {start}')
-    depth, braces, i = 1, 0, start + 1
-    while i < len(text):
-        ch = text[i]
-        if ch == '\\':
-            i += 2
-            continue
-        if ch == '%':
-            end = text.find('\n', i)
-            i = len(text) if end < 0 else end + 1
-            continue
-        if opener == '[':
-            if ch == '{': braces += 1
-            if ch == '}': braces -= 1
-        if not braces:
-            if ch == opener: depth += 1
-            if ch == closer:
-                depth -= 1
-                if depth == 0: return i + 1
-        i += 1
-    raise ValueError(f'Unclosed {opener} at {start}')
+    end,valid=group_end(text,start,opener,closer)
+    if not valid:raise ValueError(f'Unclosed {opener} at {start}')
+    return end
 
 
 def _skip_space(text: str, i: int) -> int:
@@ -86,9 +72,12 @@ def _protected_end(text: str, i: int) -> int | None:
         stop = text.find(closing, env.end())
         if stop < 0: raise ValueError('Unclosed literal environment')
         return stop + len(closing)
-    if name in ('url', 'path', 'href'):
+    if name in ('url', 'path', 'nolinkurl', 'href'):
         start = _skip_space(text, end)
-        if start < len(text) and text[start] == '{': return _balanced(text, start)
+        if start < len(text) and text[start] == '{':
+            stop, valid = group_end(text,start,comments=False)
+            if not valid: raise ValueError('Unclosed URL argument')
+            return stop
     return None
 
 
@@ -170,6 +159,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
     """Normalize prose fragments without rewriting whitespace inside protected fragments."""
     out: list[str] = []
     i = 0
+    table_depth=0
     while i < len(text):
         end = _protected_end(text, i)
         if end is not None:
@@ -180,6 +170,13 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             if not out or not out[-1].endswith(' '): out.append(' ')
             i += 1
             continue
+        drawing = _BEGIN.match(text,i)
+        if drawing and drawing.group(1) in ('tikzpicture','tikzcd'):
+            # Drawing programs may bind names such as \color as loop variables.
+            # Preserve the program instead of treating those tokens as prose.
+            end=_environment_end(text,drawing.end(),drawing.group(1))
+            end=_END.match(text,end).end()
+            out.append(text[i:end]);i=end;continue
         delimiter = next((x for x in ('$$', '\\[', '\\(', '$') if text.startswith(x, i)), None)
         if delimiter:
             closing = {'$$':'$$', '\\[':'\\]', '\\(':'\\)', '$':'$'}[delimiter]
@@ -193,9 +190,25 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             out.append(text[i]); i += 1
             continue
         name = match.group(1)
+        opening_table=_BEGIN.match(text,i);closing_table=_END.match(text,i)
+        tables=('table','table*','tabular','tabular*','tabularx','tabulary','longtable',
+                'longtblr','tblr','deluxetable','deluxetable*','sidewaystable')
+        if opening_table and opening_table.group(1) in tables:table_depth+=1
+        if closing_table and closing_table.group(1) in tables:table_depth=max(0,table_depth-1)
+        if name.isspace():
+            out.append(' '); i=match.end(); continue
+        if name == 'par':
+            out.append(' '); i=match.end(); continue
         layout_end=math_layout_end(text,i)
         if layout_end is not None:i=layout_end;continue
         start = _skip_space(text, match.end())
+        if name in ('bfseries','itshape','scshape','rmfamily','sffamily','ttfamily','normalfont',
+                    'sf','tt','sc','sl','em','bf','it','rm','small','large','Large','LARGE','huge','Huge',
+                    'tiny','scriptsize','footnotesize','normalsize','selectfont'):
+            i=match.end();continue
+        if name=='xspace':out.append(' ');i=match.end();continue
+        if name in ('color','fontsize','scalefont'):
+            _,i=arguments(text,i,name);continue
         if name in ACRONYM_DEFS and name != 'DeclareAcronym':
             spans,end=arguments(text,i,name)
             values=[text[a:b] for a,b in spans]
@@ -215,24 +228,38 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
         if name in ('SI','si','SIrange'):
             canonical={'SI':'qty','si':'unit','SIrange':'qtyrange'}[name]
             out.append('\\'+canonical);i=match.end();continue
+        if name in ('scalebox','resizebox','rotatebox','raisebox','parbox'):
+            spans,end=arguments(text,i,name)
+            out.append(_clean(text[slice(*spans[-1])],table=table,trim=False));i=end;continue
         if name == 'item' and start < len(text) and text[start] == '[':
             end = _balanced(text,start,'[',']')
             out.append('\\item {'+_clean(text[start+1:end-1],table=table)+'} ')
             i = end
             continue
+        if name == 'item':
+            out.append('\\item '); i=match.end(); continue
         if name in _WRAPPERS and start < len(text) and text[start] == '{':
             end = _balanced(text, start)
             fragment = _clean(text[start+1:end-1], table=table, trim=False)
+            if name in _HEADING_WRAPPERS: fragment=' '+fragment+' '
             if out and out[-1].endswith(' '): fragment = fragment.lstrip(' ')
             if fragment: out.append(fragment)
             i = end
             continue
-        if name == 'centering' or (table and name in ('midrule', 'toprule', 'bottomrule', 'hline')):
+        if name == 'centering' or ((table or table_depth) and name in ('midrule', 'toprule', 'bottomrule', 'hline')):
             i = match.end()
-            if table and name != 'centering' and start < len(text) and text[start] == '[':
+            if (table or table_depth) and name != 'centering' and start < len(text) and text[start] == '[':
                 i = _balanced(text,start,'[',']')
             continue
         env = _BEGIN.match(text, i)
+        if env and env.group(1)=='minipage':
+            i=env.end();p=_skip_space(text,i)
+            for _ in range(3):
+                if p<len(text) and text[p]=='[':
+                    i=_balanced(text,p,'[',']');p=_skip_space(text,i)
+                else:break
+            if p<len(text) and text[p]=='{':i=_balanced(text,p)
+            out.append(' ');continue
         if env and env.group(1) in TRANSPARENT_ENVS | {'quote','quotation','center','flushleft','flushright'}:
             if env.group(1) in BOX_ENVS:
                 end,title,known=box_header(text,env.end())
@@ -252,7 +279,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
         if closing_env and closing_env.group(1) in TRANSPARENT_ENVS | {'quote','quotation','center','flushleft','flushright'}:
             if closing_env.group(1) in BOX_ENVS:out.append(' ')
             i=closing_env.end();continue
-        if env and env.group(1) in ('itemize','description','enumerate','compactitem','compactenum'):
+        if env and env.group(1) in ('itemize','description','enumerate','compactitem','compactenum','enumerate*','itemize*','inparaenum','inparaitem'):
             out.append(env.group());i=env.end()
             start=_skip_space(text,i)
             if start<len(text) and text[start]=='[':
@@ -270,7 +297,7 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
             # multline keeps its explicit rows in gathered form, never flattens to a single row.
             if base == 'multline': body = '\\begin{gathered}'+body+'\\end{gathered}'
             out.append('\\begin{equation}'+body+'\\end{equation}')
-            i = end + len(closing)
+            i = _END.match(text,end).end()
             continue
         if env and env.group(1).rstrip('*') in ('figure', 'table'):
             out.append(env.group()); i = env.end()
@@ -282,18 +309,21 @@ def _clean(text: str, *, table: bool = False, trim: bool = True) -> str:
     return result.strip() if trim else result
 
 
-def _content_tokens(text: str) -> list[tuple[str,str]]:
+def _content_tokens(text: str) -> list[tuple[str,object]]:
     # Comparison only. Ignore prose grouping/list wrappers, but preserve math and
     # literal bytes: x^{ab} must never compare equal to x^ab at the coverage gate.
     result,prose = [],[]
     i = 0
+    label_ends=set()
     def protected(fragment: str) -> None:
         if prose:
-            normalized = ' '.join(''.join(prose).split())
+            normalized = re.findall(r'\\[A-Za-z@]+|\\.|[^\W_]+|[^\w\s]', ''.join(prose))
             if normalized: result.append(('prose',normalized))
             prose.clear()
         result.append(('protected',fragment))
     while i < len(text):
+        if i in label_ends:
+            prose.append(' ');i+=1;continue
         end = _protected_end(text,i)
         if end is not None:
             protected(text[i:end]);i = end;continue
@@ -306,7 +336,12 @@ def _content_tokens(text: str) -> list[tuple[str,str]]:
         if env and env.group(1) in _MATH_ENVS | FLOAT_ENVS:
             closing = '\\end{'+env.group(1)+'}'
             end = _environment_end(text,env.end(),env.group(1))
-            end += len(closing);protected(text[i:end]);i = end;continue
+            end = _END.match(text,end).end();protected(text[i:end]);i = end;continue
+        # Environment scaffolding is not manuscript prose. Unknown environment
+        # semantics remain an error in hierarchy; arguments are never erased here.
+        closing = _END.match(text,i)
+        if env or closing:
+            prose.append(' ');i=(env or closing).end();continue
         tw = _TRANSPARENT_WRAP.match(text,i)
         if tw:
             prose.append(' ')
@@ -317,6 +352,11 @@ def _content_tokens(text: str) -> list[tuple[str,str]]:
             # \end{itemize}After. must not compare as Inner.After.
             prose.append(' ')
             i = wrapper.end()
+            if wrapper.group()=='\\item':
+                p=_skip_space(text,i)
+                if p<len(text) and text[p]=='[':
+                    end=_balanced(text,p,'[',']')
+                    label_ends.add(end-1);i=p+1
             if wrapper.group().startswith('\\begin'):
                 p = _skip_space(text, i)
                 if p < len(text) and text[p] == '[':
@@ -325,12 +365,18 @@ def _content_tokens(text: str) -> list[tuple[str,str]]:
                         i = opt_end
             continue
         match = _COMMAND.match(text,i)
+        if match and match[1]=='setcounter':
+            try:spans,end=arguments(text,i,'setcounter',arity=2)
+            except ValueError:pass
+            else:
+                if re.fullmatch(r'enum(?:i|ii|iii|iv)',text[slice(*spans[0])].strip()) and re.fullmatch(r'[+-]?\d+',text[slice(*spans[1])].strip()):
+                    prose.append(' ');i=end;continue
         if match:
             prose.append(match.group());i = match.end();continue
         if text[i] not in '{}': prose.append(text[i])
         i += 1
     if prose:
-        normalized = ' '.join(''.join(prose).split())
+        normalized = re.findall(r'\\[A-Za-z@]+|\\.|[^\W_]+|[^\w\s]', ''.join(prose))
         if normalized: result.append(('prose',normalized))
     return result
 
@@ -382,11 +428,11 @@ def normalize_leaf(node: RawNode, *, version: int, bibliography: UnifiedBibliogr
     Không thể suy trạng thái raw/canonical chỉ từ một chuỗi không có provenance marker.
     """
     text = rewrite_citations(node.content, version=version, bibliography=bibliography)
-    return replace(node, content=_clean(text, table=node.subtype == 'table' or '\\begin{tabular}' in text),
+    return replace(node, content=_clean(text, table=node.subtype == 'table'),
                    source_spans=deepcopy(node.source_spans))
 
 
-def _expand_math_aliases(text: str, context: Declarations, depth: int = 0) -> str:
+def _expand_math_aliases(text: str, context: Declarations, depth: int = 0, origin: int = 0) -> str:
     """Expand only math aliases proved by gathered preamble declarations.
 
     Literal/URL/command argument tokens remain opaque. This is not general TeX
@@ -394,7 +440,11 @@ def _expand_math_aliases(text: str, context: Declarations, depth: int = 0) -> st
     """
     if depth >= 32: raise ValueError('Math alias expansion cycle/depth exceeded')
     parts=[];cursor=0
-    for token in scan(text,arities=context.arities):
+    for token in scan(text,arities=context.arities,optional_names=context.defaults):
+        if context.plain_family=='harvmac' and token.kind in ('inline','block'):
+            from .plain_tex import replace_labels
+            expanded=replace_labels(text[token.start:token.end],context.at(origin+token.start))
+            parts.extend((text[cursor:token.start],expanded));cursor=token.end;continue
         if token.kind!='command' or (token.name not in context.math_aliases and token.name not in context.math_wrappers): continue
         kind,environment=context.math_aliases.get(token.name,('wrapper','equation'))
         body=context.bodies.get(token.name)
@@ -404,14 +454,12 @@ def _expand_math_aliases(text: str, context: Declarations, depth: int = 0) -> st
             expanded='\\'+kind+'{'+environment+'}'
         else:
             if '##' in body: raise ValueError('Unsupported literal parameter in math alias')
-            end=_COMMAND.match(text,token.start).end()
-            arguments={}
-            for number in range(1,context.arities.get(token.name,0)+1):
-                start=_skip_space(text,end)
-                end=_balanced(text,start)
-                arguments[str(number)]=text[start+1:end-1]
+            arguments,end,_=macro_arguments(text,token.start,token.name,context)
             body=re.sub(r'#([1-9])',lambda match:arguments.get(match[1],match[0]),body)
-            expanded=_expand_math_aliases(body,context,depth+1)+text[end:token.end]
+            if context.plain_family=='harvmac':
+                from .plain_tex import replace_labels,aligned_rows
+                body=aligned_rows(replace_labels(body,context.at(origin+token.start)))
+            expanded=_expand_math_aliases(body,context,depth+1,origin+token.start)+text[end:token.end]
         parts.extend((text[cursor:token.start],expanded));cursor=token.end
     parts.append(text[cursor:])
     return ''.join(parts)
@@ -437,6 +485,7 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
         siblings.sort(key=lambda n:n.position)
         if len({n.position for n in siblings}) != len(siblings): raise ValueError('Duplicate sibling position')
     # Iterative postorder also detects disconnected cycles and handles deep lists.
+    rendered_headings: dict[str,str] = {}
     visited: set[str] = set()
     stack = [(children[None][0], False)] if copied else []
     while stack:
@@ -448,10 +497,14 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
             stack.extend((child, False) for child in reversed(children.get(node.local_id, [])))
             continue
         fragments = children.get(node.local_id, [])
+        if node.kind=='heading':
+            rendered_headings[node.local_id]='\n'.join([node.content,*[
+                rendered_headings.get(c.local_id,c.content) for c in fragments]])
+            continue
         if node.kind not in ('paragraph', 'item', 'itemize') or not fragments: continue
         if node.kind == 'itemize':
             if any(c.kind != 'item' for c in fragments): raise ValueError('Non-item in itemize')
-            wrapper = 'enumerate' if node.subtype in ('enumerate','compactenum') else 'itemize'
+            wrapper = 'enumerate' if node.subtype in ('enumerate','compactenum','enumerate*','inparaenum') else 'itemize'
             options = ''
             opening = _BEGIN.match(node.content)
             if opening:
@@ -459,7 +512,16 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
                 if start < len(node.content) and node.content[start] == '[':
                     end = _balanced(node.content, start, '[', ']')
                     if not _layout_list_options(node.content[start+1:end-1]):options = node.content[start:end]
-            content = f'\\begin{{{wrapper}}}'+options+'\n'+'\n'.join('\\item {'+c.content+'}' for c in fragments)+f'\n\\end{{{wrapper}}}'
+            actions=defaultdict(list)
+            for before,name,value,_,_ in counter_actions(node.content):
+                actions[before].append('\\setcounter{'+name+'}{'+str(value)+'}')
+            lines=[f'\\begin{{{wrapper}}}'+options]
+            for offset,child in enumerate(fragments):
+                lines.extend(actions.get(offset,()))
+                lines.append('\\item {'+child.content+'}')
+            lines.extend(actions.get(len(fragments),()))
+            lines.append(f'\\end{{{wrapper}}}')
+            content='\n'.join(lines)
         else:
             parts = []
             for offset, child in enumerate(fragments):
@@ -468,7 +530,7 @@ def rebuild_component_content(nodes: list[RawNode]) -> list[RawNode]:
                     separator = ' ' if previous.kind == child.kind == 'sentence' else '\n'
                     if node.kind == 'item' and previous.kind == child.kind == 'paragraph': separator = '\n\n'
                     parts.append(separator)
-                parts.append(child.content)
+                parts.append(rendered_headings.get(child.local_id,child.content))
             content = ''.join(parts)
         if node.content and node.content != content and _content_tokens(node.content) != _content_tokens(content):
             raise ValueError(f'Uncovered or inconsistent component body: {node.local_id}')
@@ -515,9 +577,12 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
                                version=tree.version, path=span.path if span else None, offset=span.start if span else None)
             if issue not in diagnostics: diagnostics.append(issue)
         try:
-            expanded = replace(node,content=_expand_math_aliases(node.content,macro_context)) if macro_context else node
+            expanded = replace(node,content=_expand_math_aliases(node.content,macro_context,origin=min((s.flat_start for s in node.source_spans if s.flat_start is not None),default=0))) if macro_context else node
+            if macro_context and macro_context.environment_headers:
+                from .environment_semantics import expand_headers
+                expanded=replace(expanded,content=expand_headers(expanded.content,macro_context,node.source_spans))
             if macro_context and node.kind!='block_formula':
-                expanded=replace(expanded,content=expand_package_overrides(expanded.content,macro_context))
+                expanded=replace(expanded,content=expand_package_overrides(expanded.content,macro_context,source_spans=node.source_spans))
                 expanded=replace(expanded,content=expand_unit_aliases(expanded.content,macro_context))
                 expanded=replace(expanded,content=expand_acronyms(expanded.content,macro_context,node.source_spans))
             cleaned = normalize_leaf(expanded, version=tree.version, bibliography=rewrite_bibliography, config=config)
@@ -550,6 +615,41 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
             nodes=deepcopy(tree.nodes)
         for node in nodes:
             if node.kind=='document':node.content=f'Version {tree.version} root'
+    # Pure macros may render no text (e.g. an empty revision marker). Remove
+    # proven empty leaves and then empty containers, rather than storing empty
+    # elements. Source and diagnostics remain available; nonempty children stay.
+    removed=set()
+    siblings=defaultdict(list)
+    for n in nodes:siblings[n.parent_local_id].append(n)
+    for group in siblings.values():group.sort(key=lambda n:n.position)
+    for n in nodes:
+        if n.kind!='heading' or n.content.strip():continue
+        group=siblings[n.parent_local_id];offset=group.index(n)
+        promoted=siblings[n.local_id]
+        group[offset:offset+1]=promoted
+        for child in promoted:child.parent_local_id=n.parent_local_id
+        siblings[n.local_id]=[];removed.add(n.local_id)
+    for group in siblings.values():
+        for position,n in enumerate(group):n.position=position
+    while True:
+        parents={n.parent_local_id for n in nodes if n.local_id not in removed}
+        empty=set()
+        for n in nodes:
+            if n.local_id in removed or n.kind=='document' or n.local_id in parents:continue
+            try:proven_empty=not n.content.strip() or n.kind=='itemize' and not _content_tokens(n.content)
+            except ValueError:proven_empty=False
+            if proven_empty:empty.add(n.local_id)
+        if not empty:break
+        removed.update(empty)
+    if removed:
+        nodes=[n for n in nodes if n.local_id not in removed]
+        siblings=defaultdict(list)
+        for n in nodes:siblings[n.parent_local_id].append(n)
+        for group in siblings.values():
+            for position,n in enumerate(sorted(group,key=lambda n:n.position)):n.position=position
+        diagnostics.append(Diagnostic(code='EMPTY_CONTENT_OMITTED',severity='warning',
+            message=f'{len(removed)} nodes with proven empty normalized content omitted',
+            arxiv_id=tree.arxiv_id,version=tree.version))
     try:
         nodes = rebuild_component_content(nodes)
     except ValueError as exc:

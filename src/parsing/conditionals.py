@@ -5,9 +5,24 @@ this pass never assumes that a dependency cannot modify a boolean.
 """
 from __future__ import annotations
 import re
-from .khang_lex import scan, _argument_space
+from .khang_lex import scan, group_end, _argument_space
 
 _CONTROL=re.compile(r'\\([A-Za-z@]+)')
+
+
+def _constant_definition(fragment: str):
+    """Only a zero-argument, literal character can justify a TeX char test."""
+    match=re.fullmatch(r'\\(?:def|gdef|newcommand\*?|renewcommand\*?|providecommand\*?)'
+        r'\s*\{?\\([A-Za-z@]+)\}?\s*\{\s*([A-Za-z0-9])\s*\}\s*',fragment)
+    return (match[1],match[2]) if match else None
+
+
+def _char(text: str,pos: int,values):
+    pos=_argument_space(text,pos)
+    control=_CONTROL.match(text,pos)
+    if control:return values.get(control[1]),control.end()
+    if pos<len(text) and text[pos].isalnum():return text[pos],pos+1
+    return None,pos
 
 
 def _format_only_end(text: str,start: int) -> int | None:
@@ -55,8 +70,36 @@ def _format_only_end(text: str,start: int) -> int | None:
     return stop
 
 
-def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
-    flags={};ordinary=set();stack=[];masks=[];errors=[];cursor=0;skip_until=0;resolved=0
+def _file_choices(text,known_files):
+    """Expose a branch only when a retained/verified file proves existence.
+
+    Absence from M1's whitelist cannot prove absence from a TeX installation.
+    Unknown calls stay opaque and invalidate mutable flags in active_source.
+    """
+    view=list(text);resolved=0
+    for token in scan(text):
+        if token.kind!='command' or token.name!='IfFileExists':continue
+        pos=token.start+len('\\IfFileExists');groups=[]
+        for _ in range(3):
+            pos=_argument_space(text,pos)
+            if pos>=len(text) or text[pos]!='{':break
+            end,valid=group_end(text,pos)
+            if not valid:break
+            groups.append((pos,end));pos=end
+        if len(groups)!=3:continue
+        target=text[groups[0][0]+1:groups[0][1]-1].strip()
+        if target not in known_files:continue
+        start,end=groups[1]
+        for a,b in ((token.start,start+1),(end-1,pos)):
+            for i in range(a,b):
+                if view[i] not in '\r\n':view[i]=' '
+        resolved+=1
+    return ''.join(view),resolved
+
+
+def active_source(text: str, *, known_files=(), ordinary_commands=()) -> tuple[str,list[tuple[str,int]],int]:
+    text,file_resolved=_file_choices(text,frozenset(known_files))
+    flags={};values={};ordinary=set(ordinary_commands);scopes=[];stack=[];masks=[];errors=[];cursor=0;skip_until=0;resolved=0
     def active():
         state=True
         for condition,branch,seen_else in stack:
@@ -66,13 +109,31 @@ def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
         return state
     for token in scan(text):
         if token.start<skip_until:continue
+        state=active()
+        if token.kind=='begin':
+            scopes.append((token.name,dict(flags),dict(values),set(ordinary)))
+            continue
+        if token.kind=='end':
+            if scopes and scopes[-1][0]==token.name:
+                _,flags,values,ordinary=scopes.pop()
+            continue
         if token.kind=='declaration':
             target=re.match(r'\\[A-Za-z]+\*?\s*\{?\s*\\([A-Za-z@]+)',text[token.start:token.end])
-            if target:ordinary.add(target[1])
+            if target and state is not False:
+                ordinary.add(target[1])
+                definition=_constant_definition(text[token.start:token.end])
+                if not text[token.start:token.end].startswith('\\providecommand') or target[1] not in values:
+                    values[target[1]]=definition[1] if definition and state is True and token.name!='providecommand' else None
+                if token.name in ('gdef','xdef'):
+                    for _,_,outer_values,_ in scopes:outer_values[target[1]]=values[target[1]]
             continue
         if token.kind!='command':continue
         name=token.name;state=active();stop=token.end
         control=False;mask_control=True
+        if name=='global' and state is not False:
+            for _,outer_flags,outer_values,_ in scopes:
+                outer_flags.update({key:None for key in outer_flags})
+                outer_values.update({key:None for key in outer_values})
         if name.startswith('if') and name!='iff' and name not in ordinary:
             formatting_end=_format_only_end(text,token.start)
             if formatting_end is not None:
@@ -86,6 +147,15 @@ def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
                 stop=target.end();skip_until=stop;control=True
         elif (name=='if' or name.startswith('if') and len(name)>2) and name not in ordinary and name!='iff':
             value=True if name=='iftrue' else False if name=='iffalse' else flags.get(name)
+            if name=='if':
+                left,after=_char(text,token.end,values);right,stop=_char(text,after,values)
+                value=left==right if left is not None and right is not None else None
+                skip_until=stop
+            elif name=='ifdefined':
+                target=_CONTROL.match(text,_argument_space(text,token.end))
+                if target:
+                    stop=target.end();skip_until=stop
+                    value=True if target[1] in ordinary and values.get(target[1]) is not None else None
             if value is None and state is not False:
                 errors.append(('Conditional value is not established by source: \\'+name,token.start))
             if state is False:masks.append((cursor,token.start))
@@ -107,8 +177,9 @@ def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
                 if state is True:flags[key]=name.endswith('true')
                 elif state is None:flags[key]=None
                 control=True
-        elif name in ('input','include') and state is not False:
+        elif name in ('input','include','import','subimport','subfile','subfileinclude','IfFileExists') and state is not False:
             flags={key:None for key in flags}
+            values={key:None for key in values}
         if control:
             # Non-conditional controls also need to account for inactive text.
             if state is False:masks.append((cursor,token.start))
@@ -120,4 +191,4 @@ def active_source(text: str) -> tuple[str,list[tuple[str,int]],int]:
     for a,b in masks:
         for i in range(a,b):
             if chars[i] not in '\r\n':chars[i]=' '
-    return ''.join(chars),errors,resolved
+    return ''.join(chars),errors,resolved+file_resolved
