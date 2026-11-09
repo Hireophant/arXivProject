@@ -18,6 +18,7 @@ _LENGTH = r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|pc|in|bp|cm|mm|dd|cc|sp|ex|em)(
 _LAYOUT_LENGTH = re.compile(r'\s*'+_LENGTH)
 _STRETCH = r'(?:'+_LENGTH+r'|[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*fil{1,3}(?![A-Za-z]))'
 _LAYOUT_GLUE = re.compile(r'\s*'+_LENGTH+r'(?:\s+plus\s+'+_STRETCH+r')?(?:\s+minus\s+'+_STRETCH+r')?')
+_LIST_LAYOUT_CMD = re.compile(r'\s*=?\s*'+_LENGTH+r'(?:\s+plus\s+'+_STRETCH+r')?(?:\s+minus\s+'+_STRETCH+r')?')
 _LIST_LAYOUT_KEYS = frozenset(('itemindent','labelindent','labelwidth','labelsep',
     'leftmargin','rightmargin','listparindent','itemsep','parsep','topsep','partopsep',
     'nosep','noitemsep'))
@@ -28,13 +29,17 @@ MATH_ENVS = frozenset(('equation', 'equation*', 'displaymath', 'align', 'align*'
 FLOAT_ENVS = frozenset(('figure','figure*','table','table*','tabular','tabular*','longtable',
     'Figure','deluxetable','deluxetable*','tabularx','tabularx*','tabulary','sidewaystable',
     'sidewaystable*','sidewaysfigure','wrapfigure','wraptable','algorithm','algorithm*',
-    'algorithm2e','algorithmic','algorithmicx','tikzpicture','tikzcd'))
+    'algorithm2e','algorithmic','algorithmicx','tikzpicture','tikzcd',
+    'graphicalabstract','teaserfigure','teaser'))
 _HEADINGS = frozenset(('part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph'))
 _NO_ARGS = frozenset(('appendix', 'par', 'maketitle', 'centering', 'noindent', 'newpage',
                       'clearpage', 'smallskip', 'medskip', 'bigskip', 'hfill', 'vfill',
                       'relax', 'protect', 'bfseries', 'itshape', 'rmfamily', 'sffamily',
                       'ttfamily', 'small', 'large', 'Large', 'tiny', 'footnotesize',
-                      'normalsize', 'scriptsize', 'else', 'fi'))
+                      'normalsize', 'scriptsize', 'else', 'fi',
+                      'begingroup', 'endgroup', 'thefootnote', 'figureautorefname',
+                      'tableautorefname', 'sectionautorefname', 'leavevmode', 'ignorespaces',
+                      'strut', 'let', 'WriteBookmarks', 'sep', 'printcredits'))
 _NO_ARGS = _NO_ARGS | frozenset(('tableofcontents','listoffigures','listoftables',
     'cleardoublepage','raggedright','raggedleft','normalfont','scshape','phantomsection'))
 _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','textsf','textrm',
@@ -43,15 +48,17 @@ _ARITIES = {name:1 for name in ('textbf','textit','textup','textsl','textsc','te
     'citep','citet','citealt','citealp','citeauthor','citeyear','citeyearpar','url','path','nolinkurl',
     'title','author','date','email','affiliation','affil','keywords','footnote','footnotetext',
     'thanks','bibliography','bibliographystyle','bibitem','ensuremath','sqrt','mathrm','mathbf',
-    'mathcal','mathbb','text','operatorname','hat','bar','tilde','vec','dot','ddot')}
+    'mathcal','mathbb','text','operatorname','hat','bar','tilde','vec','dot','ddot',
+    'shorttitle','shortauthors','credit','cormark','cortext','color','addvspace','vspace','hspace')}
 _ARITIES.update({'href':2,'frac':2,'dfrac':2,'tfrac':2,'textcolor':2,'setlength':2,
-                 'addtolength':2,'setcounter':2,'addtocounter':2,'includegraphics':1,'addcontentsline':3})
+                 'addtolength':2,'setcounter':2,'addtocounter':2,'includegraphics':1,'addcontentsline':3,
+                 'definecolor':3,'colorbox':2})
 _DECLARATIONS = frozenset(('newcommand','renewcommand','providecommand','DeclareRobustCommand',
                           'DeclareMathOperator','newtheorem','newenvironment','renewenvironment'))
 _OPTIONAL = _HEADINGS | _DECLARATIONS | frozenset(('cite','citep','citet','citealt','citealp',
     'citeauthor','citeyear','citeyearpar','Cite','Citep','Citet','autocite','parencite',
     'textcite','footcite','smartcite','item','bibitem','sqrt','includegraphics',
-    'footnote','footnotetext','author','title','lstinline'))
+    'footnote','footnotetext','author','title','lstinline','credit','cormark','cortext','vspace','hspace'))
 _OPTIONAL = _OPTIONAL | frozenset(('printbibliography','addbibresource','documentclass'))
 
 
@@ -174,7 +181,7 @@ def scan(text: str, *, arities: dict[str,int] | None = None) -> Iterator[Token]:
                 token = Token('command', i, i+1, malformed=True)
             else:
                 name, end = m[1], m.end()
-                if name in ('vskip','hskip','kern') and (length := (_LAYOUT_LENGTH if name=='kern' else _LAYOUT_GLUE).match(text,end)):
+                if name in ('vskip','hskip','kern','itemsep','parsep','topsep','partopsep','itemindent','labelsep','labelwidth','leftmargin','rightmargin') and (length := (_LAYOUT_LENGTH if name=='kern' else _LIST_LAYOUT_CMD if name in _LIST_LAYOUT_KEYS else _LAYOUT_GLUE).match(text,end)):
                     token=Token('layout',i,length.end(),name)
                 elif name in ('def','gdef','edef','xdef'):
                     p=_argument_space(text,end)

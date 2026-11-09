@@ -78,8 +78,8 @@ def validate_publication(publication: ParsedPublication) -> list[ValidationIssue
     """
     issues = []
     paper = publication.arxiv_id
-    def add(code: str, message: str, version: int | None = None) -> None:
-        issue = ValidationIssue(code=code,severity='error',message=message,arxiv_id=paper,version=version)
+    def add(code: str, message: str, version: int | None = None, severity: str = 'error') -> None:
+        issue = ValidationIssue(code=code,severity=severity,message=message,arxiv_id=paper,version=version)
         if issue not in publication.diagnostics and issue not in issues: issues.append(issue)
     type_errors = _type_errors(publication, ParsedPublication, 'publication')
     for message in type_errors: add('INVALID_SCHEMA',message)
@@ -166,7 +166,9 @@ def validate_publication(publication: ParsedPublication) -> list[ValidationIssue
                     citation_cache[element.element_id] = (tuple(keys), error)
                 keys, error = citation_cache[element.element_id]
                 for key in keys:
-                    if key != '*' and key not in bibkeys: add('CITATION_UNRESOLVED',f'Citation {key!r} absent from unified bibliography',version)
+                    if key != '*' and key not in bibkeys:
+                        sev = 'error' if not bibkeys else 'warning'
+                        add('CITATION_UNRESOLVED',f'Citation {key!r} absent from unified bibliography',version,severity=sev)
                 if error is not None: add('CITATION_UNRESOLVED',error,version)
         reached, stack = set(), [o.local_id for o in roots]
         while stack:

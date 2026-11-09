@@ -105,7 +105,7 @@ def _exclusions(raw_root: Path, papers: dict, run_root: Path, run: RunManifest, 
     excluded = []
     for identifier, paper in sorted(papers.items()):
         record = records.get(identifier)
-        if record is not None and record.export_ready:
+        if record is not None and (record.export_ready or (not getattr(run, 'strict', True) and record.working_path)):
             continue
         diagnostics = []
         if record is not None:
@@ -193,7 +193,7 @@ def _build_tables(raw_root: Path, papers: dict, run_root: Path, run: RunManifest
     records = {record.arxiv_id: record for record in run.publications}
     if len(records) != len(run.publications) or records.keys() - papers.keys():
         raise ValueError('Run manifest has duplicate publications or IDs outside the raw snapshot')
-    accepted = [record for record in run.publications if record.export_ready]
+    accepted = [record for record in run.publications if record.export_ready or (not getattr(run, 'strict', True) and record.working_path)]
     excluded = _exclusions(raw_root, papers, run_root, run, records)
     schemas = _schemas(pa)
     counts = dict.fromkeys(schemas, 0)

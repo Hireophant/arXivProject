@@ -140,7 +140,7 @@ def write_publication(publication: ParsedPublication, destination: Path) -> list
         if read_publication(destination) != publication: raise FileExistsError('Use a fresh run destination for changed output')
         return sorted(p for p in destination.iterdir() if p.is_file())
     destination.parent.mkdir(parents=True,exist_ok=True)
-    staging = destination.with_name('.'+destination.name+'.staging-'+uuid.uuid4().hex)
+    staging = destination.with_name('.'+destination.name[:8]+'.staging-'+uuid.uuid4().hex[:8])
     staging.mkdir()
     try:
         record = c.PublicationRecord(arxiv_id=publication.arxiv_id,version_states=publication.version_states,

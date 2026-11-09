@@ -28,6 +28,7 @@ dist/
 # Directory rules apply at any depth (including src/notebooks/data/).
 # Put custom run roots under data/ so their outputs stay out of Git.
 data/
+input/
 downloads/
 logs/
 metrics/
@@ -39,6 +40,7 @@ report_data/
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
 /docs/milestone1/RA_SOAT_TRUOC_KHI_NOP.md
+references/
 
 # Incomplete downloads and temporary files
 *.download

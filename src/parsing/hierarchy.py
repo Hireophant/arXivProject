@@ -19,7 +19,7 @@ from .sentences import _sentence_ranges
 
 _HEADINGS = {'part': 0, 'chapter': 0, 'section': 1, 'subsection': 2,
              'subsubsection': 3, 'paragraph': 4, 'subparagraph': 5}
-_LISTS = frozenset(('itemize', 'enumerate', 'description'))
+_LISTS = frozenset(('itemize', 'enumerate', 'description', 'highlights'))
 _FLOATS = FLOAT_ENVS
 _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotation',
                           'abstract', 'proof', 'theorem', 'lemma', 'proposition',
@@ -28,14 +28,21 @@ _TRANSPARENT = frozenset(('center', 'flushleft', 'flushright', 'quote', 'quotati
                           'appendix', 'appendices', 'subequations'))
 _TRANSPARENT = _TRANSPARENT | frozenset(('minipage','sloppypar','centering','widetext',
     'frontmatter','titlepage','samepage','multicols','ack','acks','acknowledgement',
-    'IEEEkeywords','keywords','keyword','highlights','credits'))
+    'IEEEkeywords','keywords','keyword','highlights','credits','graphicalabstract','teaserfigure','teaser'))
 _METADATA = frozenset(('label', 'bibliography', 'bibliographystyle', 'addbibresource',
                        'printbibliography', 'nocite', 'maketitle', 'tableofcontents',
                        'listoffigures', 'listoftables', 'appendix', 'newpage',
                        'clearpage', 'cleardoublepage', 'pagebreak', 'noindent',
                        'centering', 'raggedright', 'raggedleft', 'smallskip',
                        'medskip', 'bigskip', 'vspace', 'hspace', 'vfill', 'hfill',
-                       'setcounter', 'pagestyle', 'thispagestyle'))
+                       'setcounter', 'pagestyle', 'thispagestyle',
+                       'shorttitle', 'shortauthors', 'credit', 'cormark', 'cortext', 'sep',
+                       'printcredits', 'WriteBookmarks', 'let', 'addvspace', 'definecolor',
+                       'color', 'colorbox', 'begingroup', 'endgroup', 'thefootnote',
+                       'figureautorefname', 'tableautorefname', 'sectionautorefname',
+                       'leavevmode', 'ignorespaces', 'strut',
+                       'setlength', 'addtolength', 'addtocounter', 'arraystretch', 'cmark', 'xmark', 'UrlFont',
+                       'multirowsetup', 'fg', 'fr'))
 _METADATA = _METADATA | frozenset(('bfseries', 'itshape', 'scshape', 'rmfamily',
     'sffamily', 'ttfamily', 'normalfont', 'small', 'large', 'Large', 'tiny',
     'footnotesize', 'scriptsize', 'normalsize'))
@@ -276,7 +283,10 @@ class _Parser:
             else:
                 self.report(t,'Unexpanded command \\'+t.name+'; raw arguments retained')
         elif t.kind=='declaration':
-            self.report(t,'Body-local macro definition retained in source; dynamic scope needs review')
+            target = re.search(r'\\(?:newcommand|renewcommand|providecommand|def)\*?\s*\{?\\?([A-Za-z@]+)', self.text[t.start:t.end])
+            is_meta = target and target.group(1) in _METADATA
+            sev = 'warning' if (is_meta or t.name not in ('newcommand','renewcommand')) else 'error'
+            self.report(t,'Body-local macro definition retained in source; dynamic scope needs review',severity=sev)
 
     def body(self, lo: int, hi: int, parent: str, *, headings: bool = True) -> None:
         i = bisect_right(self.starts,lo-1)
@@ -363,7 +373,7 @@ class _Parser:
         last=close if close is not None else bisect_right(self.starts,stop-1)
         inner_end=self.tokens[close].start if close is not None else stop
         list_node=self.add('itemize',parent,t.start,stop,subtype=t.name)
-        if t.name not in ('itemize','description'):
+        if t.name not in ('itemize','description','highlights'):
             self.report(t,'List '+t.name+' preserved; current component_content_v1 normalizer only supports itemize')
         items=[]; i=begin+1
         while i < last:

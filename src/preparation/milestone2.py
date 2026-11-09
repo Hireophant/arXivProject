@@ -54,7 +54,7 @@ def _replace(source, target):
 
 
 def _atomic_bytes(path, data):
-    pending = path.with_name(path.name + "." + uuid4().hex + ".part")
+    pending = path.with_name(path.name + "." + uuid4().hex[:8] + ".part")
     try:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -344,7 +344,7 @@ def _restore_version(zipped, members, prefix, target, receipt, work):
                 raise ValueError("Source file SHA-256 differs from source receipt")
         _write_json(target.parent / f".v{receipt['version']}.receipt.json", receipt)
         return False
-    stage = work / ("version-" + uuid4().hex)
+    stage = work / ("v-" + uuid4().hex[:8])
     try:
         stage.mkdir()
         prepared = stage / "prepared"
@@ -479,7 +479,7 @@ def prepare_corpus(source, output, *, progress=None, progress_every=10, max_pape
         # so os.replace never crosses from /content onto a Drive mount.
         local_work_parent = Path("/content") if Path("/content").is_dir() else output.parent
         spool_work = Path(tempfile.mkdtemp(prefix="m2-spool-", dir=local_work_parent))
-        work = output / (".prepare-work-" + uuid4().hex)
+        work = output / (".pw-" + uuid4().hex[:8])
         work.mkdir()
         papers, selected, conflicts, audit, provenance = {}, {}, set(), [], []
         processed_ids, batch_ids = set(), set()
@@ -592,7 +592,7 @@ def prepare_corpus(source, output, *, progress=None, progress_every=10, max_pape
                                 previous = selected.get(version_key)
                                 if previous and previous["fingerprint"] != fingerprint:
                                     # Check the conflicting candidate before calling it a real conflict.
-                                    conflict_target = work / ("conflict-" + uuid4().hex) / f"v{version}"
+                                    conflict_target = work / ("cf-" + uuid4().hex[:8]) / f"v{version}"
                                     _restore_version(zipped, members, f"{key}/sources/v{version}/", conflict_target, source_receipt, work)
                                     conflicts.add(version_key)
                                     provenance.append(dict(arxiv_id=identifier, version=version, backup=label,

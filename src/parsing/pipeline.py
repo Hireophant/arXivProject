@@ -612,7 +612,7 @@ def restore_run_batch(archive: Path, destination: Path, *, expected_sha256: str)
         raise ValueError('Invalid batch receipt/checksum')
     if destination.exists(): raise FileExistsError('Restore requires a new destination')
     destination.parent.mkdir(parents=True,exist_ok=True)
-    staging = destination.with_name('.'+destination.name+'.restore-'+uuid.uuid4().hex)
+    staging = destination.with_name('.'+destination.name[:16]+'.rst-'+uuid.uuid4().hex[:8])
     staging.mkdir()
     try:
         with zipfile.ZipFile(archive) as bundle:

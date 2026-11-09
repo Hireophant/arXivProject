@@ -25,7 +25,7 @@ _WRAPPERS = frozenset(('textbf', 'textit', 'emph', 'textrm', 'textsf', 'texttt',
 _COMMAND = re.compile(r'\\([A-Za-z@]+|[^A-Za-z])')
 _BEGIN = re.compile(r'\\begin\{([^}]+)\}')
 _END = re.compile(r'\\end\{([^}]+)\}')
-_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate)\}|\\item\b')
+_LIST_WRAPPER = re.compile(r'\\(?:begin|end)\{(?:itemize|description|enumerate|highlights)\}|\\item\b')
 _MATH_ENVS = {'equation', 'equation*', 'displaymath', 'align', 'align*',
               'gather', 'gather*', 'eqnarray', 'eqnarray*', 'multline', 'multline*',
               'alignat', 'alignat*', 'flalign', 'flalign*'}
@@ -431,9 +431,9 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
     nodes = []
     canonical = {entry.citation_key for entry in bibliography.entries}
     for node in tree.nodes:
-        def report(code: str, message: str) -> None:
+        def report(code: str, message: str, severity: str = 'error') -> None:
             span = node.source_spans[0] if node.source_spans else None
-            issue = Diagnostic(code=code, severity='error', message=message, arxiv_id=tree.arxiv_id,
+            issue = Diagnostic(code=code, severity=severity, message=message, arxiv_id=tree.arxiv_id,
                                version=tree.version, path=span.path if span else None, offset=span.start if span else None)
             if issue not in diagnostics: diagnostics.append(issue)
         try:
@@ -448,7 +448,8 @@ def normalize_tree(tree: VersionTree, bibliography: UnifiedBibliography, config:
                 for key in keys:
                     if key == '*': continue
                     if (tree.version,key) not in rewrite_bibliography.key_map and key not in canonical:
-                        report('CITATION_UNRESOLVED', f'Unresolved citation {key!r} in {node.local_id}')
+                        sev = 'error' if not canonical else 'warning'
+                        report('CITATION_UNRESOLVED', f'Unresolved citation {key!r} in {node.local_id}', severity=sev)
             # Unsupported cite families are preserved and explicitly need review.
             if _unsupported_cites(node.content): report('UNSUPPORTED_CONTENT', 'Unsupported citation command')
             nodes.append(cleaned)

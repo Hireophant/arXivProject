@@ -276,7 +276,7 @@ def extract_entries(gathered: GatherResult, tree: VersionTree) -> BibliographyEx
         result.occurrences.extend(parsed.occurrences)
         result.diagnostics.extend(parsed.diagnostics)
     if missing and not result.occurrences:
-        result.diagnostics.append(Diagnostic(code="BIBLIOGRAPHY_MISSING", severity="error",
+        result.diagnostics.append(Diagnostic(code="BIBLIOGRAPHY_MISSING", severity="warning",
                                              message="Declared bibliography file missing", arxiv_id=version.arxiv_id,
                                              version=version.version, affected_versions=[version.version]))
     return result
