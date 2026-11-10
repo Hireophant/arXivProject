@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import traceback
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
@@ -19,7 +20,7 @@ from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 3
+PARSER_SCHEMA_VERSION = 4
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -102,7 +103,7 @@ def load_version_specs(paper_dir: Path) -> tuple[str, list[dict[str, Any]]]:
                 specs = []
                 for v in versions:
                     st = states.get(str(v), "unknown")
-                    source_status = "ok" if st == "ready_tex" else ("empty" if st == "empty_no_tex" else st)
+                    source_status = "ok" if st == "ready_tex" else st
                     specs.append({"version": v, "source_status": source_status})
                 if specs:
                     return arxiv_id, sorted(specs, key=lambda item: _version_number(item["version"]))
@@ -298,7 +299,8 @@ def process_paper(
         else:
             if not isinstance(previous, dict):
                 previous = None
-            elif previous.get("parser_schema_version") != PARSER_SCHEMA_VERSION:
+            elif (previous.get("parser_schema_version") != PARSER_SCHEMA_VERSION
+                  or not isinstance(previous.get("version_status"), dict)):
                 previous = None
         if previous is not None:
             unresolved = previous.get("unresolved_citation_keys") or {}
@@ -309,6 +311,7 @@ def process_paper(
                 "versions": int(previous.get("versions_seen", len(specs))),
                 "versions_parsed": int(previous.get("versions_parsed", 0)),
                 "empty_versions": len(previous.get("empty_versions") or []),
+                "version_status_counts": dict(Counter(previous["version_status"].values())),
                 "elements_before_dedup": int(previous.get("elements_before_dedup", 0)),
                 "elements_after_dedup": int(previous.get("elements_after_dedup", 0)),
                 "bibtex_entries_before_dedup": int(
@@ -337,11 +340,10 @@ def process_paper(
             version_dir = paper_dir / "sources" / f"v{version}"
 
         has_tex = version_dir.is_dir() and any(version_dir.rglob("*.tex"))
-        if status not in ("ok", "ready_tex", "success") and not has_tex:
-            version_status[version] = "empty" if status in ("empty", "empty_no_tex") else "missing_directory"
-            continue
-        if not version_dir.is_dir() or not has_tex:
-            version_status[version] = "empty_no_tex" if status == "empty_no_tex" else "empty"
+        if not has_tex:
+            version_status[version] = (
+                "empty_no_tex" if status in ("empty", "empty_no_tex", "pdf_only") else "blocked_input"
+            )
             continue
 
         result = gather_module.flatten(version_dir)
@@ -425,6 +427,7 @@ def process_paper(
         "versions": len(specs),
         "versions_parsed": store.stats.versions_parsed,
         "empty_versions": len(store.stats.empty_versions),
+        "version_status_counts": dict(Counter(version_status.values())),
         "elements_before_dedup": store.stats.elements_before_dedup,
         "elements_after_dedup": len(store.elements),
         "bibtex_entries_before_dedup": entries_before_dedup,
@@ -684,6 +687,9 @@ def run(args: argparse.Namespace) -> int:
         benchmark = previous_benchmark
 
     versions_parsed = sum(row.get("versions_parsed", 0) for row in completed)
+    version_status_counts: Counter[str] = Counter()
+    for row in completed:
+        version_status_counts.update(row["version_status_counts"])
     summary = {
         "parser_schema_version": PARSER_SCHEMA_VERSION,
         "papers_requested": len(papers),
@@ -700,6 +706,7 @@ def run(args: argparse.Namespace) -> int:
         ),
         "versions_parsed": versions_parsed,
         "empty_versions": sum(row.get("empty_versions", 0) for row in completed),
+        "version_status_counts": dict(sorted(version_status_counts.items())),
         "elements_before_dedup": sum(
             row.get("elements_before_dedup", 0) for row in completed
         ),
@@ -738,18 +745,22 @@ def run(args: argparse.Namespace) -> int:
             handle.write(json.dumps(error, ensure_ascii=False) + "\n")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
+    if errors:
+        return 1
+
     if args.parquet:
         try:
             parquet_dest = export_parquet_tables(output_root, input_root=input_root)
             print(f"Parquet tables exported to: {parquet_dest}")
         except Exception as p_err:
-            print(f"Parquet export warning: {p_err}", file=sys.stderr)
+            print(f"Parquet export failed: {p_err}", file=sys.stderr)
+            return 1
 
     if args.archive:
         archive = archive_output(output_root, None if args.archive == "auto" else Path(args.archive))
         print(f"Archive written: {archive} ({archive.stat().st_size / 1e6:.1f} MB)")
 
-    return 1 if errors else 0
+    return 0
 
 
 def archive_output(output_root: Path, archive_path: Path | None = None) -> Path:

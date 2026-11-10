@@ -83,6 +83,39 @@ class HierarchyTests(unittest.TestCase):
     def test_escaped_percent_is_not_a_comment(self) -> None:
         self.assertEqual(strip_comments("100\\% kept % removed\nnext"), "100\\% kept \nnext")
 
+    def test_line_break_options_do_not_start_display_math(self) -> None:
+        latex = r"""
+        \section{Methods}
+        \textbf{Methods} \\[4mm] Device fabrication.
+        \begin{itemize}
+        \item Before display. \\[2pt] Still prose. \[a = b\] After display.
+        \end{itemize}
+        \[c = d\]
+        \begin{thebibliography}{1}\bibitem{x} Excluded reference.\end{thebibliography}
+        """
+        root = build_tree(latex, split_sentences)
+        nodes = [node for node, _ in root.walk()]
+        self.assertEqual([n.content for n in nodes if n.kind == "formula"], [r"\[a = b\]", r"\[c = d\]"])
+        self.assertTrue(any(n.kind == "sentence" and "Device fabrication." in n.content for n in nodes))
+        self.assertTrue(any(n.kind == "sentence" and "Still prose." in n.content for n in nodes))
+        self.assertFalse(any("Excluded reference" in n.content for n in nodes))
+
+    def test_bibliography_does_not_hide_following_appendix(self) -> None:
+        latex = r"""
+        Methods \\[4mm] Device fabrication.
+        \def\bibsection{\section{\textbf{references}}}
+        \begin{thebibliography}{1}\bibitem{x} Main reference.\end{thebibliography}
+        \appendix
+        \section{Appendix method}
+        Appendix sentence. \[a = b\]
+        \section*{Supplementary References}
+        \begin{thebibliography}{1}\bibitem{y} Supplemental reference.\end{thebibliography}
+        """
+        nodes = [node for node, _ in build_tree(latex, split_sentences).walk()]
+        self.assertIn(("section", "Appendix method"), [(n.kind, n.content) for n in nodes])
+        self.assertEqual([n.content for n in nodes if n.kind == "formula"], [r"\[a = b\]"])
+        self.assertFalse(any("reference." in n.content.lower() for n in nodes))
+
     def test_front_matter_abstract_and_formula_connectors(self) -> None:
         latex = r"""
         \begin{document}

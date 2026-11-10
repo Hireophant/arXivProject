@@ -100,6 +100,8 @@ _EVENT_RE = re.compile(
     re.IGNORECASE,
 )
 _BEGIN_END_RE = re.compile(r"\\(?P<action>begin|end)\s*\{(?P<env>[^{}]+)\}", re.IGNORECASE)
+_DISPLAY_END_RE = re.compile(r"\\\]")
+_APPENDIX_RE = re.compile(r"\\appendix\b", re.IGNORECASE)
 _ITEM_RE = re.compile(r"\\item(?:\s*\[[^\]]*\])?", re.IGNORECASE)
 
 # Front-matter commands carry publication metadata rather than paper prose.  They
@@ -228,7 +230,7 @@ def _parse_heading(text: str, start: int) -> tuple[str, str, int] | None:
 def _is_reference_title(title: str) -> bool:
     plain = re.sub(r"\\[A-Za-z@]+\*?(?:\s*\{([^{}]*)\})?", r"\1", title)
     plain = re.sub(r"[^a-z]+", " ", plain.lower()).strip()
-    return bool(re.match(r"^(references|bibliography|literature cited|works cited)(?:\s|$)", plain))
+    return bool(re.match(r"^(?:supplementary |supplemental )?(references|bibliography|literature cited|works cited)(?:\s|$)", plain))
 
 
 def _find_environment_end(text: str, begin_start: int, environment: str) -> tuple[int, int] | None:
@@ -386,12 +388,22 @@ def _split_items(content: str) -> list[str]:
     return items
 
 
+def _next_unescaped(pattern: re.Pattern[str], text: str, start: int) -> re.Match[str] | None:
+    return next((match for match in pattern.finditer(text, start)
+                 if not _is_escaped(text, match.start())), None)
+
+
+def _after_references(text: str, start: int) -> int:
+    appendix = _next_unescaped(_APPENDIX_RE, text, start)
+    return appendix.end() if appendix else len(text)
+
+
 def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) -> None:
     """Parse prose and block environments without changing section context."""
 
     position = 0
     while position < len(text):
-        match = _EVENT_RE.search(text, position)
+        match = _next_unescaped(_EVENT_RE, text, position)
         if not match:
             _add_sentences(parent, text[position:], split_sentences)
             return
@@ -443,12 +455,12 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
             continue
 
         if token == "\\[":
-            close_match = re.search(r"\\\]", text[match.end() :])
+            close_match = _next_unescaped(_DISPLAY_END_RE, text, match.end())
             if close_match is None:
                 _add_sentences(parent, token, split_sentences)
                 position = match.end()
             else:
-                close_end = match.end() + close_match.end()
+                close_end = close_match.end()
                 parent.add(Node("formula", text[match.start() : close_end].strip()))
                 position = close_end
             continue
@@ -507,7 +519,7 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
     position = 0
 
     while position < len(body):
-        match = _EVENT_RE.search(body, position)
+        match = _next_unescaped(_EVENT_RE, body, position)
         if not match:
             _parse_fragment(current, body[position:], split_sentences)
             break
@@ -520,7 +532,8 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
         if heading:
             name, title, end = heading
             if _is_reference_title(title):
-                break
+                position = _after_references(body, end)
+                continue
             level = levels.get(name, len(levels))
             while stack and stack[-1][0] >= level:
                 stack.pop()
@@ -531,7 +544,8 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
             continue
 
         if lowered.startswith(("\\bibliography", "\\printbibliography")):
-            break
+            position = _after_references(body, match.end())
+            continue
         if lowered == "\\appendix":
             # The following starred or numbered headings remain included. The
             # marker itself has no semantic text to store.
@@ -541,7 +555,9 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
         if lowered.startswith("\\begin"):
             begin = _SPECIAL_BEGIN_RE.match(body, match.start())
             if begin and begin.group("env").lower() == "thebibliography":
-                break
+                end = _find_environment_end(body, match.start(), "thebibliography")
+                position = _after_references(body, end[1] if end else begin.end())
+                continue
 
         if lowered.startswith("\\abstract") and not lowered.startswith("\\begin"):
             index = _skip_space(body, match.end())
@@ -571,9 +587,9 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
                 position = close + 2
                 continue
         elif token == "\\[":
-            close_match = re.search(r"\\\]", body[match.end() :])
+            close_match = _next_unescaped(_DISPLAY_END_RE, body, match.end())
             if close_match:
-                close_end = match.end() + close_match.end()
+                close_end = close_match.end()
                 _parse_fragment(current, body[match.start() : close_end], split_sentences)
                 position = close_end
                 continue

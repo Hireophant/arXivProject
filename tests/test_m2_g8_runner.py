@@ -24,6 +24,7 @@ class RunnerIntegrationTests(unittest.TestCase):
                         "versions": [
                             {"version": "v1", "source_status": "ok"},
                             {"version": "v2", "source_status": "pdf_only"},
+                            {"version": "v3", "source_status": "blocked_input"},
                         ],
                     }
                 ),
@@ -73,7 +74,9 @@ A cited sentence \cite{paper2020}.
         self.assertEqual(rebuilt["status"], "ok")
         self.assertEqual(resumed["versions_parsed"], 1)
         self.assertEqual(resumed["elements_after_dedup"], result["elements_after_dedup"])
-        self.assertEqual((result["versions_parsed"], result["empty_versions"]), (1, 1))
+        self.assertEqual((result["versions_parsed"], result["empty_versions"]), (1, 2))
+        self.assertEqual(stats["version_status"], {"1": "parsed", "2": "empty_no_tex", "3": "blocked_input"})
+        self.assertEqual(result["version_status_counts"], resumed["version_status_counts"])
         self.assertEqual(stats["gather"]["v1"]["root"], "main.tex")
         self.assertEqual(stats["bibtex_source_counts_before_dedup"], {"bib": 1})
         self.assertEqual(stats["unresolved_citation_keys"], {})
