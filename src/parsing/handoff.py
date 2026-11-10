@@ -5,6 +5,7 @@ import csv
 import hashlib
 import os
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -244,5 +245,14 @@ def _build_tables(raw_root: Path, papers: dict, run_root: Path, run: RunManifest
                                                             for version in paper['versions'])),
                        excluded=excluded, rows=counts, files=files)
         _atomic_json(staging/'manifest.json', handoff)
-        staging.rename(destination)
+        for attempt in range(10):
+            try:
+                if destination.exists():
+                    shutil.rmtree(destination, ignore_errors=True)
+                os.replace(staging, destination)
+                break
+            except (PermissionError, OSError):
+                if attempt == 9:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
     return handoff
