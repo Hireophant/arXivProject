@@ -3,24 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import datetime
+import hashlib
 import importlib
 import json
 import os
+import platform
+import shutil
+import socket
+import subprocess
 import sys
 import threading
 import time
 import traceback
+import uuid
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from .gather import TEX_SUFFIXES
 from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 4
+PARSER_SCHEMA_VERSION = 6
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -32,6 +40,169 @@ BIBTEX_COLUMNS = (
     "journal",
     "url",
 )
+
+
+def _compute_source_fingerprint(paper_dir: Path, specs: list[dict[str, Any]]) -> str:
+    hasher = hashlib.sha256()
+    hasher.update(f"schema:{PARSER_SCHEMA_VERSION}".encode())
+    hasher.update(b"parser:m2")
+    for spec in specs:
+        v = _version_number(spec["version"])
+        hasher.update(f"v:{v}:{spec.get('source_status')}".encode())
+        vdir = paper_dir / f"v{v}"
+        if not vdir.is_dir():
+            vdir = paper_dir / "sources" / f"v{v}"
+        if vdir.is_dir():
+            for fpath in sorted(vdir.rglob("*")):
+                if fpath.is_file():
+                    rel = fpath.relative_to(vdir).as_posix()
+                    size = fpath.stat().st_size
+                    hasher.update(f"{rel}:{size}".encode())
+                    try:
+                        with fpath.open("rb") as f:
+                            while chunk := f.read(65536):
+                                hasher.update(chunk)
+                    except OSError as err:
+                        hasher.update(f"READ_ERROR:{rel}:{type(err).__name__}".encode())
+                        return f"unreadable:{rel}:{uuid.uuid4().hex}"
+    return hasher.hexdigest()[:24]
+
+
+def _compute_file_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(65536):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _validate_publication_artifacts(pub_dir: Path, stats: dict[str, Any]) -> tuple[bool, str | None]:
+    """Validate that on-disk artifacts exist, match stats metadata, and contain no dangling edges."""
+    required_files = ("elements.jsonl", "hierarchy.jsonl", "bibtex.jsonl", "stats.json")
+    for fname in required_files:
+        f = pub_dir / fname
+        if not f.is_file():
+            return False, f"missing_artifact:{fname}"
+
+    v_status = stats.get("version_status", {})
+    all_empty = bool(v_status) and all(
+        st in ("empty_no_tex", "blocked_input", "missing_directory")
+        for st in v_status.values()
+    )
+
+    expected_elements = int(stats.get("elements_after_dedup", 0))
+    expected_edges = int(stats.get("hierarchy_edges", 0))
+
+    elem_file = pub_dir / "elements.jsonl"
+    hier_file = pub_dir / "hierarchy.jsonl"
+    bib_file = pub_dir / "bibtex.jsonl"
+
+    artifacts_meta = stats.get("artifacts")
+    if not isinstance(artifacts_meta, dict):
+        return False, "missing_artifact_metadata"
+
+    for name, fpath in (("elements", elem_file), ("hierarchy", hier_file), ("bibtex", bib_file)):
+        meta = artifacts_meta.get(name)
+        if not isinstance(meta, dict):
+            return False, f"missing_artifact_meta:{name}"
+        expected_bytes = meta.get("bytes")
+        if expected_bytes is None or fpath.stat().st_size != expected_bytes:
+            return False, f"artifact_size_mismatch:{name}"
+        expected_sha256 = meta.get("sha256")
+        if not expected_sha256:
+            return False, f"missing_artifact_hash:{name}"
+        try:
+            actual_sha256 = _compute_file_sha256(fpath)
+        except OSError as err:
+            return False, f"unreadable_artifact:{name}:{err}"
+        if actual_sha256 != expected_sha256:
+            return False, f"hash_mismatch:{name}"
+
+    # Check non-empty files when expected > 0
+    if expected_elements > 0 and elem_file.stat().st_size == 0:
+        return False, "empty_elements_artifact"
+    if expected_edges > 0 and hier_file.stat().st_size == 0:
+        return False, "empty_hierarchy_artifact"
+
+    # For empty_no_tex publications, 0 elements is expected and valid
+    if expected_elements == 0 and not all_empty:
+        if any(st == "parsed" for st in v_status.values()):
+            return False, "zero_elements_in_parsed_paper"
+
+    # Verify structural cross-table integrity (nodes vs hierarchy parent/child IDs)
+    element_ids: set[str] = set()
+    elem_lines = 0
+    try:
+        with elem_file.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    elem_lines += 1
+                    row = json.loads(line)
+                    eid = row.get("element_id")
+                    if eid:
+                        element_ids.add(eid)
+    except Exception as err:
+        return False, f"corrupted_elements_jsonl:{err}"
+
+    if elem_lines != expected_elements and not all_empty:
+        return False, f"elements_count_mismatch:file={elem_lines}_stats={expected_elements}"
+
+    # Verify hierarchy edges don't point to non-existent element IDs
+    hier_lines = 0
+    try:
+        with hier_file.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    hier_lines += 1
+                    row = json.loads(line)
+                    cid = row.get("element_id")
+                    pid = row.get("parent_id")
+                    v = row.get("version")
+                    if not cid or cid not in element_ids:
+                        return False, f"dangling_child_edge:{cid}"
+                    if not pid or (pid not in element_ids and not str(pid).endswith(f"#root-v{v}")):
+                        return False, f"dangling_parent_edge:{pid}"
+    except Exception as err:
+        return False, f"corrupted_hierarchy_jsonl:{err}"
+
+    if hier_lines != expected_edges and not all_empty:
+        return False, f"hierarchy_count_mismatch:file={hier_lines}_stats={expected_edges}"
+
+    return True, None
+
+
+def _has_correctness_issues(diagnostics: list[str]) -> bool:
+    critical_prefixes = (
+        "multiple_root_candidates",
+        "unmatched_math_opener",
+        "unmatched_math_closer",
+        "unmatched_delimited_macro",
+        "missing_include",
+        "cyclic_include",
+        "no_document_body",
+    )
+    return any(
+        any(d.startswith(p) for p in critical_prefixes)
+        for d in diagnostics
+    )
+
+
+def _validate_publication_store(store: PublicationStore) -> tuple[bool, list[str]]:
+    errors: list[str] = []
+    if not store.elements and not store.stats.empty_versions:
+        return False, ["no_elements_in_store"]
+    for eid, elem in store.elements.items():
+        if not elem.element_id or not elem.kind:
+            errors.append(f"malformed_element:{eid}")
+    elem_ids = set(store.elements.keys())
+    for edge in store.hierarchy:
+        if edge.element_id not in elem_ids:
+            errors.append(f"dangling_child_id:{edge.element_id}")
+        if edge.parent_id not in elem_ids and not edge.parent_id.endswith(f"#root-v{edge.version}"):
+            errors.append(f"dangling_parent_id:{edge.parent_id}")
+    return len(errors) == 0, errors
 
 
 def _version_number(value: str | int) -> int:
@@ -77,6 +248,12 @@ def discover_papers(input_root: Path) -> list[Path]:
         ),
         key=lambda path: path.name,
     )
+
+
+def _has_tex_files(dir_path: Path) -> bool:
+    if not dir_path.is_dir():
+        return False
+    return any(p.is_file() and p.suffix.lower() in TEX_SUFFIXES for p in dir_path.rglob("*"))
 
 
 def load_version_specs(paper_dir: Path) -> tuple[str, list[dict[str, Any]]]:
@@ -135,7 +312,7 @@ def load_version_specs(paper_dir: Path) -> tuple[str, list[dict[str, Any]]]:
                                 status = rdata.get("status")
                         except Exception:
                             pass
-                    elif not any(child.rglob("*.tex")):
+                    elif not _has_tex_files(child):
                         status = "empty"
                     scanned_specs.append({"version": v_num, "source_status": status})
 
@@ -162,8 +339,14 @@ def inventory(input_root: Path) -> dict[str, Any]:
             if not version_dir.is_dir():
                 missing_version_dirs.append(f"{arxiv_id}/v{number}")
                 continue
-            tex_files += sum(1 for _ in version_dir.rglob("*.tex"))
-            bib_files += sum(1 for _ in version_dir.rglob("*.bib"))
+            tex_files += sum(
+                1 for p in version_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in TEX_SUFFIXES
+            )
+            bib_files += sum(
+                1 for p in version_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() == ".bib"
+            )
     return {
         "papers": len(papers),
         "versions": versions,
@@ -174,16 +357,138 @@ def inventory(input_root: Path) -> dict[str, Any]:
     }
 
 
-def _load_tv2_modules() -> tuple[Any, Any, Any]:
+def _load_tv2_modules() -> tuple[Any, Any, Any, Any]:
     try:
-        from . import gather, normalize, bib
-        return gather, normalize, bib
+        from . import gather, normalize, bib, macros
+        return gather, normalize, bib, macros
+    except ImportError:
+        package = __package__ or "src.m2"
+        gather = importlib.import_module(f"{package}.gather")
+        normalize = importlib.import_module(f"{package}.normalize")
+        bib = importlib.import_module(f"{package}.bib")
+        macros = importlib.import_module(f"{package}.macros")
+        return gather, normalize, bib, macros
     except ImportError:
         package = __package__ or "src.m2"
         gather = importlib.import_module(f"{package}.gather")
         normalize = importlib.import_module(f"{package}.normalize")
         bib = importlib.import_module(f"{package}.bib")
         return gather, normalize, bib
+
+
+def _get_git_info() -> dict[str, Any]:
+    rev = "unknown"
+    dirty = False
+    diff_stat = ""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            rev = proc.stdout.strip()
+        p_status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if p_status.returncode == 0:
+            dirty = bool(p_status.stdout.strip())
+        p_diff = subprocess.run(
+            ["git", "diff", "--stat"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if p_diff.returncode == 0:
+            diff_stat = p_diff.stdout.strip()
+    except Exception:
+        pass
+    return {"revision": rev, "dirty": dirty, "diff_stat": diff_stat}
+
+
+def _get_git_revision() -> str:
+    return _get_git_info()["revision"]
+
+
+def _detect_environment() -> dict[str, Any]:
+    colab_env_vars = {
+        k: os.environ[k]
+        for k in ("COLAB_GPU", "COLAB_RELEASE_TAG", "COLAB_BACKEND_VERSION")
+        if k in os.environ
+    }
+    has_content_dir = os.path.exists("/content")
+    can_import_colab = False
+    try:
+        import google.colab  # type: ignore
+
+        can_import_colab = True
+    except (ImportError, ModuleNotFoundError):
+        pass
+
+    is_colab_runtime = bool(colab_env_vars) or can_import_colab
+
+    has_gpu = False
+    torch_available = False
+    try:
+        import torch  # type: ignore
+
+        torch_available = True
+        has_gpu = bool(torch.cuda.is_available())
+    except (ImportError, ModuleNotFoundError, Exception):
+        pass
+
+    has_nvidia_smi = shutil.which("nvidia-smi") is not None
+
+    colab_cpu_verified = False
+    if is_colab_runtime:
+        if os.environ.get("COLAB_GPU") == "0":
+            colab_cpu_verified = True
+        elif torch_available and not has_gpu and not has_nvidia_smi:
+            colab_cpu_verified = True
+
+    if is_colab_runtime:
+        if colab_cpu_verified:
+            env_type = "colab_cpu"
+        elif has_gpu or os.environ.get("COLAB_GPU") == "1":
+            env_type = "colab_gpu"
+        else:
+            env_type = "colab_unverified"
+    elif has_content_dir:
+        env_type = "container_unverified"
+    else:
+        env_type = "local_workstation"
+
+    deps: dict[str, str] = {}
+    for mod in ("pyarrow", "bibtexparser", "psutil"):
+        try:
+            m = importlib.import_module(mod)
+            deps[mod] = getattr(m, "__version__", "installed")
+        except (ImportError, ModuleNotFoundError):
+            deps[mod] = "not_installed"
+
+    return {
+        "platform": platform.platform(),
+        "system": platform.system(),
+        "python_version": sys.version,
+        "cpu_count": os.cpu_count(),
+        "is_colab": is_colab_runtime,
+        "colab_cpu_verified": colab_cpu_verified,
+        "environment_type": env_type,
+        "runtime_evidence": {
+            "has_content_dir": has_content_dir,
+            "colab_env_vars": colab_env_vars,
+            "can_import_colab": can_import_colab,
+            "torch_available": torch_available,
+            "has_gpu": has_gpu,
+            "has_nvidia_smi": has_nvidia_smi,
+        },
+        "dependencies": deps,
+        "hostname": socket.gethostname(),
+    }
 
 
 def _entry_to_dict(entry: Any, arxiv_id: str) -> dict[str, Any]:
@@ -203,6 +508,8 @@ class MemorySampler:
     def __init__(self, interval_s: float = 0.25) -> None:
         self.interval_s = interval_s
         self.samples_mb: list[float] = []
+        self.samples: list[tuple[float, float]] = []  # (elapsed_s, rss_mb)
+        self.started_at: float | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         try:
@@ -229,14 +536,22 @@ class MemorySampler:
                 continue
         return total / (1024 * 1024)
 
+    def _record_sample(self) -> float:
+        val = self._sample_once()
+        self.samples_mb.append(val)
+        elapsed = round(time.perf_counter() - (self.started_at or time.perf_counter()), 4)
+        self.samples.append((elapsed, val))
+        return val
+
     def _run(self) -> None:
         while not self._stop.wait(self.interval_s):
-            self.samples_mb.append(self._sample_once())
+            self._record_sample()
 
     def start(self) -> None:
         if self._psutil is None:
             return
-        self.samples_mb.append(self._sample_once())
+        self.started_at = time.perf_counter()
+        self._record_sample()
         self._thread = threading.Thread(target=self._run, name="rss-sampler", daemon=True)
         self._thread.start()
 
@@ -245,7 +560,14 @@ class MemorySampler:
             return
         self._stop.set()
         self._thread.join(timeout=max(1.0, self.interval_s * 4))
-        self.samples_mb.append(self._sample_once())
+        self._record_sample()
+
+    def save_csv(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="\n") as f:
+            f.write("elapsed_seconds,rss_mb\n")
+            for elapsed, rss in self.samples:
+                f.write(f"{elapsed:.4f},{rss:.3f}\n")
 
     @property
     def peak_mb(self) -> float | None:
@@ -290,47 +612,83 @@ def process_paper(
     output_root = Path(output_root_text)
     arxiv_id, specs = load_version_specs(paper_dir)
     publication_dir = output_root / arxiv_id
+    source_fingerprint = _compute_source_fingerprint(paper_dir, specs)
+
     if (publication_dir / "_SUCCESS").is_file() and not force:
         previous: dict[str, Any] | None = None
-        try:
-            previous = json.loads((publication_dir / "stats.json").read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            pass
-        else:
-            if not isinstance(previous, dict):
+        stats_file = publication_dir / "stats.json"
+        if stats_file.is_file():
+            try:
+                previous = json.loads(stats_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
                 previous = None
-            elif (previous.get("parser_schema_version") != PARSER_SCHEMA_VERSION
-                  or not isinstance(previous.get("version_status"), dict)):
-                previous = None
-        if previous is not None:
-            unresolved = previous.get("unresolved_citation_keys") or {}
-            return {
-                "arxiv_id": arxiv_id,
-                "status": "skipped",
-                "seconds": 0.0,
-                "versions": int(previous.get("versions_seen", len(specs))),
-                "versions_parsed": int(previous.get("versions_parsed", 0)),
-                "empty_versions": len(previous.get("empty_versions") or []),
-                "version_status_counts": dict(Counter(previous["version_status"].values())),
-                "elements_before_dedup": int(previous.get("elements_before_dedup", 0)),
-                "elements_after_dedup": int(previous.get("elements_after_dedup", 0)),
-                "bibtex_entries_before_dedup": int(
-                    previous.get("bibtex_entries_before_dedup", 0)
-                ),
-                "bibtex_entries_after_dedup": int(
-                    previous.get("bibtex_entries_after_dedup", 0)
-                ),
-                "unresolved_citation_keys": (
-                    sum(len(keys) for keys in unresolved.values())
-                    if isinstance(unresolved, dict)
-                    else int(unresolved)
-                ),
-            }
 
-    gather_module, normalize_module, bib_module = _load_tv2_modules()
+        if previous is not None:
+            artifacts_exist = all(
+                (publication_dir / fname).is_file()
+                for fname in ("elements.jsonl", "hierarchy.jsonl", "bibtex.jsonl", "stats.json")
+            )
+            schema_ok = previous.get("parser_schema_version") == PARSER_SCHEMA_VERSION
+            fingerprint_ok = previous.get("source_fingerprint") == source_fingerprint
+            expected_versions = {str(_version_number(s["version"])) for s in specs}
+            status_keys = set(str(k) for k in (previous.get("version_status") or {}).keys())
+            versions_ok = expected_versions.issubset(status_keys)
+            disk_export_marker = (publication_dir / "_EXPORT_READY").is_file()
+            recorded_export = bool(previous.get("export_ready", False))
+            marker_consistent = (disk_export_marker == recorded_export)
+
+            artifacts_valid, artifact_err = _validate_publication_artifacts(publication_dir, previous)
+
+            if (
+                artifacts_exist
+                and artifacts_valid
+                and schema_ok
+                and fingerprint_ok
+                and versions_ok
+                and marker_consistent
+            ):
+                unresolved = previous.get("unresolved_citation_keys") or {}
+                v_status = {str(k): v for k, v in (previous.get("version_status") or {}).items()}
+                return {
+                    "arxiv_id": arxiv_id,
+                    "status": "skipped",
+                    "seconds": 0.0,
+                    "versions": int(previous.get("versions_seen", len(specs))),
+                    "versions_parsed": sum(1 for st in v_status.values() if st == "parsed"),
+                    "versions_partial": sum(1 for st in v_status.values() if st == "partial"),
+                    "versions_failed": sum(1 for st in v_status.values() if st == "failed"),
+                    "empty_versions": len(previous.get("empty_versions") or []),
+                    "version_status_counts": dict(Counter(v_status.values())),
+                    "export_ready": recorded_export,
+                    "elements_before_dedup": int(previous.get("elements_before_dedup", 0)),
+                    "elements_after_dedup": int(previous.get("elements_after_dedup", 0)),
+                    "bibtex_entries_before_dedup": int(
+                        previous.get("bibtex_entries_before_dedup", 0)
+                    ),
+                    "bibtex_entries_after_dedup": int(
+                        previous.get("bibtex_entries_after_dedup", 0)
+                    ),
+                    "unresolved_citation_keys": (
+                        sum(len(keys) for keys in unresolved.values())
+                        if isinstance(unresolved, dict)
+                        else int(unresolved)
+                    ),
+                }
+            else:
+                (publication_dir / "_SUCCESS").unlink(missing_ok=True)
+                (publication_dir / "_EXPORT_READY").unlink(missing_ok=True)
+        else:
+            (publication_dir / "_SUCCESS").unlink(missing_ok=True)
+            (publication_dir / "_EXPORT_READY").unlink(missing_ok=True)
+    elif force:
+        (publication_dir / "_SUCCESS").unlink(missing_ok=True)
+        (publication_dir / "_EXPORT_READY").unlink(missing_ok=True)
+
+    gather_module, normalize_module, bib_module, macros_module = _load_tv2_modules()
     gathered: dict[int, Any] = {}
     entries_by_version: dict[int, Any] = {}
     version_status: dict[int, str] = {}
+    gather_stats: dict[str, Any] = {}
 
     for spec in specs:
         version = _version_number(spec["version"])
@@ -339,7 +697,7 @@ def process_paper(
         if not version_dir.is_dir():
             version_dir = paper_dir / "sources" / f"v{version}"
 
-        has_tex = version_dir.is_dir() and any(version_dir.rglob("*.tex"))
+        has_tex = _has_tex_files(version_dir)
         if not has_tex:
             version_status[version] = (
                 "empty_no_tex" if status in ("empty", "empty_no_tex", "pdf_only") else "blocked_input"
@@ -347,9 +705,29 @@ def process_paper(
             continue
 
         result = gather_module.flatten(version_dir)
-        if not getattr(result, "text", "").strip():
-            version_status[version] = "empty_gathered_text"
+        if result.root is None or not getattr(result, "text", "").strip():
+            version_status[version] = "failed"
+            gather_stats[f"v{version}"] = {
+                "root": result.root if result else None,
+                "used_files": [str(path) for path in getattr(result, "used_files", [])],
+                "unused_files": [str(path) for path in getattr(result, "unused_files", [])],
+                "used_file_count": len(getattr(result, "used_files", [])),
+                "unused_file_count": len(getattr(result, "unused_files", [])),
+                "missing_files": list(getattr(result, "missing_files", [])),
+                "cyclic_includes": list(getattr(result, "cyclic_includes", [])),
+                "non_utf8_files": list(getattr(result, "non_utf8_files", [])),
+                "root_candidates": list(getattr(result, "root_candidates", [])),
+                "diagnostics": list(getattr(result, "diagnostics", [])),
+                "failure_reason": "empty_gathered_text",
+            }
             continue
+
+        # Expand verified equation macro aliases before hierarchy building and bib extraction
+        expanded_text, macro_diags = macros_module.expand_equation_macros(result.text)
+        result.text = expanded_text
+        if hasattr(result, "diagnostics"):
+            result.diagnostics.extend(macro_diags)
+
         gathered[version] = result
         entries_by_version[version] = bib_module.extract(version_dir, result.text)
         version_status[version] = "gathered"
@@ -370,7 +748,6 @@ def process_paper(
     cite_keys = getattr(normalize_module, "cite_keys", None)
     unresolved_citation_keys: dict[str, list[str]] = {}
     store = PublicationStore(arxiv_id)
-    gather_stats: dict[str, Any] = {}
 
     for spec in specs:
         version = _version_number(spec["version"])
@@ -380,6 +757,30 @@ def process_paper(
         result = gathered[version]
         tree = build_tree(result.text, normalize_module.split_sentences)
         _normalize_tree(tree, normalize_module, _rename_map_for_version(rename_maps, version))
+
+        semantic_count = sum(
+            1 for node, _ in tree.walk()
+            if node.kind in ("sentence", "formula", "list", "item", "table", "figure")
+        )
+        if semantic_count == 0:
+            version_status[version] = "failed"
+            store.record_empty_version(version)
+            gather_stats[f"v{version}"] = {
+                "root": result.root,
+                "used_files": [str(path) for path in result.used_files],
+                "unused_files": [str(path) for path in result.unused_files],
+                "used_file_count": len(result.used_files),
+                "unused_file_count": len(result.unused_files),
+                "missing_files": list(getattr(result, "missing_files", [])),
+                "cyclic_includes": list(getattr(result, "cyclic_includes", [])),
+                "non_utf8_files": list(getattr(result, "non_utf8_files", [])),
+                "root_candidates": list(getattr(result, "root_candidates", [])),
+                "diagnostics": list(getattr(result, "diagnostics", [])),
+                "failure_reason": "empty_tree_semantic_count_zero",
+            }
+            continue
+
+        missing: list[str] = []
         if callable(cite_keys):
             cited = {
                 key
@@ -389,6 +790,7 @@ def process_paper(
             missing = sorted(key for key in cited if key != "*" and key not in unified_keys)
             if missing:
                 unresolved_citation_keys[f"v{version}"] = missing
+
         store.add_version(version, tree)
         gather_stats[f"v{version}"] = {
             "root": result.root,
@@ -400,19 +802,50 @@ def process_paper(
             "cyclic_includes": list(getattr(result, "cyclic_includes", [])),
             "non_utf8_files": list(getattr(result, "non_utf8_files", [])),
             "root_candidates": list(getattr(result, "root_candidates", [])),
+            "diagnostics": list(getattr(result, "diagnostics", [])),
         }
-        version_status[version] = "parsed"
+
+        has_correctness_issues = _has_correctness_issues(getattr(result, "diagnostics", []))
+        if missing or has_correctness_issues:
+            version_status[version] = "partial"
+        else:
+            version_status[version] = "parsed"
 
     entries_before_dedup = sum(len(entries) for entries in entries_by_version.values())
     source_counter = getattr(bib_module, "source_counts", None)
     bibtex_source_counts = source_counter(entries_by_version) if callable(source_counter) else {}
+
+    tree_valid, val_errors = _validate_publication_store(store)
+    all_clean = all(st in ("parsed", "empty_no_tex") for st in version_status.values())
+    has_parsed = any(st == "parsed" for st in version_status.values())
+    all_empty_expected = all(
+        str(spec.get("source_status") or "") in ("empty", "empty_no_tex", "pdf_only")
+        for spec in specs
+    )
+    zero_unresolved = not unresolved_citation_keys
+
+    export_ready = (
+        len(version_status) == len(specs)
+        and all_clean
+        and (has_parsed or all_empty_expected)
+        and zero_unresolved
+        and tree_valid
+    )
 
     store.write(
         output_root,
         bibtex_rows,
         {
             "parser_schema_version": PARSER_SCHEMA_VERSION,
-            "version_status": version_status,
+            "source_fingerprint": source_fingerprint,
+            "version_status": {str(k): v for k, v in version_status.items()},
+            "export_ready": export_ready,
+            "validation_errors": val_errors,
+            "versions_parsed": sum(1 for st in version_status.values() if st == "parsed"),
+            "versions_partial": sum(1 for st in version_status.values() if st == "partial"),
+            "versions_failed": sum(1 for st in version_status.values() if st == "failed"),
+            "versions_empty_no_tex": sum(1 for st in version_status.values() if st == "empty_no_tex"),
+            "versions_blocked_input": sum(1 for st in version_status.values() if st == "blocked_input"),
             "gather": gather_stats,
             "bibtex_entries_before_dedup": entries_before_dedup,
             "bibtex_entries_after_dedup": len(bibtex_rows),
@@ -425,9 +858,12 @@ def process_paper(
         "status": "ok",
         "seconds": round(time.perf_counter() - started, 6),
         "versions": len(specs),
-        "versions_parsed": store.stats.versions_parsed,
+        "versions_parsed": sum(1 for st in version_status.values() if st == "parsed"),
+        "versions_partial": sum(1 for st in version_status.values() if st == "partial"),
+        "versions_failed": sum(1 for st in version_status.values() if st == "failed"),
         "empty_versions": len(store.stats.empty_versions),
         "version_status_counts": dict(Counter(version_status.values())),
+        "export_ready": export_ready,
         "elements_before_dedup": store.stats.elements_before_dedup,
         "elements_after_dedup": len(store.elements),
         "bibtex_entries_before_dedup": entries_before_dedup,
@@ -465,11 +901,17 @@ def export_parquet_tables(
     input_root: Path | None = None,
     destination: Path | None = None,
     shard_size: int = 50,
+    export_mode: str = "handoff",
 ) -> Path:
     """Publish verified Parquet tables from completed M2 runs.
 
-    Exports the 3 core Milestone 2 tables (elements, hierarchy, bibtex)
-    and, if input_root contains M1 metadata, also papers and references.
+    Args:
+        output_root: Directory containing per-publication outputs.
+        input_root: Optional M1 raw corpus directory.
+        destination: Output directory for Parquet tables (default: output_root / 'tables').
+        shard_size: Number of publications per Parquet shard.
+        export_mode: 'handoff' (default, verified export-ready only for M3) or
+                     'working' (all completed publications, for audit review).
     """
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -482,6 +924,47 @@ def export_parquet_tables(
         p.name for p in output_root.iterdir()
         if p.is_dir() and (p / "_SUCCESS").is_file()
     ])
+
+    excluded: list[dict[str, Any]] = []
+    if export_mode == "handoff":
+        target_ids: list[str] = []
+        for cid in completed_ids:
+            pub_dir = output_root / cid
+            is_marker_ready = (pub_dir / "_EXPORT_READY").is_file()
+            stats_file = pub_dir / "stats.json"
+            is_stats_ready = False
+            reason = "not_export_ready"
+            if stats_file.is_file():
+                try:
+                    st = json.loads(stats_file.read_text(encoding="utf-8"))
+                    is_stats_ready = bool(st.get("export_ready", False))
+                    if not is_stats_ready:
+                        v_status = st.get("version_status", {})
+                        unres = st.get("unresolved_citation_keys")
+                        val_errors = st.get("validation_errors")
+                        if unres:
+                            reason = "unresolved_citations"
+                        elif any(v == "partial" for v in v_status.values()):
+                            reason = "partial_version"
+                        elif any(v == "failed" for v in v_status.values()):
+                            reason = "failed_version"
+                        elif val_errors:
+                            reason = f"validation_error:{val_errors[0]}"
+                        else:
+                            reason = "gate_not_passed"
+                    else:
+                        artifacts_valid, artifact_err = _validate_publication_artifacts(pub_dir, st)
+                        if not artifacts_valid:
+                            is_stats_ready = False
+                            reason = f"corrupted_artifact:{artifact_err}"
+                except Exception:
+                    reason = "invalid_stats_json"
+            if is_marker_ready and is_stats_ready:
+                target_ids.append(cid)
+            else:
+                excluded.append({"arxiv_id": cid, "reason": reason})
+    else:
+        target_ids = completed_ids
 
     string, strings, integer = pa.string(), pa.list_(pa.string()), pa.int64()
     arxiv_id_field = pa.field("arxiv_id", string, nullable=False)
@@ -518,9 +1001,18 @@ def export_parquet_tables(
     for table_name, schema in schemas.items():
         table_dir = dest / table_name
         table_dir.mkdir(parents=True, exist_ok=True)
+        # Clear existing shards to eliminate leftover/stale files from previous runs
+        for old_part in table_dir.glob("*.parquet"):
+            old_part.unlink()
 
-        for shard_idx, start in enumerate(range(0, max(1, len(completed_ids)), shard_size)):
-            shard_ids = completed_ids[start:start + shard_size]
+        if not target_ids:
+            empty_dict = {field.name: [] for field in schema}
+            table = pa.Table.from_pydict(empty_dict, schema=schema)
+            pq.write_table(table, table_dir / "part-00000.parquet")
+            continue
+
+        for shard_idx, start in enumerate(range(0, len(target_ids), shard_size)):
+            shard_ids = target_ids[start:start + shard_size]
             rows: list[dict[str, Any]] = []
             for cid in shard_ids:
                 jsonl_file = output_root / cid / f"{table_name}.jsonl"
@@ -543,8 +1035,15 @@ def export_parquet_tables(
                 pq.write_table(table, part_file)
 
     manifest = {
-        "schema_version": "m2-published-tables-1.0",
-        "publications_included": len(completed_ids),
+        "schema_version": "m2-published-tables-2.0",
+        "export_mode": export_mode,
+        "publications_considered": len(completed_ids),
+        "publications_included": len(target_ids),
+        "publications_export_ready": sum(
+            1 for cid in completed_ids if (output_root / cid / "_EXPORT_READY").is_file()
+        ),
+        "publications_excluded": len(excluded),
+        "excluded_publications": excluded,
         "tables": {name: {"rows": total_rows[name]} for name in schemas},
     }
     (dest / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -569,9 +1068,13 @@ def run(args: argparse.Namespace) -> int:
         previous_summary = json.loads(stats_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         previous_summary = {}
-    papers = discover_papers(input_root)
-    if args.limit is not None:
-        papers = papers[: args.limit]
+
+    run_id = f"m2-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
+    all_papers = discover_papers(input_root)
+    total_corpus_papers = len(all_papers)
+    is_subset = (args.limit is not None and args.limit < total_corpus_papers)
+    run_scope = "subset" if is_subset else "full_corpus"
+    papers = all_papers[: args.limit] if args.limit is not None else all_papers
     versions_requested = sum(len(load_version_specs(paper)[1]) for paper in papers)
 
     started = time.perf_counter()
@@ -619,92 +1122,238 @@ def run(args: argparse.Namespace) -> int:
     finally:
         memory.stop()
 
-    wall_time = time.perf_counter() - started
+    parse_wall_time = time.perf_counter() - started
     freshly_processed = [row for row in results if row["status"] == "ok"]
     completed = [row for row in results if row["status"] in {"ok", "skipped"}]
     skipped = [row for row in results if row["status"] == "skipped"]
     paper_stats_records = _write_paper_stats_jsonl(
         output_root, [str(row["arxiv_id"]) for row in completed]
     )
-    last_run = {
-        "wall_time_s": round(wall_time, 3),
-        "avg_seconds_per_processed_paper": (
-            round(
-                sum(row["seconds"] for row in freshly_processed) / len(freshly_processed),
-                6,
+
+    benchmark_dir = output_root / "benchmark"
+    benchmark_dir.mkdir(parents=True, exist_ok=True)
+    memory.save_csv(benchmark_dir / f"resource_samples_{run_id}.csv")
+
+    export_wall_time = 0.0
+    export_mode = getattr(args, "export_mode", "handoff")
+    if args.parquet:
+        export_started = time.perf_counter()
+        try:
+            parquet_dest = export_parquet_tables(
+                output_root, input_root=input_root, export_mode=export_mode
             )
-            if freshly_processed
-            else None
-        ),
+            print(f"Parquet tables exported ({export_mode} mode) to: {parquet_dest}")
+        except Exception as p_err:
+            print(f"Parquet export failed: {p_err}", file=sys.stderr)
+            errors.append({"paper": "corpus_parquet_export", "error": str(p_err), "traceback": traceback.format_exc()})
+        export_wall_time = time.perf_counter() - export_started
+
+    total_wall_time = parse_wall_time + export_wall_time
+    parse_wall_time_s = round(parse_wall_time, 3)
+    export_wall_time_s = round(export_wall_time, 3)
+    total_wall_time_s = round(total_wall_time, 3)
+
+    wall_seconds_per_pub = round(parse_wall_time / len(papers), 6) if papers else 0.0
+    worker_task_avg = (
+        round(
+            sum(row["seconds"] for row in freshly_processed) / len(freshly_processed),
+            6,
+        )
+        if freshly_processed
+        else None
+    )
+    throughput_pubs_per_sec = round(len(papers) / parse_wall_time, 3) if parse_wall_time > 0 else 0.0
+
+    last_run = {
+        "run_id": run_id,
+        "run_scope": run_scope,
+        "wall_time_s": parse_wall_time_s,
+        "export_wall_time_s": export_wall_time_s,
+        "total_wall_time_s": total_wall_time_s,
+        "wall_seconds_per_publication": wall_seconds_per_pub,
+        "worker_task_avg_seconds": worker_task_avg,
+        "avg_seconds_per_processed_paper": worker_task_avg,
+        "throughput_publications_per_second": throughput_pubs_per_sec,
         "peak_ram_mb": memory.peak_mb,
         "avg_ram_mb": memory.average_mb,
         "workers": workers,
         "papers_freshly_processed": len(freshly_processed),
         "papers_skipped": len(skipped),
+        "receipt_file": f"benchmark_receipt_{run_id}.json",
+        "samples_file": f"resource_samples_{run_id}.csv",
     }
-    full_benchmark = len(freshly_processed) == len(papers) and not errors
+
+    complete_corpus_run = (not is_subset) and (len(completed) == total_corpus_papers) and not errors
     previous_benchmark = previous_summary.get("benchmark")
     if not isinstance(previous_benchmark, dict) and previous_summary:
         previous_benchmark = {
+            "run_id": previous_summary.get("run_id", "legacy"),
+            "run_scope": previous_summary.get("run_scope", "full_corpus" if previous_summary.get("papers_processed") == previous_summary.get("papers_requested") else "subset"),
             "complete_corpus_run": (
                 previous_summary.get("papers_processed")
                 == previous_summary.get("papers_requested")
                 and previous_summary.get("papers_failed", 0) == 0
+                and not is_subset
             ),
             "wall_time_s": previous_summary.get("wall_time_s"),
+            "export_wall_time_s": previous_summary.get("export_wall_time_s", 0.0),
+            "total_wall_time_s": previous_summary.get("total_wall_time_s", previous_summary.get("wall_time_s")),
+            "wall_seconds_per_publication": previous_summary.get(
+                "wall_seconds_per_publication",
+                round(previous_summary.get("wall_time_s", 0) / max(1, previous_summary.get("papers_requested", 1)), 6)
+                if previous_summary.get("wall_time_s") else None
+            ),
+            "worker_task_avg_seconds": previous_summary.get(
+                "worker_task_avg_seconds",
+                previous_summary.get("avg_seconds_per_processed_paper"),
+            ),
             "avg_seconds_per_processed_paper": previous_summary.get(
                 "avg_seconds_per_processed_paper"
             ),
+            "throughput_publications_per_second": previous_summary.get("throughput_publications_per_second"),
             "peak_ram_mb": previous_summary.get("peak_ram_mb"),
             "avg_ram_mb": previous_summary.get("avg_ram_mb"),
             "workers": previous_summary.get("workers"),
             "papers_requested": previous_summary.get("papers_requested"),
             "versions_requested": previous_summary.get("versions_requested"),
+            "total_corpus_papers": previous_summary.get("total_corpus_papers", len(papers)),
         }
     if isinstance(previous_benchmark, dict) and (
         previous_benchmark.get("papers_requested", len(papers)) != len(papers)
-        or previous_benchmark.get("versions_requested", versions_requested)
-        != versions_requested
+        or previous_benchmark.get("versions_requested", versions_requested) != versions_requested
+        or is_subset
     ):
         previous_benchmark = None
-    if full_benchmark or not isinstance(previous_benchmark, dict):
+
+    is_new_benchmark = (
+        (not is_subset and len(freshly_processed) == len(papers) and not errors)
+        or not isinstance(previous_benchmark, dict)
+    )
+
+    if is_new_benchmark:
         benchmark = {
-            "complete_corpus_run": full_benchmark,
+            "run_id": run_id,
+            "run_scope": run_scope,
+            "complete_corpus_run": complete_corpus_run,
             "papers_requested": len(papers),
+            "total_corpus_papers": total_corpus_papers,
             "versions_requested": versions_requested,
-            **{
-                key: last_run[key]
-                for key in (
-                    "wall_time_s",
-                    "avg_seconds_per_processed_paper",
-                    "peak_ram_mb",
-                    "avg_ram_mb",
-                    "workers",
-                )
-            },
+            "wall_time_s": parse_wall_time_s,
+            "export_wall_time_s": export_wall_time_s,
+            "total_wall_time_s": total_wall_time_s,
+            "wall_seconds_per_publication": wall_seconds_per_pub,
+            "worker_task_avg_seconds": worker_task_avg,
+            "avg_seconds_per_processed_paper": worker_task_avg,
+            "throughput_publications_per_second": throughput_pubs_per_sec,
+            "peak_ram_mb": memory.peak_mb,
+            "avg_ram_mb": memory.average_mb,
+            "workers": workers,
+            "receipt_file": "benchmark_receipt.json",
+            "samples_file": "resource_samples.csv",
         }
     else:
         benchmark = previous_benchmark
 
     versions_parsed = sum(row.get("versions_parsed", 0) for row in completed)
+    versions_partial = sum(row.get("versions_partial", 0) for row in completed)
+    versions_failed = sum(row.get("versions_failed", 0) for row in completed)
+    papers_export_ready = sum(1 for row in completed if row.get("export_ready"))
+
     version_status_counts: Counter[str] = Counter()
     for row in completed:
         version_status_counts.update(row["version_status_counts"])
+
+    # First write errors so errors.jsonl is on disk
+    with (output_root / "errors.jsonl").open("w", encoding="utf-8") as handle:
+        for error in errors:
+            handle.write(json.dumps(error, ensure_ascii=False) + "\n")
+
+    tables_dir = output_root / "tables"
+    parquet_bytes = _directory_size(tables_dir) if tables_dir.is_dir() else 0
+    all_disk_bytes_pre = _directory_size(output_root)
+    working_bytes = all_disk_bytes_pre - parquet_bytes
+
+    # Save detailed benchmark receipt with git, environment, and boundary metadata
+    git_info = _get_git_info()
+    env_info = _detect_environment()
+    receipt = {
+        "schema_version": "m2-benchmark-receipt-2.0",
+        "run_id": run_id,
+        "run_scope": run_scope,
+        "complete_corpus_run": complete_corpus_run,
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "git": git_info,
+        "environment": env_info,
+        "boundaries": {
+            "parse_phase": {
+                "wall_time_s": parse_wall_time_s,
+                "wall_seconds_per_publication": wall_seconds_per_pub,
+                "worker_task_avg_seconds": worker_task_avg,
+                "throughput_publications_per_second": throughput_pubs_per_sec,
+                "peak_ram_mb": memory.peak_mb,
+                "avg_ram_mb": memory.average_mb,
+                "ram_samples_count": len(memory.samples),
+            },
+            "export_phase": {
+                "enabled": bool(args.parquet),
+                "export_mode": export_mode if args.parquet else None,
+                "wall_time_s": export_wall_time_s,
+            },
+            "total_wall_time_s": total_wall_time_s,
+        },
+        "config": {
+            "workers": workers,
+            "sampling_interval_s": memory.interval_s,
+            "limit": args.limit,
+            "force": args.force,
+            "parquet": args.parquet,
+            "export_mode": export_mode,
+        },
+        "metrics": {
+            "wall_time_s": parse_wall_time_s,
+            "export_wall_time_s": export_wall_time_s,
+            "total_wall_time_s": total_wall_time_s,
+            "wall_seconds_per_publication": wall_seconds_per_pub,
+            "worker_task_avg_seconds": worker_task_avg,
+            "throughput_publications_per_second": throughput_pubs_per_sec,
+            "peak_ram_mb": memory.peak_mb,
+            "avg_ram_mb": memory.average_mb,
+        },
+    }
+    receipt_text = json.dumps(receipt, ensure_ascii=False, indent=2)
+    (benchmark_dir / f"benchmark_receipt_{run_id}.json").write_text(
+        receipt_text, encoding="utf-8"
+    )
+    if is_new_benchmark:
+        (benchmark_dir / "benchmark_receipt.json").write_text(
+            receipt_text, encoding="utf-8"
+        )
+        memory.save_csv(benchmark_dir / "resource_samples.csv")
+
     summary = {
+        "run_id": run_id,
+        "run_scope": run_scope,
+        "complete_corpus_run": complete_corpus_run,
         "parser_schema_version": PARSER_SCHEMA_VERSION,
         "papers_requested": len(papers),
+        "total_corpus_papers": total_corpus_papers,
         "papers_processed": len(completed),
         "papers_freshly_processed": len(freshly_processed),
         "papers_skipped": len(skipped),
         "papers_failed": len(errors),
+        "papers_export_ready": papers_export_ready,
+        "export_ready_rate": papers_export_ready / len(papers) if papers else 0.0,
+        "task_completion_rate": len(completed) / len(papers) if papers else 0.0,
         "parse_success_rate": len(completed) / len(papers) if papers else 0.0,
         "versions_requested": versions_requested,
         "version_parse_coverage": (
-            versions_parsed / versions_requested
+            (versions_parsed + versions_partial) / versions_requested
             if versions_requested
             else 0.0
         ),
         "versions_parsed": versions_parsed,
+        "versions_partial": versions_partial,
+        "versions_failed": versions_failed,
         "empty_versions": sum(row.get("empty_versions", 0) for row in completed),
         "version_status_counts": dict(sorted(version_status_counts.items())),
         "elements_before_dedup": sum(
@@ -725,36 +1374,50 @@ def run(args: argparse.Namespace) -> int:
         "paper_stats_file": "paper_stats.jsonl",
         "paper_stats_records": paper_stats_records,
         "wall_time_s": benchmark.get("wall_time_s"),
+        "export_wall_time_s": benchmark.get("export_wall_time_s", 0.0),
+        "total_wall_time_s": benchmark.get("total_wall_time_s", benchmark.get("wall_time_s")),
+        "wall_seconds_per_publication": benchmark.get("wall_seconds_per_publication"),
+        "worker_task_avg_seconds": benchmark.get("worker_task_avg_seconds"),
         "avg_seconds_per_processed_paper": benchmark.get(
             "avg_seconds_per_processed_paper"
         ),
+        "throughput_publications_per_second": benchmark.get("throughput_publications_per_second"),
         "peak_ram_mb": benchmark.get("peak_ram_mb"),
         "avg_ram_mb": benchmark.get("avg_ram_mb"),
-        "output_bytes": _directory_size(output_root),
+        "output_bytes": 0,
+        "output_bytes_breakdown": {
+            "total_disk_bytes": 0,
+            "working_bytes": 0,
+            "parquet_bytes": 0,
+        },
         "workers": benchmark.get("workers"),
         "benchmark": benchmark,
         "last_run": last_run,
     }
-    temporary_stats = stats_path.with_suffix(".json.tmp")
-    temporary_stats.write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    os.replace(temporary_stats, stats_path)
-    with (output_root / "errors.jsonl").open("w", encoding="utf-8") as handle:
-        for error in errors:
-            handle.write(json.dumps(error, ensure_ascii=False) + "\n")
+
+    # Stabilize output_bytes and output_bytes_breakdown exactly with directory size on disk
+    stats_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    for _ in range(5):
+        total = _directory_size(output_root)
+        pq_bytes = _directory_size(tables_dir) if tables_dir.is_dir() else 0
+        wk_bytes = total - pq_bytes
+        if (
+            summary["output_bytes"] == total
+            and summary["output_bytes_breakdown"]["total_disk_bytes"] == total
+            and summary["output_bytes_breakdown"]["working_bytes"] == wk_bytes
+            and summary["output_bytes_breakdown"]["parquet_bytes"] == pq_bytes
+        ):
+            break
+        summary["output_bytes"] = total
+        summary["output_bytes_breakdown"]["total_disk_bytes"] = total
+        summary["output_bytes_breakdown"]["working_bytes"] = wk_bytes
+        summary["output_bytes_breakdown"]["parquet_bytes"] = pq_bytes
+        stats_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
     if errors:
         return 1
-
-    if args.parquet:
-        try:
-            parquet_dest = export_parquet_tables(output_root, input_root=input_root)
-            print(f"Parquet tables exported to: {parquet_dest}")
-        except Exception as p_err:
-            print(f"Parquet export failed: {p_err}", file=sys.stderr)
-            return 1
 
     if args.archive:
         archive = archive_output(output_root, None if args.archive == "auto" else Path(args.archive))
@@ -792,6 +1455,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "--parquet",
         action="store_true",
         help="Export Parquet tables (elements, hierarchy, bibtex) after parsing",
+    )
+    parser.add_argument(
+        "--export-mode",
+        choices=["handoff", "working"],
+        default="handoff",
+        help="Parquet export mode: 'handoff' (default: verified export-ready only for M3) or 'working' (all completed publications for audit)",
     )
     parser.add_argument(
         "--archive",

@@ -947,6 +947,67 @@ def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, s
     )
 
 
+def parse_ams_bib(text: str, arxiv_id: str | None = None) -> list[Entry]:
+    """Parse AMS-LaTeX / amsrefs bibliography entries (\\bib{key}{type}{...})."""
+    entries: list[Entry] = []
+    pattern = re.compile(r"\\bib\s*\{([^{}]+)\}\s*\{([^{}]+)\}\s*\{")
+    for m in pattern.finditer(text):
+        key = m.group(1).strip()
+        entry_type = m.group(2).strip().lower()
+        braced = _read_group(text, m.end() - 1, "{", "}")
+        if not braced:
+            continue
+        body, _ = braced
+        authors: list[str] = []
+        fields: dict[str, str] = {}
+        field_match_re = re.compile(r"([A-Za-z]+)\s*=\s*\{")
+        f_pos = 0
+        while f_pos < len(body):
+            fm = field_match_re.search(body, f_pos)
+            if not fm:
+                break
+            fname = fm.group(1).lower()
+            val_res = _read_group(body, fm.end() - 1, "{", "}")
+            if not val_res:
+                f_pos = fm.end()
+                continue
+            val, f_pos = val_res
+            val = val.strip()
+            if fname in ("author", "editor"):
+                authors.append(latex_to_text(val))
+            elif fname not in fields:
+                fields[fname] = val
+
+        title = fields.get("title")
+        venue = fields.get("journal") or fields.get("booktitle") or fields.get("conference")
+        date_str = fields.get("date") or fields.get("year")
+        year = None
+        if date_str:
+            ym = _YEAR_RE.search(date_str)
+            if ym:
+                year = int(ym.group(1))
+        doi = normalize_doi(fields.get("doi") or body)
+        eprint = normalize_arxiv(fields.get("eprint") or fields.get("arxiv") or body)
+        url = fields.get("url") or (f"https://arxiv.org/abs/{eprint}" if eprint else None)
+
+        entries.append(
+            Entry(
+                citation_key=key,
+                entry_type=_venue_type(venue, body, eprint) if entry_type == "article" else entry_type,
+                title=_clean_field(title),
+                authors=[a for a in authors if a],
+                year=year,
+                doi=doi,
+                journal=_clean_field(venue),
+                url=url,
+                eprint=eprint,
+                source="bibitem",
+                arxiv_id=arxiv_id,
+            )
+        )
+    return entries
+
+
 def parse_bibitems(text: str, arxiv_id: str | None = None, source: str = "bibitem") -> list[Entry]:
     entries: list[Entry] = []
     for key, label, body in iter_bibitems(text):
@@ -957,6 +1018,12 @@ def parse_bibitems(text: str, arxiv_id: str | None = None, source: str = "bibite
         except Exception as error:  # one malformed item must not drop the bibliography
             LOGGER.debug("Cannot parse bibitem %s: %s", key, error)
             entries.append(Entry(citation_key=key, source=source, arxiv_id=arxiv_id))
+    ams_entries = parse_ams_bib(text, arxiv_id)
+    seen_keys = {e.citation_key for e in entries}
+    for e in ams_entries:
+        if e.citation_key not in seen_keys:
+            entries.append(e)
+            seen_keys.add(e.citation_key)
     return entries
 
 
@@ -1006,6 +1073,14 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
                     if entry.citation_key not in seen:
                         entries.append(entry)
                         seen.add(entry.citation_key)
+    elif not entries:
+        # No explicit bibliography command, but .bbl may be shipped
+        for path in sorted(version_dir.rglob("*.bbl")):
+            raw, _ = read_tex(path)
+            for entry in parse_bibitems(raw, arxiv_id, "bbl"):
+                if entry.citation_key not in seen:
+                    entries.append(entry)
+                    seen.add(entry.citation_key)
     return entries
 
 

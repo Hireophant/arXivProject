@@ -77,12 +77,12 @@ SPECIAL_ENVIRONMENTS = (
     | KEYWORD_ENVIRONMENTS
     | MATH_ENVIRONMENTS
     | FIGURE_ENVIRONMENTS
-    | {"thebibliography"}
+    | {"thebibliography", "biblist", "bibdiv", "bibblock"}
 )
 
 _HEADING_COMMAND_RE = re.compile(
     r"\\(?P<name>part|chapter|section|subsection|subsubsection|paragraph|subparagraph)"
-    r"(?P<star>\*)?\s*",
+    r"(?P<star>\*)?(?![A-Za-z*@])\s*",
     re.IGNORECASE,
 )
 _SPECIAL_BEGIN_RE = re.compile(
@@ -92,13 +92,14 @@ _SPECIAL_BEGIN_RE = re.compile(
     re.IGNORECASE,
 )
 _EVENT_RE = re.compile(
-    r"\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*"
+    r"\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?(?![A-Za-z*@])\s*"
     r"|\\begin\s*\{(?:"
     + "|".join(re.escape(name) for name in sorted(SPECIAL_ENVIRONMENTS, key=len, reverse=True))
     + r")\}"
-    r"|\$\$|\\\[|\\abstract\b|\\appendix\b|\\(?:bibliography|printbibliography)\b",
+    r"|\$\$|\\\[|\\abstract(?![A-Za-z@])|\\appendix(?![A-Za-z@])|\\(?:bibliography|printbibliography)(?![A-Za-z@])",
     re.IGNORECASE,
 )
+_EVENT_TRIGGER_RE = re.compile(r"[\$\\]")
 _BEGIN_END_RE = re.compile(r"\\(?P<action>begin|end)\s*\{(?P<env>[^{}]+)\}", re.IGNORECASE)
 _DISPLAY_END_RE = re.compile(r"\\\]")
 _APPENDIX_RE = re.compile(r"\\appendix\b", re.IGNORECASE)
@@ -253,6 +254,14 @@ def _find_environment_end(text: str, begin_start: int, environment: str) -> tupl
 def _extract_document_body(text: str) -> str:
     begin = re.search(r"\\begin\s*\{document\}", text, re.IGNORECASE)
     if not begin:
+        # If LaTeX document class or style is present, this is a preamble without a body.
+        # Do not treat package declarations or preamble macros as prose.
+        if re.search(r"\\document(?:class|style)(?![A-Za-z@])", text, re.IGNORECASE):
+            return ""
+        # Plain TeX fallback: slice up to bare \bye or \end (not \end{env}) if present
+        bye = re.search(r"\\bye\b|\\end\s*(?!\{[A-Za-z@]+})", text, re.IGNORECASE)
+        if bye:
+            return text[: bye.start()]
         return text
     end_matches = list(re.finditer(r"\\end\s*\{document\}", text, re.IGNORECASE))
     end = end_matches[-1].start() if end_matches else len(text)
@@ -393,9 +402,76 @@ def _next_unescaped(pattern: re.Pattern[str], text: str, start: int) -> re.Match
                  if not _is_escaped(text, match.start())), None)
 
 
-def _after_references(text: str, start: int) -> int:
-    appendix = _next_unescaped(_APPENDIX_RE, text, start)
-    return appendix.end() if appendix else len(text)
+def _find_unescaped(text: str, needle: str, start: int) -> int:
+    index = text.find(needle, start)
+    while index >= 0:
+        if not _is_escaped(text, index):
+            return index
+        index = text.find(needle, index + 1)
+    return -1
+
+
+def _next_unescaped_event(text: str, start: int) -> re.Match[str] | None:
+    """Find the next structural event, skipping inline math spans ($...$ and \\(...\\))."""
+    index = start
+    length = len(text)
+    while index < length:
+        m = _EVENT_TRIGGER_RE.search(text, index)
+        if not m:
+            return None
+        index = m.start()
+        char = text[index]
+        if char == "$" and not _is_escaped(text, index):
+            if text.startswith("$$", index):
+                match = _EVENT_RE.match(text, index)
+                if match:
+                    return match
+                index += 2
+                continue
+            else:
+                close = _find_unescaped(text, "$", index + 1)
+                index = length if close < 0 else close + 1
+                continue
+        elif text.startswith("\\(", index) and not _is_escaped(text, index):
+            close = _find_unescaped(text, "\\)", index + 2)
+            index = length if close < 0 else close + 2
+            continue
+
+        match = _EVENT_RE.match(text, index)
+        if match and not _is_escaped(text, index):
+            return match
+        index += 1
+    return None
+
+
+def _after_references_heading(text: str, start: int) -> int:
+    """Advance past references section until the next non-reference heading or appendix."""
+    index = start
+    length = len(text)
+    while index < length:
+        match = _next_unescaped_event(text, index)
+        if not match:
+            return length
+        token = match.group(0).lower()
+        if token.startswith("\\appendix"):
+            return match.start()
+        heading = _parse_heading(text, match.start())
+        if heading:
+            name, title, end = heading
+            if not _is_reference_title(title):
+                return match.start()
+            index = end
+            continue
+        begin = _SPECIAL_BEGIN_RE.match(text, match.start())
+        if begin and begin.group("env").lower() in ("thebibliography", "biblist", "bibdiv", "bibblock"):
+            end = _find_environment_end(text, match.start(), begin.group("env"))
+            index = end[1] if end else begin.end()
+            continue
+        if token.startswith(("\\bibliography", "\\printbibliography")):
+            index = match.end()
+            continue
+        index = match.end()
+    return length
 
 
 def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) -> None:
@@ -403,7 +479,7 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
 
     position = 0
     while position < len(text):
-        match = _next_unescaped(_EVENT_RE, text, position)
+        match = _next_unescaped_event(text, position)
         if not match:
             _add_sentences(parent, text[position:], split_sentences)
             return
@@ -425,8 +501,9 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
             close_start, close_end = end
             inner = text[begin.end() : close_start]
             full = text[match.start() : close_end].strip()
-            if environment == "thebibliography":
-                return
+            if environment in {"thebibliography", "biblist", "bibdiv", "bibblock"}:
+                position = close_end
+                continue
             if environment in KEYWORD_ENVIRONMENTS:
                 pass
             elif environment in ABSTRACT_ENVIRONMENTS:
@@ -519,7 +596,7 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
     position = 0
 
     while position < len(body):
-        match = _next_unescaped(_EVENT_RE, body, position)
+        match = _next_unescaped_event(body, position)
         if not match:
             _parse_fragment(current, body[position:], split_sentences)
             break
@@ -532,7 +609,7 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
         if heading:
             name, title, end = heading
             if _is_reference_title(title):
-                position = _after_references(body, end)
+                position = _after_references_heading(body, end)
                 continue
             level = levels.get(name, len(levels))
             while stack and stack[-1][0] >= level:
@@ -544,7 +621,7 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
             continue
 
         if lowered.startswith(("\\bibliography", "\\printbibliography")):
-            position = _after_references(body, match.end())
+            position = match.end()
             continue
         if lowered == "\\appendix":
             # The following starred or numbered headings remain included. The
@@ -554,9 +631,9 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
 
         if lowered.startswith("\\begin"):
             begin = _SPECIAL_BEGIN_RE.match(body, match.start())
-            if begin and begin.group("env").lower() == "thebibliography":
-                end = _find_environment_end(body, match.start(), "thebibliography")
-                position = _after_references(body, end[1] if end else begin.end())
+            if begin and begin.group("env").lower() in ("thebibliography", "biblist", "bibdiv", "bibblock"):
+                end = _find_environment_end(body, match.start(), begin.group("env"))
+                position = end[1] if end else begin.end()
                 continue
 
         if lowered.startswith("\\abstract") and not lowered.startswith("\\begin"):

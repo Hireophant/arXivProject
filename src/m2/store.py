@@ -77,6 +77,14 @@ def _write_jsonl_atomic(path: Path, rows: Iterable[Any]) -> None:
     os.replace(temporary, path)
 
 
+def _compute_file_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(65536):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 class PublicationStore:
     """Shared element store for all versions of one publication."""
 
@@ -157,16 +165,42 @@ class PublicationStore:
             self.hierarchy,
             key=lambda row: (row.version, row.parent_id, row.element_id),
         )
+        bib_list = list(bibtex_rows)
         _write_jsonl_atomic(publication_dir / "elements.jsonl", elements)
         _write_jsonl_atomic(publication_dir / "hierarchy.jsonl", hierarchy)
-        _write_jsonl_atomic(publication_dir / "bibtex.jsonl", bibtex_rows)
+        _write_jsonl_atomic(publication_dir / "bibtex.jsonl", bib_list)
+
+        elem_file = publication_dir / "elements.jsonl"
+        hier_file = publication_dir / "hierarchy.jsonl"
+        bib_file = publication_dir / "bibtex.jsonl"
 
         stats = self.stats.to_dict()
+        stats["artifacts"] = {
+            "elements": {
+                "count": len(elements),
+                "bytes": elem_file.stat().st_size if elem_file.is_file() else 0,
+                "sha256": _compute_file_sha256(elem_file) if elem_file.is_file() else "",
+            },
+            "hierarchy": {
+                "count": len(hierarchy),
+                "bytes": hier_file.stat().st_size if hier_file.is_file() else 0,
+                "sha256": _compute_file_sha256(hier_file) if hier_file.is_file() else "",
+            },
+            "bibtex": {
+                "count": len(bib_list),
+                "bytes": bib_file.stat().st_size if bib_file.is_file() else 0,
+                "sha256": _compute_file_sha256(bib_file) if bib_file.is_file() else "",
+            },
+        }
         if extra_stats:
             stats.update(_jsonable(extra_stats))
         temporary = publication_dir / "stats.json.tmp"
         temporary.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(temporary, publication_dir / "stats.json")
         (publication_dir / "_SUCCESS").write_text("ok\n", encoding="utf-8")
+        if extra_stats and extra_stats.get("export_ready"):
+            (publication_dir / "_EXPORT_READY").write_text("ok\n", encoding="utf-8")
+        elif (publication_dir / "_EXPORT_READY").is_file():
+            (publication_dir / "_EXPORT_READY").unlink(missing_ok=True)
         return publication_dir
 

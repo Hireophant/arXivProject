@@ -74,6 +74,17 @@ def generate_txt_report(
     lines.append(sep)
     lines.append(f"          MILESTONE 2 — PARSING AUDIT, BENCHMARK & COMPARISON LOG")
     lines.append(sep)
+    run_id = m2_stats.get("run_id", "N/A")
+    benchmark_meta = m2_stats.get("benchmark")
+    benchmark_run_id = benchmark_meta.get("run_id") if isinstance(benchmark_meta, dict) else None
+    run_scope = m2_stats.get("run_scope", "N/A")
+    complete_corpus = m2_stats.get("complete_corpus_run")
+    scope_desc = f"{run_scope}" + (f" (Complete Corpus: {complete_corpus})" if complete_corpus is not None else "")
+    lines.append(f"Run ID                : {run_id}")
+    if benchmark_run_id and benchmark_run_id != run_id:
+        lines.append(f"Benchmark Run ID      : {benchmark_run_id}")
+        lines.append(f"Last Execution Run ID : {run_id}")
+    lines.append(f"Run Scope             : {scope_desc}")
     lines.append(f"Dataset Name          : {dataset_name}")
     lines.append(f"Export Timestamp      : {now}")
     lines.append(f"Parser Schema Version : {m2_stats.get('parser_schema_version', 'N/A')}")
@@ -92,10 +103,15 @@ def generate_txt_report(
     papers_req = m2_stats.get("papers_requested", "N/A")
     papers_proc = m2_stats.get("papers_processed", len(records))
     success_rate = m2_stats.get("parse_success_rate")
+    task_rate = m2_stats.get("task_completion_rate", success_rate)
+    ready_count = m2_stats.get("papers_export_ready")
+    ready_rate = m2_stats.get("export_ready_rate")
     versions_req = m2_stats.get("versions_requested")
     versions_parsed = m2_stats.get("versions_parsed", sum(r.get("versions_parsed", 0) for r in records))
+    versions_partial = m2_stats.get("versions_partial", sum(r.get("versions_partial", 0) for r in records))
+    versions_failed = m2_stats.get("versions_failed", sum(r.get("versions_failed", 0) for r in records))
     empty_versions = m2_stats.get("empty_versions", sum(len(r.get("empty_versions", [])) for r in records))
-    v_cov = m2_stats.get("version_parse_coverage", (versions_parsed / versions_req) if versions_req else None)
+    v_cov = m2_stats.get("version_parse_coverage", ((versions_parsed + versions_partial) / versions_req) if versions_req else None)
 
     elem_before = m2_stats.get("elements_before_dedup", sum(r.get("elements_before_dedup", 0) for r in records))
     elem_after = m2_stats.get("elements_after_dedup", sum(r.get("elements_after_dedup", 0) for r in records))
@@ -110,16 +126,20 @@ def generate_txt_report(
         return pattern.format(value) if value is not None else "N/A"
 
     out_bytes = m2_stats.get("output_bytes")
+    breakdown = m2_stats.get("output_bytes_breakdown", {})
     coverage = f" ({v_cov:.2%} coverage)" if v_cov is not None else ""
     states = m2_stats.get("version_status_counts", version_status_totals)
 
     metric_rows = [
         ("Papers Requested", str(papers_req)),
         ("Papers Processed", str(papers_proc)),
-        ("Run Completion Rate", f"{success_rate:.2%}" if success_rate is not None else "N/A"),
+        ("Run Completion Rate", f"{task_rate:.2%}" if task_rate is not None else "N/A"),
+        ("Export-Ready Rate", f"{ready_count} ({ready_rate:.2%})" if ready_rate is not None else "N/A"),
         ("Papers Skipped / Failed", f"{m2_stats.get('papers_skipped', 'N/A')} / {m2_stats.get('papers_failed', 'N/A')}"),
         ("Versions Requested", str(versions_req) if versions_req is not None else "N/A"),
-        ("Versions Parsed", f"{versions_parsed}{coverage}"),
+        ("Versions Parsed (Clean)", f"{versions_parsed}"),
+        ("Versions Partial", str(versions_partial)),
+        ("Versions Failed", str(versions_failed)),
         ("Versions Without Output", str(empty_versions)),
         ("Version States", ", ".join(f"{key}={count}" for key, count in sorted(states.items())) or "N/A"),
         ("Elements (Before Dedup)", f"{elem_before:,}"),
@@ -129,12 +149,21 @@ def generate_txt_report(
         ("BibTeX Entries (After Dedup)", f"{bib_after:,}"),
         ("BibTeX Reduction Ratio", f"{bib_red:.2%}"),
         ("Unresolved Citation Keys", metric("unresolved_citation_keys", "{:,}")),
-        ("Wall Time", metric("wall_time_s", "{:.3f} seconds")),
-        ("Avg Time per Paper", metric("avg_seconds_per_processed_paper", "{:.6f} seconds")),
+        ("Parse Wall Time", metric("wall_time_s", "{:.3f} seconds")),
+        ("Parquet Export Time", metric("export_wall_time_s", "{:.3f} seconds")),
+        ("Total Wall Time (Parse+Export)", metric("total_wall_time_s", "{:.3f} seconds")),
+        ("Amortized Wall / Paper", metric("wall_seconds_per_publication", "{:.6f} seconds")),
+        ("Worker Task Latency Mean", metric("worker_task_avg_seconds", "{:.6f} seconds")),
+        ("Throughput", metric("throughput_publications_per_second", "{:.2f} papers/sec")),
         ("Peak RAM RSS", metric("peak_ram_mb", "{:.2f} MiB")),
         ("Average RAM RSS", metric("avg_ram_mb", "{:.2f} MiB")),
         ("Output Total Size", f"{out_bytes / 1024**2:.2f} MiB ({out_bytes:,} bytes)" if out_bytes is not None else "N/A"),
     ]
+    if breakdown:
+        wb = breakdown.get("working_bytes", 0)
+        pb = breakdown.get("parquet_bytes", 0)
+        metric_rows.append(("  - Working & Artifacts Size", f"{wb / 1024**2:.2f} MiB ({wb:,} bytes)"))
+        metric_rows.append(("  - Parquet Tables Size", f"{pb / 1024**2:.2f} MiB ({pb:,} bytes)"))
 
     for label, val in metric_rows:
         lines.append(f"  {label:<32}: {val}")
@@ -146,6 +175,17 @@ def generate_txt_report(
     lines.append(subsep)
 
     if tables_dir.is_dir():
+        manifest_file = tables_dir / "manifest.json"
+        if manifest_file.is_file():
+            try:
+                manifest_info = json.loads(manifest_file.read_text(encoding="utf-8"))
+                lines.append(f"Manifest Version      : {manifest_info.get('schema_version', 'N/A')}")
+                lines.append(f"Export Mode           : {manifest_info.get('export_mode', 'N/A')}")
+                lines.append(f"Publications Included : {manifest_info.get('publications_included', 'N/A')}")
+                lines.append(f"Publications Excluded : {manifest_info.get('publications_excluded', 'N/A')}")
+                lines.append("")
+            except Exception:
+                pass
         for tname in ["elements", "hierarchy", "bibtex", "papers", "references"]:
             tdir = tables_dir / tname
             if tdir.is_dir():

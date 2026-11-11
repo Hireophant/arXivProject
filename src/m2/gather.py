@@ -78,6 +78,7 @@ class GatherResult:
     cyclic_includes: list[str] = field(default_factory=list)
     non_utf8_files: list[str] = field(default_factory=list)
     root_candidates: list[str] = field(default_factory=list)
+    diagnostics: list[str] = field(default_factory=list)
 
 
 def read_tex(path: Path) -> tuple[str, str]:
@@ -301,8 +302,9 @@ class _Flattener:
         if path not in self.used:
             self.used.append(path)
         text = self.load(path)
-        if not is_root and _BEGIN_DOCUMENT_RE.search(text):
-            # Subfiles and standalone children: only the body is typeset.
+        ancestor_has_begin = any(_BEGIN_DOCUMENT_RE.search(self.load(anc)) for anc in stack[:-1]) if len(stack) > 1 else False
+        if not is_root and _BEGIN_DOCUMENT_RE.search(text) and ancestor_has_begin:
+            # Subfiles and standalone children: only the body is typeset if an ancestor already has \begin{document}.
             text = _document_body(text)
         if is_root:
             include_only = _INCLUDEONLY_RE.search(text)
@@ -378,33 +380,83 @@ def find_root(version_dir: str | Path) -> Path | None:
 
 def _choose_root(
     version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
-) -> tuple[Path | None, list[Path]]:
+) -> tuple[Path | None, list[Path], list[str]]:
     if not tex_files:
-        return None, []
+        return None, [], []
+    diagnostics: list[str] = []
     probe = _Flattener(version_dir, tex_files, cache)
-    candidates = [path for path in tex_files if _ROOT_RE.search(probe.load(path))]
-    if not candidates:
-        candidates = [path for path in tex_files if _BEGIN_DOCUMENT_RE.search(probe.load(path))]
-    if not candidates:
-        # No LaTeX root at all (rare plain-TeX uploads): use the largest file.
-        return max(tex_files, key=lambda path: len(probe.load(path))), []
-    if len(candidates) == 1:
-        return candidates[0], candidates
-
     reachable: dict[Path, set[Path]] = {}
-    ranks: dict[Path, tuple] = {}
-    for candidate in candidates:
+    expanded: dict[Path, str] = {}
+    for candidate in tex_files:
         flattener = _Flattener(version_dir, tex_files, cache)
-        text = flattener.expand(candidate, (candidate,), candidate.parent, True)
+        exp = flattener.expand(candidate, (candidate,), candidate.parent, True)
         reachable[candidate] = set(flattener.used) - {candidate}
-        ranks[candidate] = _root_rank(candidate, probe.load(candidate), len(text), version_dir)
-    # A candidate included by another candidate is a child document, not a root.
-    independent = [
-        candidate
-        for candidate in candidates
-        if not any(candidate in reachable[other] for other in candidates if other != candidate)
-    ] or candidates
-    return max(independent, key=lambda path: ranks[path]), candidates
+        expanded[candidate] = exp
+        if flattener.cyclic:
+            for c in flattener.cyclic:
+                diag = f"cyclic_include: {c}"
+                if diag not in diagnostics:
+                    diagnostics.append(diag)
+
+    in_degree = {p: sum(1 for o, u in reachable.items() if o != p and p in u) for p in tex_files}
+
+    def _rank_candidate(p: Path) -> tuple:
+        stem = p.stem
+        exp = expanded[p]
+        direct = probe.load(p)
+        has_begin = bool(_BEGIN_DOCUMENT_RE.search(exp))
+        has_root = bool(_ROOT_RE.search(exp))
+        body_len = len(_document_body(exp)) if has_begin else 0
+        return (
+            in_degree[p] == 0,
+            has_begin and has_root,
+            not _SUBFILES_CLASS_RE.search(exp),
+            not _SECONDARY_NAME_RE.search(stem),
+            bool(_MAIN_NAME_RE.search(stem)),
+            bool(_BEGIN_DOCUMENT_RE.search(direct)),
+            bool(_ROOT_RE.search(direct)),
+            p.parent == version_dir,
+            body_len,
+            len(exp),
+        )
+
+    # 1. Candidates that yield both \documentclass and \begin{document}
+    latex_docs = [
+        p for p in tex_files
+        if _ROOT_RE.search(expanded[p]) and _BEGIN_DOCUMENT_RE.search(expanded[p])
+    ]
+    if latex_docs:
+        independent = [
+            p for p in latex_docs
+            if not any(p in reachable[other] for other in latex_docs if other != p)
+        ] or latex_docs
+        best = max(independent, key=_rank_candidate)
+        if len(independent) > 1:
+            diagnostics.append(f"multiple_root_candidates: {', '.join(p.name for p in independent)}")
+        return best, independent, diagnostics
+
+    # 2. LaTeX declarations present, but no \begin{document} in any compilation path
+    has_any_root = any(_ROOT_RE.search(expanded[p]) for p in tex_files)
+    if has_any_root:
+        diagnostics.append("no_document_body: LaTeX declaration without \\begin{document}")
+        cands = [p for p in tex_files if _ROOT_RE.search(expanded[p])]
+        independent = [
+            p for p in cands
+            if not any(p in reachable[other] for other in cands if other != p)
+        ] or cands
+        best = max(independent, key=_rank_candidate)
+        return best, independent, diagnostics
+
+    # 3. Plain TeX fallback
+    independent = [p for p in tex_files if in_degree[p] == 0] or tex_files
+    best = max(independent, key=lambda p: (
+        not _SECONDARY_NAME_RE.search(p.stem),
+        bool(_MAIN_NAME_RE.search(p.stem)),
+        p.parent == version_dir,
+        bool(re.search(r"\\(?:bye|end)\b", expanded[p])),
+        len(expanded[p]),
+    ))
+    return best, independent, diagnostics
 
 
 def flatten(version_dir: str | Path) -> GatherResult:
@@ -413,13 +465,21 @@ def flatten(version_dir: str | Path) -> GatherResult:
     version_dir = Path(version_dir)
     tex_files = _list_tex_files(version_dir) if version_dir.is_dir() else []
     cache: dict[Path, tuple[str, str]] = {}
-    root, candidates = _choose_root(version_dir, tex_files, cache)
+    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache)
     if root is None:
         return GatherResult(None, [], [], "")
 
     flattener = _Flattener(version_dir, tex_files, cache)
     text = flattener.expand(root, (root,), root.parent, True)
     used = set(flattener.used)
+    diags = list(root_diags)
+    for m in flattener.missing:
+        diags.append(f"missing_include: {m}")
+    for c in flattener.cyclic:
+        diag = f"cyclic_include: {c}"
+        if diag not in diags:
+            diags.append(diag)
+
     return GatherResult(
         root=_relative(root, version_dir),
         used_files=[_relative(path, version_dir) for path in flattener.used],
@@ -431,4 +491,5 @@ def flatten(version_dir: str | Path) -> GatherResult:
             _relative(path, version_dir) for path in flattener.used if cache[path][1] != "utf-8"
         ],
         root_candidates=[_relative(path, version_dir) for path in candidates],
+        diagnostics=diags,
     )
