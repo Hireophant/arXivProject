@@ -305,33 +305,8 @@ def _bibtexparser_loads(text: str) -> list[dict[str, str]]:
     return _PARSER.parse(text).entries
 
 
-# Keys may contain parentheses ("statlog_(german_credit_data)_144").
-_ANY_ENTRY_RE = re.compile(r"@\s*([A-Za-z]+)\s*[{(]\s*([^,\s{}]*)")
-
-
-def select_entries(text: str, keys: set[str] | None) -> str:
-    """Keep only ``@string``/``@preamble`` blocks and entries whose key is in ``keys``.
-
-    Shared ``.bib`` files can hold thousands of entries while a paper cites a
-    few dozen; parsing only those is 5-20x faster.
-    ``keys=None`` keeps the whole file (``\\nocite{*}``).
-    """
-
-    if keys is None:
-        return text
-    starts = list(_ANY_ENTRY_RE.finditer(text))
-    kept: list[str] = []
-    for index, match in enumerate(starts):
-        entry_type = match.group(1).lower()
-        if entry_type == "comment":
-            continue
-        if entry_type in {"string", "preamble"} or match.group(2).strip() in keys:
-            end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
-            kept.append(text[match.start() : end])
-    return "\n".join(kept)
-
-
 _AT_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
+_ANY_ENTRY_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}]*)")
 _BRACE_RE = re.compile(r"[{}]")
 _QUOTE_RE = re.compile(r'[{}"]')
 _KEY_RE = re.compile(r"\s*([^,\s{}]*)\s*")
@@ -441,6 +416,48 @@ def _parse_entry(
 
 
 _NEXT_ENTRY_RE = re.compile(r"\n[ \t]*@")
+
+
+def select_entries(text: str, keys: set[str] | None) -> str:
+    """Keep only ``@string``/``@preamble`` blocks and entries whose key is in ``keys``.
+
+    Shared ``.bib`` files can hold thousands of entries while a paper cites a
+    few dozen; parsing only those is 5-20x faster.
+    ``keys=None`` keeps the whole file (``\\nocite{*}``).
+    """
+
+    if keys is None:
+        return text
+
+    starts = []
+    for m in _ANY_ENTRY_RE.finditer(text):
+        start = m.start()
+        line_start = text.rfind("\n", 0, start) + 1
+        prefix = text[line_start:start]
+        s = prefix.lstrip()
+        if s.startswith("%"):
+            continue
+        stripped = s.strip("\ufeff \t\r")
+        if not stripped or stripped[-1] in "})":
+            starts.append(m)
+
+    if not starts:
+        return ""
+
+    kept: list[str] = []
+    n = len(starts)
+    length = len(text)
+
+    for i, m in enumerate(starts):
+        entry_type = m.group(1).lower()
+        if entry_type == "comment":
+            continue
+        key = m.group(3).strip()
+        if entry_type in {"string", "preamble"} or key in keys:
+            end = starts[i + 1].start() if i + 1 < n else length
+            kept.append(text[m.start() : end])
+
+    return "\n".join(kept)
 
 
 def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[str, str]]:
@@ -1064,6 +1081,13 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
     arxiv_id = _publication_id(version_dir)
     entries = parse_bibitems(text, arxiv_id, "bibitem")
     seen = {entry.citation_key for entry in entries}
+
+    from .harvmac import is_harvmac_source, extract_harvmac_bib
+    if is_harvmac_source(text):
+        for entry in extract_harvmac_bib(text, arxiv_id):
+            if entry.citation_key not in seen:
+                entries.append(entry)
+                seen.add(entry.citation_key)
 
     if _BIBLIOGRAPHY_RE.search(text):
         cited = set(cite_keys(text))

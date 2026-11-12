@@ -384,7 +384,7 @@ class TestResumeInvalidation(unittest.TestCase):
         from pathlib import Path
         from src.m2.run_m2 import PARSER_SCHEMA_VERSION, process_paper
 
-        self.assertEqual(PARSER_SCHEMA_VERSION, 7)
+        self.assertEqual(PARSER_SCHEMA_VERSION, 8)
 
         # Baseline directory for 2606-16683
         baseline_src = Path("/tmp/m2-audit/latest/run/full/2606-16683")
@@ -409,13 +409,13 @@ class TestResumeInvalidation(unittest.TestCase):
                         bib_before += 1
             self.assertEqual(bib_before, 20)
 
-            # 1. Resume without force MUST rebuild because schema 6 != 7
+            # 1. Resume without force MUST rebuild because schema 6 != 8
             res1 = process_paper(str(prep_src), str(out_dir), force=False)
             self.assertEqual(res1["status"], "ok")
 
             # Verify rebuild cleared the 20 bibitem sentences and updated schema
             stats_after = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
-            self.assertEqual(stats_after.get("parser_schema_version"), 7)
+            self.assertEqual(stats_after.get("parser_schema_version"), 8)
 
             bib_after = 0
             with open(pub_dir / "elements.jsonl", encoding="utf-8") as f:
@@ -423,6 +423,65 @@ class TestResumeInvalidation(unittest.TestCase):
                     if r"\bibitem" in json.loads(line).get("content", ""):
                         bib_after += 1
             self.assertEqual(bib_after, 0)
+
+            # 2. Subsequent resume without force MUST be skipped
+            res2 = process_paper(str(prep_src), str(out_dir), force=False)
+            self.assertEqual(res2["status"], "skipped")
+
+            # 3. Resume with force=True MUST rebuild
+            res3 = process_paper(str(prep_src), str(out_dir), force=True)
+            self.assertEqual(res3["status"], "ok")
+
+    def test_schema_7_baseline_output_invalidates_and_rebuilds_on_resume(self) -> None:
+        import json
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from src.m2.run_m2 import PARSER_SCHEMA_VERSION, process_paper
+
+        self.assertEqual(PARSER_SCHEMA_VERSION, 8)
+
+        # Baseline directory for 2606-16433 (Schema 7)
+        baseline_src = Path("/tmp/m2-audit/colab-20261112/run/full/2606-16433")
+        if not baseline_src.is_dir():
+            baseline_src = Path("/tmp/m2-audit/review-two-fixes-20261112/after-run/full/2606-16433")
+        prep_src = Path("/tmp/m2-audit/prep/2606-16433")
+        if not baseline_src.is_dir() or not prep_src.is_dir():
+            self.skipTest("Audit prep/baseline directories not available")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            pub_dir = out_dir / "2606-16433"
+            pub_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(baseline_src, pub_dir)
+
+            # Confirm baseline has schema 7 and broken formula missing closing brace
+            stats_before = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
+            self.assertEqual(stats_before.get("parser_schema_version"), 7)
+
+            broken_before = 0
+            with open(pub_dir / "elements.jsonl", encoding="utf-8") as f:
+                for line in f:
+                    cnt = json.loads(line).get("content", "")
+                    if r"\end{equation" in cnt and r"\end{equation}" not in cnt:
+                        broken_before += 1
+            self.assertEqual(broken_before, 1)
+
+            # 1. Resume without force MUST rebuild because schema 7 != 8
+            res1 = process_paper(str(prep_src), str(out_dir), force=False)
+            self.assertEqual(res1["status"], "ok")
+
+            # Verify rebuild fixed the broken formula and updated schema to 8
+            stats_after = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
+            self.assertEqual(stats_after.get("parser_schema_version"), 8)
+
+            broken_after = 0
+            with open(pub_dir / "elements.jsonl", encoding="utf-8") as f:
+                for line in f:
+                    cnt = json.loads(line).get("content", "")
+                    if r"\end{equation" in cnt and r"\end{equation}" not in cnt:
+                        broken_after += 1
+            self.assertEqual(broken_after, 0)
 
             # 2. Subsequent resume without force MUST be skipped
             res2 = process_paper(str(prep_src), str(out_dir), force=False)

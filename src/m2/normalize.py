@@ -70,16 +70,38 @@ _CLOSERS = "\"')]}’”"
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
+def _is_escaped(text: str, pos: int) -> bool:
+    """Return True if character at ``pos`` is preceded by an odd number of backslashes."""
+    count = 0
+    i = pos - 1
+    while i >= 0 and text[i] == "\\":
+        count += 1
+        i -= 1
+    return (count % 2) == 1
+
+
 def _skip_balanced(text: str, start: int, opener: str, closer: str) -> int:
-    """Return the index after the group opened at ``start`` (or ``len(text)``)."""
+    """Return the index after the group opened at ``start`` (or ``len(text) + 1`` if unbalanced)."""
+
+    if start >= len(text) or text[start] != opener or _is_escaped(text, start):
+        return len(text) + 1
 
     depth = 0
     index = start
     while index < len(text):
         char = text[index]
         if char == "\\":
-            index += 2
-            continue
+            bs_start = index
+            while index < len(text) and text[index] == "\\":
+                index += 1
+            bs_count = index - bs_start
+            if bs_count % 2 == 1:
+                # Odd number of backslashes escapes the following character (e.g. \{ or \})
+                index += 1
+                continue
+        if index >= len(text):
+            break
+        char = text[index]
         if char == opener:
             depth += 1
         elif char == closer:
@@ -87,7 +109,7 @@ def _skip_balanced(text: str, start: int, opener: str, closer: str) -> int:
             if depth == 0:
                 return index + 1
         index += 1
-    return len(text)
+    return len(text) + 1
 
 
 def _find_unescaped(text: str, needle: str, start: int) -> int:
@@ -484,13 +506,23 @@ def _unwrap_switch_groups(text: str) -> str:
     position = 0
     while match is not None:
         start = match.start()
+        if _is_escaped(text, start):
+            output.append(text[position : match.end()])
+            position = match.end()
+            match = _SWITCH_GROUP_RE.search(text, position)
+            continue
         before = text[:start].rstrip()
         end = _skip_balanced(text, start, "{", "}")
         is_argument = (
             (before and before[-1] in "_^]}")
             or _COMMAND_BEFORE_RE.search(text, max(0, start - 40), start) is not None
         )
-        if is_argument or end <= start or text[end - 1] != "}":
+        is_valid_group = (
+            start < end <= len(text)
+            and text[end - 1] == "}"
+            and not _is_escaped(text, end - 1)
+        )
+        if is_argument or not is_valid_group:
             output.append(text[position : match.end()])
             position = match.end()
         else:

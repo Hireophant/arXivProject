@@ -736,7 +736,8 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
                 abstract = parent.add(Node("abstract", "Abstract"))
                 _parse_fragment(abstract, inner, split_sentences)
             elif environment in MATH_ENVIRONMENTS:
-                parent.add(Node("formula", full))
+                if strip_comments(inner).strip():
+                    parent.add(Node("formula", full))
             elif environment in FIGURE_ENVIRONMENTS:
                 parent.add(Node("figure", full))
             elif environment in LIST_ENVIRONMENTS:
@@ -753,7 +754,9 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
                 _add_sentences(parent, token, split_sentences)
                 position = match.end()
             else:
-                parent.add(Node("formula", text[match.start() : close + 2].strip()))
+                inner_math = text[match.end() : close]
+                if strip_comments(inner_math).strip():
+                    parent.add(Node("formula", text[match.start() : close + 2].strip()))
                 position = close + 2
             continue
 
@@ -764,7 +767,9 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
                 position = match.end()
             else:
                 close_end = close_match.end()
-                parent.add(Node("formula", text[match.start() : close_end].strip()))
+                inner_math = text[match.end() : close_match.start()]
+                if strip_comments(inner_math).strip():
+                    parent.add(Node("formula", text[match.start() : close_end].strip()))
                 position = close_end
             continue
 

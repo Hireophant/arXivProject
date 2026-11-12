@@ -9,6 +9,7 @@ import importlib
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -28,7 +29,7 @@ from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 7
+PARSER_SCHEMA_VERSION = 8
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -196,6 +197,11 @@ def _validate_publication_store(store: PublicationStore) -> tuple[bool, list[str
     for eid, elem in store.elements.items():
         if not elem.element_id or not elem.kind:
             errors.append(f"malformed_element:{eid}")
+        if elem.kind == "formula":
+            content = elem.content
+            # Check for proven broken math wrapper (e.g. \end{equation missing closing '}')
+            if re.search(r"\\end\{[A-Za-z*]+(?![A-Za-z*\}])", content):
+                errors.append(f"broken_math_wrapper:{eid}")
     elem_ids = set(store.elements.keys())
     for edge in store.hierarchy:
         if edge.element_id not in elem_ids:
@@ -376,38 +382,68 @@ def _load_tv2_modules() -> tuple[Any, Any, Any, Any]:
         return gather, normalize, bib
 
 
+def _find_repo_dir() -> Path | None:
+    current = Path(__file__).resolve().parent
+    for parent in [current] + list(current.parents):
+        if (parent / ".git").is_dir() or (parent / ".git").is_file():
+            return parent
+    return None
+
+
 def _get_git_info() -> dict[str, Any]:
-    rev = "unknown"
-    dirty = False
+    repo_dir = _find_repo_dir()
+    if repo_dir is None:
+        return {
+            "revision": "unverified",
+            "dirty": "unverified",
+            "diff_stat": "",
+            "error": "not_a_git_repository",
+        }
+
+    cmd_prefix = ["git", "-C", str(repo_dir)]
+    rev = "unverified"
+    dirty: bool | str = "unverified"
     diff_stat = ""
+    error = None
+
     try:
         proc = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
+            cmd_prefix + ["rev-parse", "HEAD"],
             capture_output=True,
             text=True,
             check=False,
         )
-        if proc.returncode == 0:
+        if proc.returncode == 0 and proc.stdout.strip():
             rev = proc.stdout.strip()
+        else:
+            error = proc.stderr.strip() or "rev_parse_failed"
+
         p_status = subprocess.run(
-            ["git", "status", "--porcelain"],
+            cmd_prefix + ["status", "--porcelain"],
             capture_output=True,
             text=True,
             check=False,
         )
         if p_status.returncode == 0:
             dirty = bool(p_status.stdout.strip())
+        else:
+            dirty = "unverified"
+
         p_diff = subprocess.run(
-            ["git", "diff", "--stat"],
+            cmd_prefix + ["diff", "--stat"],
             capture_output=True,
             text=True,
             check=False,
         )
         if p_diff.returncode == 0:
             diff_stat = p_diff.stdout.strip()
-    except Exception:
-        pass
-    return {"revision": rev, "dirty": dirty, "diff_stat": diff_stat}
+    except Exception as exc:
+        error = str(exc)
+
+    res: dict[str, Any] = {"revision": rev, "dirty": dirty, "diff_stat": diff_stat}
+    if error:
+        res["error"] = error
+    return res
 
 
 def _get_git_revision() -> str:
@@ -578,6 +614,29 @@ class MemorySampler:
         return round(sum(self.samples_mb) / len(self.samples_mb), 3) if self.samples_mb else None
 
 
+def _is_empty_formula(content: str) -> bool:
+    c = content.strip()
+    if not c or c in ("$$$$", "$$", r"\[\]", r"\(\)"):
+        return True
+    m = re.fullmatch(
+        r"\\begin\{(?:equation|equation\*|align|align\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}\s*"
+        r"(?:\\begin\{(?:aligned|gathered|split)\}\s*)?"
+        r"(.*?)"
+        r"(?:\\end\{(?:aligned|gathered|split)\}\s*)?"
+        r"\\end\{(?:equation|equation\*|align|align\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}",
+        c,
+        re.DOTALL,
+    )
+    if m:
+        body = m.group(1).strip()
+        body = re.sub(r"\\(?:label|tag)\{[^{}]*\}", "", body)
+        body = re.sub(r"\\(?:nonumber|notag)", "", body)
+        body = re.sub(r"\\\\", "", body)
+        if not body.strip():
+            return True
+    return False
+
+
 def _normalize_tree(node: Node, normalize_module: Any, rename_map: dict[str, str]) -> None:
     content = node.content
     content = normalize_module.rename_cites(content, rename_map)
@@ -587,7 +646,9 @@ def _normalize_tree(node: Node, normalize_module: Any, rename_map: dict[str, str
     for child in node.children:
         _normalize_tree(child, normalize_module, rename_map)
     node.children = [
-        child for child in node.children if child.kind != "sentence" or child.content.strip()
+        child for child in node.children
+        if (child.kind != "sentence" or child.content.strip())
+        and (child.kind != "formula" or not _is_empty_formula(child.content))
     ]
 
 
@@ -728,8 +789,13 @@ def process_paper(
         if hasattr(result, "diagnostics"):
             result.diagnostics.extend(macro_diags)
 
+        from .harvmac import is_harvmac_source, adapt_harvmac_text
+        raw_for_bib = result.text
+        if is_harvmac_source(result.text):
+            result.text = adapt_harvmac_text(result.text)
+
         gathered[version] = result
-        entries_by_version[version] = bib_module.extract(version_dir, result.text)
+        entries_by_version[version] = bib_module.extract(version_dir, raw_for_bib)
         version_status[version] = "gathered"
 
     unified_entries, rename_maps = bib_module.dedup(entries_by_version)

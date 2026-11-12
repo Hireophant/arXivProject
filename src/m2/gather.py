@@ -341,6 +341,10 @@ class _Flattener:
                 return ""
             if len(stack) >= MAX_INCLUDE_DEPTH or self.size > MAX_TEXT_CHARS:
                 return ""
+            if target.name.lower() in ("harvmac.tex", "epsf.tex"):
+                if target not in self.used:
+                    self.used.append(target)
+                return ""
             child_import_dir = target.parent if match.group("icmd") or command == "subfile" else import_dir
             content = self.expand(target, stack + (target,), child_import_dir, False)
             self.size += len(content)

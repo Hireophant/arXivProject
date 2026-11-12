@@ -88,9 +88,18 @@ def _skip_space(text: str, index: int) -> int:
     return index
 
 
-def _parse_env_pair(body: str) -> tuple[str, str, str | None] | None:
-    """Parse body into (kind, outer_env, inner_env). kind is 'opener' or 'closer'."""
+def _parse_env_pair(body: str, nargs: int = 0) -> tuple[str, str, str | None] | None:
+    """Parse body into (kind, outer_env, inner_env). kind is 'opener', 'closer', or 'opener_label'."""
     body = body.strip()
+    if "\\begin" not in body and "\\end" not in body:
+        return None
+
+    if nargs == 1:
+        m_label = re.fullmatch(r"\\begin\s*\{([A-Za-z*]+)\}\s*\\label\s*\{\s*#1\s*\}", body)
+        if m_label and m_label.group(1).lower() in MATH_ENVIRONMENTS:
+            return "opener_label", m_label.group(1), None
+        return None
+
     m = re.fullmatch(r"\\(begin|end)\s*\{([A-Za-z*]+)\}", body)
     if m:
         action = "opener" if m.group(1).lower() == "begin" else "closer"
@@ -109,6 +118,30 @@ def _parse_env_pair(body: str) -> tuple[str, str, str | None] | None:
         inner, outer = m_nested_end.group(1), m_nested_end.group(2)
         if outer.lower() in MATH_ENVIRONMENTS and inner.lower() in INNER_MATH_ENVIRONMENTS:
             return "closer", outer, inner
+
+    # Opener with prefix formatting (e.g. \arraycolsep=1.5pt\begin{eqnarray})
+    # or suffix displaystyle (e.g. \begin{eqnarray}\displaystyle)
+    if "\\begin" in body:
+        m_flex = re.match(
+            r"^\s*(?P<prefix>.*?)\\begin\s*\{(?P<outer>[A-Za-z*]+)\}(?:\s*\\begin\s*\{(?P<inner>[A-Za-z*]+)\})?(?P<suffix>.*)$",
+            body,
+            re.DOTALL,
+        )
+        if m_flex:
+            prefix = m_flex.group("prefix").strip()
+            outer = m_flex.group("outer")
+            inner = m_flex.group("inner")
+            suffix = m_flex.group("suffix").strip()
+            if outer.lower() in MATH_ENVIRONMENTS:
+                valid_prefix = not prefix or bool(
+                    re.fullmatch(r"(?:\\[a-zA-Z]+(?:=[0-9.]+[a-zA-Z]*|\{[^{}]*\})?\s*)+", prefix)
+                )
+                valid_suffix = not suffix or (
+                    bool(re.fullmatch(r"(?:\\[a-zA-Z]+\s*)+", suffix))
+                    and any(s in suffix for s in ("displaystyle", "textstyle"))
+                )
+                if valid_prefix and valid_suffix:
+                    return "opener", outer, inner
 
     return None
 
@@ -164,16 +197,20 @@ def _find_matching_closer(
             if m_decl:
                 target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
                 cursor = _skip_space(text, m_decl.end())
+                nargs = 0
                 while cursor < length and text[cursor] == "[":
                     opt = _read_balanced(text, cursor, "[", "]")
                     if not opt:
                         break
+                    val = opt[0].strip()
+                    if val.isdigit():
+                        nargs = int(val)
                     cursor = _skip_space(text, opt[1])
                 if cursor < length and text[cursor] == "{":
                     b_res = _read_balanced(text, cursor, "{", "}")
                     if b_res:
                         body, body_end = b_res
-                        pair = _parse_env_pair(body)
+                        pair = _parse_env_pair(body, nargs)
                         if pair:
                             f_scopes[-1][target] = pair
                         else:
@@ -187,7 +224,7 @@ def _find_matching_closer(
                 if defn:
                     dtype = defn[0]
                     if (
-                        dtype == "opener"
+                        dtype in ("opener", "opener_label")
                         and defn[1].lower() == outer.lower()
                         and (defn[2] or "").lower() == (inner or "").lower()
                     ):
@@ -271,10 +308,14 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                 target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
                 del_closer = m_decl.group("delcloser")
                 cursor = _skip_space(text, m_decl.end())
+                nargs = 0
                 while cursor < length and text[cursor] == "[":
                     opt = _read_balanced(text, cursor, "[", "]")
                     if not opt:
                         break
+                    val = opt[0].strip()
+                    if val.isdigit():
+                        nargs = int(val)
                     cursor = _skip_space(text, opt[1])
                 if cursor < length and text[cursor] == "{":
                     b_res = _read_balanced(text, cursor, "{", "}")
@@ -295,10 +336,9 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                             else:
                                 target_scope[target] = ("non_math",)
                         else:
-                            pair = _parse_env_pair(body)
+                            pair = _parse_env_pair(body, nargs)
                             if pair:
-                                action, outer, inner = pair
-                                target_scope[target] = (action, outer, inner)
+                                target_scope[target] = pair
                             else:
                                 target_scope[target] = ("non_math",)
 
@@ -350,6 +390,22 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                             continue
                         else:
                             diagnostics.append(f"unmatched_math_opener: \\{cname}")
+                    elif dtype == "opener_label":
+                        _, outer, inner = defn
+                        cursor = _skip_space(text, m_cmd.end())
+                        if cursor < length and text[cursor] == "{":
+                            arg_res = _read_balanced(text, cursor, "{", "}")
+                            if arg_res:
+                                label_val, arg_end = arg_res
+                                closer_info = _find_matching_closer(text, arg_end, scopes, outer, inner)
+                                if closer_info:
+                                    c_start, c_end, _ = closer_info
+                                    planned_closers[c_start] = (c_end, outer, inner)
+                                    pieces.append(f"\\begin{{{outer}}}\\label{{{label_val}}}")
+                                    pos = arg_end
+                                    continue
+                                else:
+                                    diagnostics.append(f"unmatched_math_opener: \\{cname}")
                     elif dtype == "closer":
                         diagnostics.append(f"unmatched_math_closer: \\{cname}")
 
