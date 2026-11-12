@@ -554,7 +554,15 @@ def _resolve_bib_files(version_dir: Path, text: str) -> list[Path]:
 # ---------------------------------------------------------------------------
 
 _BIBITEM_RE = re.compile(r"\\bibitem(?![A-Za-z@])\s*")
-_THEBIBLIOGRAPHY_END_RE = re.compile(r"\\end\s*\{thebibliography\}|\\end\s*\{document\}")
+_THEBIBLIOGRAPHY_END_RE = re.compile(
+    r"\\end\s*\{(?:thebibliography|references|cslreferences)\}|\\end\s*\{document\}",
+    re.IGNORECASE,
+)
+_CODE_BLOCK_RE = re.compile(
+    r"\\begin\s*\{(?P<env>verbatim\*?|highlighting\*?|shaded\*?|lstlisting\*?|minted\*?|code)\*?\}(?:\s*\[[^\]]*\])?.*?"
+    r"\\end\s*\{(?P=env)\*?\}",
+    re.IGNORECASE | re.DOTALL,
+)
 _BIBINFO_RE = re.compile(r"\\bibinfo\s*\{(\w+)\}\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}")
 _ITALIC_RE = re.compile(
     r"\\(?:emph|textit|textsl)\s*\{((?:[^{}]|\{[^{}]*\})*)\}|\{\\(?:em|it|sl)\s+((?:[^{}]|\{[^{}]*\})*)\}"
@@ -596,7 +604,11 @@ def iter_bibitems(text: str) -> list[tuple[str, str, str]]:
     """Return ``(key, label, body)`` for every ``\\bibitem`` in ``text``."""
 
     items: list[tuple[str, str, str]] = []
-    starts = [match for match in _BIBITEM_RE.finditer(text)]
+    code_spans = [(m.start(), m.end()) for m in _CODE_BLOCK_RE.finditer(text)]
+    starts = [
+        match for match in _BIBITEM_RE.finditer(text)
+        if not any(s <= match.start() < e for s, e in code_spans)
+    ]
     for index, match in enumerate(starts):
         position = match.end()
         label = ""

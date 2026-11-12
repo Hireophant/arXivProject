@@ -71,13 +71,34 @@ FIGURE_ENVIRONMENTS = {
     "subfigure",
     "subtable",
 }
+BIBLIOGRAPHY_ENVIRONMENTS = {
+    "thebibliography",
+    "biblist",
+    "bibdiv",
+    "bibblock",
+    "references",
+    "cslreferences",
+}
+CODE_ENVIRONMENTS = {
+    "verbatim",
+    "verbatim*",
+    "highlighting",
+    "highlighting*",
+    "shaded",
+    "shaded*",
+    "lstlisting",
+    "lstlisting*",
+    "minted",
+    "minted*",
+    "code",
+}
 SPECIAL_ENVIRONMENTS = (
     LIST_ENVIRONMENTS
     | ABSTRACT_ENVIRONMENTS
     | KEYWORD_ENVIRONMENTS
     | MATH_ENVIRONMENTS
     | FIGURE_ENVIRONMENTS
-    | {"thebibliography", "biblist", "bibdiv", "bibblock"}
+    | BIBLIOGRAPHY_ENVIRONMENTS
 )
 
 _HEADING_COMMAND_RE = re.compile(
@@ -100,6 +121,13 @@ _EVENT_RE = re.compile(
     re.IGNORECASE,
 )
 _EVENT_TRIGGER_RE = re.compile(r"[\$\\]")
+_CODE_BEGIN_RE = re.compile(
+    r"\\begin\s*\{(?P<env>"
+    + "|".join(re.escape(name) for name in sorted(CODE_ENVIRONMENTS, key=len, reverse=True))
+    + r")\*?\}(?:\s*\[[^\]]*\])?",
+    re.IGNORECASE,
+)
+_INLINE_CODE_CMD_RE = re.compile(r"\\(?:verb\*?|lstinline)(?![A-Za-z@])")
 _BEGIN_END_RE = re.compile(r"\\(?P<action>begin|end)\s*\{(?P<env>[^{}]+)\}", re.IGNORECASE)
 _DISPLAY_END_RE = re.compile(r"\\\]")
 _APPENDIX_RE = re.compile(r"\\appendix\b", re.IGNORECASE)
@@ -210,6 +238,55 @@ def _skip_space(text: str, index: int) -> int:
     return index
 
 
+def _find_inline_code_end(text: str, start: int) -> int | None:
+    """If text[start:] begins with an inline code command (\\verb, \\verb*, \\lstinline),
+    return the end index (exclusive) of the entire inline code span.
+    Otherwise return None.
+
+    Correctly handles:
+    - \\lstinline optional arguments [options] before delimiter.
+    - Delimiter can be single character (matching closing char) or balanced braces {...}.
+    - Bounds delimiter scan within paragraph (does not scan through document structure).
+    - \\verb and \\verb* (which do not take [options]).
+    """
+    m = _INLINE_CODE_CMD_RE.match(text, start)
+    if not m:
+        return None
+    cmd = m.group(0)
+    pos = m.end()
+    length = len(text)
+
+    if cmd.startswith(r"\lstinline"):
+        while pos < length and text[pos] in " \t":
+            pos += 1
+        if pos < length and text[pos] == "[":
+            opt = _read_balanced(text, pos, "[", "]")
+            if opt is not None:
+                pos = opt[1]
+                while pos < length and text[pos] in " \t":
+                    pos += 1
+            else:
+                return None
+
+    if pos >= length:
+        return None
+
+    delim = text[pos]
+    if delim == "{":
+        braced = _read_balanced(text, pos, "{", "}")
+        return braced[1] if braced is not None else None
+
+    if delim.isspace() or delim.isalnum():
+        return None
+
+    para_end = text.find("\n\n", pos + 1)
+    limit = para_end if para_end >= 0 else length
+    close_pos = text.find(delim, pos + 1)
+    if close_pos >= 0 and close_pos < limit:
+        return close_pos + 1
+    return None
+
+
 def _parse_heading(text: str, start: int) -> tuple[str, str, int] | None:
     match = _HEADING_COMMAND_RE.match(text, start)
     if not match:
@@ -251,6 +328,119 @@ def _find_environment_end(text: str, begin_start: int, environment: str) -> tupl
     return None
 
 
+_PLAIN_TEX_TRIGGER_RE = re.compile(r"[%\\{]")
+_PLAIN_TEX_DECL_RE = re.compile(
+    r"\\(?:(?:g|e|x)?def|let|re?newcommand|providecommand|DeclareRobustCommand)(?![A-Za-z@])",
+    re.IGNORECASE,
+)
+_PLAIN_TEX_END_RE = re.compile(r"\\(?:bye\b|end(?![A-Za-z@]))", re.IGNORECASE)
+
+
+def _find_plain_tex_end(text: str) -> int | None:
+    """Find index of an active Plain TeX termination command (\\bye or bare \\end).
+
+    Ignores tokens inside comments, verbatim/code environments, inline verb,
+    grouped blocks, or macro declarations (e.g. \\def\\foo{\\endgroup}, \\let\\foo=\\end).
+    Ensures \\end does not match \\endgroup, \\endinsert, \\endinput, etc., or \\end{env}.
+    """
+    length = len(text)
+    index = 0
+    depth = 0
+    while index < length:
+        m = _PLAIN_TEX_TRIGGER_RE.search(text, index)
+        if not m:
+            break
+        index = m.start()
+        char = text[index]
+
+        if char == "%" and not _is_escaped(text, index):
+            newline = text.find("\n", index)
+            index = length if newline < 0 else newline + 1
+            continue
+
+        if char == "{" and not _is_escaped(text, index):
+            balanced = _read_balanced(text, index, "{", "}")
+            if balanced is not None:
+                index = balanced[1]
+            else:
+                depth += 1
+                index += 1
+            continue
+
+        if char == "}" and not _is_escaped(text, index):
+            if depth > 0:
+                depth -= 1
+            index += 1
+            continue
+
+        if char == "\\" and not _is_escaped(text, index):
+            code_begin = _CODE_BEGIN_RE.match(text, index)
+            if code_begin:
+                env = code_begin.group("env").lower()
+                end_re = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
+                m_end = end_re.search(text, code_begin.end())
+                if m_end:
+                    index = m_end.end()
+                    continue
+                else:
+                    index = length
+                    break
+
+            inline_end = _find_inline_code_end(text, index)
+            if inline_end is not None:
+                index = inline_end
+                continue
+
+            if depth == 0:
+                decl_match = _PLAIN_TEX_DECL_RE.match(text, index)
+                if decl_match:
+                    cmd = decl_match.group(0).lower()
+                    if cmd == r"\let":
+                        pos = decl_match.end()
+                        while pos < length and text[pos].isspace():
+                            pos += 1
+                        if pos < length and text[pos] == "\\":
+                            cs_m = re.match(r"\\[A-Za-z@]+|\\.", text[pos:])
+                            pos += len(cs_m.group(0)) if cs_m else 1
+                        else:
+                            pos += 1
+                        while pos < length and (text[pos].isspace() or text[pos] == "="):
+                            pos += 1
+                        if pos < length and text[pos] == "\\":
+                            cs_m = re.match(r"\\[A-Za-z@]+|\\.", text[pos:])
+                            pos += len(cs_m.group(0)) if cs_m else 1
+                        else:
+                            pos += 1
+                        index = pos
+                        continue
+                    else:
+                        brace_pos = text.find("{", decl_match.end())
+                        if brace_pos >= 0:
+                            balanced = _read_balanced(text, brace_pos, "{", "}")
+                            if balanced is not None:
+                                index = balanced[1]
+                                continue
+                            else:
+                                index = brace_pos + 1
+                                depth += 1
+                                continue
+
+                end_cmd = _PLAIN_TEX_END_RE.match(text, index)
+                if end_cmd:
+                    token = end_cmd.group(0).lower()
+                    if token == r"\bye":
+                        return index
+                    if token == r"\end":
+                        after_pos = _skip_space(text, end_cmd.end())
+                        if after_pos < length and text[after_pos] == "{":
+                            index = end_cmd.end()
+                            continue
+                        return index
+
+        index += 1
+    return None
+
+
 def _extract_document_body(text: str) -> str:
     begin = re.search(r"\\begin\s*\{document\}", text, re.IGNORECASE)
     if not begin:
@@ -258,10 +448,10 @@ def _extract_document_body(text: str) -> str:
         # Do not treat package declarations or preamble macros as prose.
         if re.search(r"\\document(?:class|style)(?![A-Za-z@])", text, re.IGNORECASE):
             return ""
-        # Plain TeX fallback: slice up to bare \bye or \end (not \end{env}) if present
-        bye = re.search(r"\\bye\b|\\end\s*(?!\{[A-Za-z@]+})", text, re.IGNORECASE)
-        if bye:
-            return text[: bye.start()]
+        # Plain TeX fallback: slice up to active bare \bye or \end (not \end{env}) if present
+        end_pos = _find_plain_tex_end(text)
+        if end_pos is not None:
+            return text[:end_pos]
         return text
     end_matches = list(re.finditer(r"\\end\s*\{document\}", text, re.IGNORECASE))
     end = end_matches[-1].start() if end_matches else len(text)
@@ -412,7 +602,7 @@ def _find_unescaped(text: str, needle: str, start: int) -> int:
 
 
 def _next_unescaped_event(text: str, start: int) -> re.Match[str] | None:
-    """Find the next structural event, skipping inline math spans ($...$ and \\(...\\))."""
+    """Find the next structural event, skipping code blocks and inline math spans."""
     index = start
     length = len(text)
     while index < length:
@@ -420,6 +610,28 @@ def _next_unescaped_event(text: str, start: int) -> re.Match[str] | None:
         if not m:
             return None
         index = m.start()
+
+        # Protect code / verbatim environments (verbatim, Highlighting, Shaded, etc.)
+        if text.startswith("\\begin", index) and not _is_escaped(text, index):
+            code_begin = _CODE_BEGIN_RE.match(text, index)
+            if code_begin:
+                env = code_begin.group("env").lower()
+                end_re = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
+                m_end = end_re.search(text, code_begin.end())
+                if m_end:
+                    index = m_end.end()
+                    continue
+                else:
+                    index = length
+                    break
+
+        # Protect inline code commands (\verb|...|, \lstinline|...|)
+        if text.startswith("\\", index) and not _is_escaped(text, index):
+            inline_end = _find_inline_code_end(text, index)
+            if inline_end is not None:
+                index = inline_end
+                continue
+
         char = text[index]
         if char == "$" and not _is_escaped(text, index):
             if text.startswith("$$", index):
@@ -429,13 +641,27 @@ def _next_unescaped_event(text: str, start: int) -> re.Match[str] | None:
                 index += 2
                 continue
             else:
+                para_end = text.find("\n\n", index + 1)
+                if para_end < 0:
+                    para_end = length
                 close = _find_unescaped(text, "$", index + 1)
-                index = length if close < 0 else close + 1
-                continue
+                if close >= 0 and close < para_end:
+                    index = close + 1
+                    continue
+                else:
+                    index += 1
+                    continue
         elif text.startswith("\\(", index) and not _is_escaped(text, index):
+            para_end = text.find("\n\n", index + 2)
+            if para_end < 0:
+                para_end = length
             close = _find_unescaped(text, "\\)", index + 2)
-            index = length if close < 0 else close + 2
-            continue
+            if close >= 0 and close < para_end:
+                index = close + 2
+                continue
+            else:
+                index += 2
+                continue
 
         match = _EVENT_RE.match(text, index)
         if match and not _is_escaped(text, index):
@@ -463,7 +689,7 @@ def _after_references_heading(text: str, start: int) -> int:
             index = end
             continue
         begin = _SPECIAL_BEGIN_RE.match(text, match.start())
-        if begin and begin.group("env").lower() in ("thebibliography", "biblist", "bibdiv", "bibblock"):
+        if begin and begin.group("env").lower() in BIBLIOGRAPHY_ENVIRONMENTS:
             end = _find_environment_end(text, match.start(), begin.group("env"))
             index = end[1] if end else begin.end()
             continue
@@ -501,7 +727,7 @@ def _parse_fragment(parent: Node, text: str, split_sentences: SentenceSplitter) 
             close_start, close_end = end
             inner = text[begin.end() : close_start]
             full = text[match.start() : close_end].strip()
-            if environment in {"thebibliography", "biblist", "bibdiv", "bibblock"}:
+            if environment in BIBLIOGRAPHY_ENVIRONMENTS:
                 position = close_end
                 continue
             if environment in KEYWORD_ENVIRONMENTS:
@@ -631,7 +857,7 @@ def build_tree(text: str, split_sentences: SentenceSplitter) -> Node:
 
         if lowered.startswith("\\begin"):
             begin = _SPECIAL_BEGIN_RE.match(body, match.start())
-            if begin and begin.group("env").lower() in ("thebibliography", "biblist", "bibdiv", "bibblock"):
+            if begin and begin.group("env").lower() in BIBLIOGRAPHY_ENVIRONMENTS:
                 end = _find_environment_end(body, match.start(), begin.group("env"))
                 position = end[1] if end else begin.end()
                 continue
