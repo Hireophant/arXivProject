@@ -75,6 +75,11 @@ assert 'MEMBER_NAME' not in ns
 assert ns['DRIVE_BACKUP_ROOT'].parts[-2:]==('Milestone2','Danh2')
 calls=[];google=types.ModuleType('google');google.__path__=[]
 colab=types.ModuleType('google.colab');colab.drive=types.SimpleNamespace(mount=lambda p:calls.append(p))
+secret_calls=[]
+colab.userdata=types.SimpleNamespace(
+    get=lambda name: secret_calls.append(name) or 'fake-colab-token',
+    SecretNotFoundError=KeyError, NotebookAccessError=PermissionError)
+original_env=os.environ.copy()
 google.colab=colab;sys.modules['google']=google;sys.modules['google.colab']=colab
 ns['RUN_PARSER']=True
 with TemporaryDirectory() as temporary:
@@ -84,18 +89,34 @@ with TemporaryDirectory() as temporary:
     clone=['git','clone','--branch',ns['REPOSITORY_BRANCH'],'--single-branch',
            'https://github.com/Hireophant/arXivProject.git',str(checkout)]
     install=[sys.executable,'-m','pip','install','-r',str(checkout/'src/requirements.txt')]
-    def simulate_network(command, *, check):
+    def simulate_network(command, *, check, env=None):
         assert check
         calls.append(command)
         if command == clone:
+            import base64
+            index=int(original_env.get('GIT_CONFIG_COUNT','0'))
+            assert env[f'GIT_CONFIG_KEY_{index}']=='http.https://github.com/.extraheader'
+            expected='Authorization: Basic '+base64.b64encode(b'x-access-token:fake-colab-token').decode()
+            assert env[f'GIT_CONFIG_VALUE_{index}']==expected
+            assert 'fake-colab-token' not in repr(command)
             shutil.copytree(repo/'src', checkout/'src')
         else:
             assert command == install and (checkout/'src/requirements.txt').is_file()
+            assert env is None
     with patch.object(subprocess, 'run', side_effect=simulate_network):
         exec(setup,ns)
         assert ns['PROJECT_DIR']==checkout
         exec(setup,ns)
     assert calls==[clone,install,'/content/drive',install,'/content/drive'],calls
+    assert secret_calls==['GITHUB_TOKEN'],secret_calls
+    assert os.environ.copy()==original_env
+    assert 'github_token' not in ns
+    ns['PROJECT_DIR']=Path(temporary)/'missing-secret-checkout'
+    colab.userdata.get=lambda name: (_ for _ in ()).throw(KeyError(name))
+    with patch.object(subprocess, 'run', side_effect=AssertionError('Git ran without credentials')):
+        try:exec(setup,ns)
+        except RuntimeError as error:assert 'Colab Secrets' in str(error)
+        else:raise AssertionError('Missing secret should stop setup')
     os.chdir(repo)
 """
         completed=subprocess.run([sys.executable,'-X','utf8','-c',code],cwd=repo,capture_output=True,text=True,encoding='utf-8',errors='replace')
