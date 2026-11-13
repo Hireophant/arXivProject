@@ -67,13 +67,36 @@ Còn chưa chốt:
 
 **Trả lời:**
 
-```text
-N1:
-N2:
-N3:
-Nhóm đồng ý dùng:
-Còn chưa chốt:
-```
+**N1. Đề xuất đủ 7 feature để bắt đầu**
+
+Với **mỗi cặp** BibTeX entry–candidate reference của cùng một bài, đề xuất tính **cùng lúc cả 7 cột** dưới đây: 3 tín hiệu chính (title, tác giả, ID), 2 cờ thiếu dữ liệu và 2 điểm bổ sung. Câu hỏi N1 gợi ý trình bày 2–3 feature cơ bản, nhưng phương án Nguyên đã chuẩn bị gồm đủ 7 cột:
+
+| Thứ tự | Feature | Hiểu đơn giản và cách tính | Điểm cao/thấp nói gì? | Vì sao hữu ích; khi nào dễ sai; chi phí dự kiến |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | `title_jaccard` | So tập từ trong `bibtex.title` và `references.ref_title` sau khi làm sạch: số từ chung / số từ có trong ít nhất một title. | `1` là cùng tập từ; `0` là không chung từ. | Nhận ra title giống dù đổi thứ tự từ; hai bài khác nhau vẫn có thể chung nhiều từ. Chi phí thấp. |
+| 2 | `author_jaccard` | So tập tác giả trong `bibtex.authors` và `references.ref_authors` sau khi chuẩn hóa tên, chẳng hạn họ + chữ cái đầu tên: số tác giả chung / số tác giả có ở ít nhất một bên. | `1` là cùng tập tác giả; `0` là không thấy tác giả chung. | Giúp phân biệt title gần giống; tên viết tắt, trùng họ hoặc thiếu tác giả dễ làm lệch điểm. Chi phí thấp. |
+| 3 | `arxiv_id_signal` | Tìm **mã bài được trích dẫn** trong URL/journal/DOI arXiv của entry, bỏ hậu tố phiên bản rồi so với `references.ref_arxiv_id`. | Trùng mã: `+1`; entry không có mã để so: `0`; có mã nhưng khác: `-1`. | Mã trùng là dấu hiệu rất mạnh; thiếu mã không có nghĩa cặp sai. **Không** so `bibtex.arxiv_id` vì đó là mã bài đang trích dẫn. Chi phí rất thấp. |
+| 4 | `title_missing` | Bằng `1` nếu một trong hai phía thiếu title; ngược lại bằng `0`. | `1` nghĩa là chưa đủ title để so, không phải title khác nhau. | Giúp model hiểu vì sao điểm so title bằng `0`; bản thân cờ này không xác định cặp đúng. Chi phí rất thấp. |
+| 5 | `authors_missing` | Bằng `1` nếu một trong hai phía thiếu authors; ngược lại bằng `0`. | `1` nghĩa là chưa đủ tác giả để so, không phải tác giả khác nhau. | Giúp model hiểu vì sao điểm so tác giả bằng `0`; bản thân cờ này không xác định cặp đúng. Chi phí rất thấp. |
+| 6 | `title_char_3gram` | Làm sạch hai title, bỏ khoảng trắng/dấu câu, cắt thành các cụm 3 ký tự liên tiếp; số cụm chung / số cụm có ở ít nhất một title. | Gần `1` là các đoạn chữ rất giống; gần `0` là ít đoạn giống. | Bổ sung cho cách so từ khi có lỗi gõ hoặc khác gạch nối; title khác nhau vẫn có thể chung nhiều cụm. Chi phí thấp đến vừa. |
+| 7 | `author_coverage` | Dùng tập tác giả đã chuẩn hóa ở dòng 2: số tác giả chung / số tác giả của **danh sách ngắn hơn**. | Gần `1` nghĩa là phần lớn tác giả của danh sách ngắn cũng xuất hiện bên kia. | Hữu ích khi một bên chỉ ghi vài tác giả hoặc `et al.`; trùng một tác giả phổ biến cũng có thể đạt `1` oan. Chi phí thấp. |
+
+Nếu thiếu title/authors, các điểm so tương ứng được đặt `0` và cờ thiếu ở dòng 4–5 được bật như N2. Khi triển khai, tính cả 7 cột; khi đánh giá, thử lần lượt title → thêm tác giả → thêm ID và 2 cờ thiếu → thêm điểm 3 ký tự → thêm độ phủ tác giả trên **cùng tập validation**. **Chưa có kết quả thử nghiệm chứng minh cả 7 cột đều cần giữ**. Các hướng dự phòng như so title rút gọn, khoảng cách sửa ký tự, TF-IDF hoặc chênh lệch năm chỉ thử nếu phân tích lỗi cho thấy cần, chưa thuộc 7 cột ban đầu. Công thức chi tiết, điều kiện thử hướng dự phòng và ví dụ tính tay nằm trong [ghi chú của Nguyên](nguyen_preM3.md#2-các-feature-đề-xuất-và-thứ-tự-dùng).
+
+**N2. Thiếu title hoặc authors**
+
+Nếu một bên thiếu title, đặt điểm so title bằng `0` và `title_missing = 1`; nếu một bên thiếu authors, đặt điểm so tác giả bằng `0` và `authors_missing = 1`. Nếu hai bên đều **có** dữ liệu mà không giống, điểm vẫn có thể bằng `0` nhưng cờ thiếu bằng `0`. Nhờ vậy model phân biệt được “không có thông tin để so” với “đã so và thấy khác”. Khi title giống nhưng authors khác, model sẽ nhìn cả điểm title cao **và** điểm author thấp; không tự gán nhãn `1` chỉ vì title cao.
+
+**N3. Đầu vào từ Khánh và đầu ra cho Khang**
+
+- Cần dữ liệu `bibtex` M2 và `references` M1 của **cùng publication**; quy tắc làm sạch title/tên tác giả cần thống nhất với Khánh trước khi tính. Khánh cung cấp đáp án đã gán nhãn cho các entry được chọn: candidate đúng, đã xác nhận không có candidate đúng, hoặc chưa kiểm tra; kèm nguồn nhãn tay/tự động. **Entry chưa kiểm tra không được coi là nhãn `0`.**
+- Giao cho Khang một dòng cho mỗi cặp, có khóa `(arxiv_id, citation_key, ref_arxiv_id)` để biết đang so mục nào với bài nào, cộng 7 cột feature kể trên. Với các entry đã gán nhãn, nối thêm `label = 1` cho candidate đúng và `label = 0` cho các candidate sai; entry đã xác nhận không có match thì mọi candidate đều `0`. `label` là đáp án để học/đánh giá, **không phải feature** và không do điểm feature tự quyết định.
+- Ví dụ từ [mẫu đã chuẩn bị](nguyen_preM3.md#3-ví-dụ-chạy-tay-trên-mẫu-thật-260201541): entry `liu2024visual` so với candidate `2304.08485` có đủ 7 cột theo thứ tự N1 là `(1; 1; 0; 0; 0; 1; 1)`. Cặp với `2310.03744` có `(0,5; 0,6; 0; 0; 0; 0,512; 0,75)`. ID bằng `0` ở cả hai cặp vì entry không có mã arXiv; cặp sai vẫn có `author_coverage = 0,75`, cho thấy không thể quyết định bằng một điểm riêng lẻ. Đây là **minh họa từ dữ liệu raw M1–M2**, chưa phải nhãn M3 đã được Khánh xác nhận.
+- Các điểm so chuỗi và cờ thiếu có thể tính trực tiếp từ từng cặp, không cần học tham số từ nhãn. Nếu sau này thử TF-IDF hoặc cách có trọng số từ dữ liệu, chỉ học trọng số trên tập **train** rồi áp dụng cho validation/test. Trọng số kết hợp feature và ngưỡng dự đoán của model chưa được chốt; cần khớp dạng bảng đầu ra với Khang.
+
+**Nhóm đồng ý dùng:** Chưa ghi nhận quyết định chung của nhóm trong tài liệu hiện có. Các mục N1–N3 ở trên là **đề xuất của Nguyên để mang tới buổi họp**.
+
+**Còn chưa chốt:** Quy tắc cleaning cụ thể và cách bàn giao nhãn với Khánh; dạng đầu vào model, cách mã hóa `arxiv_id_signal`, trọng số/ngưỡng và bộ feature cuối cùng với Khang. Các lựa chọn này cần được thống nhất hoặc kiểm trên validation khi triển khai.
 
 ## 3. Hỏi Khang — Modeling + Evaluation
 
