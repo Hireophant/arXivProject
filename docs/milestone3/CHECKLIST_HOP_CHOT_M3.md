@@ -53,13 +53,13 @@ Còn chưa chốt:
 
 ## 2. Hỏi Nguyên — Feature Engineering
 
-- [ ] **N1.** Bạn đề xuất 2–3 features nào để bắt đầu? Mỗi feature tính đơn giản thế nào?
+- [x] **N1.** Bạn đề xuất 2–3 features nào để bắt đầu? Mỗi feature tính đơn giản thế nào?
 
   **Gợi ý:** với mỗi feature, ghi tên, dùng trường nào, cách tính và số lớn/nhỏ có ý nghĩa gì. Nêu một hạn chế và lý do chọn; chỉ dùng thông tin thực có ở hai phía.
-- [ ] **N2.** Nếu thiếu title hoặc authors thì bạn đề xuất xử lý thế nào?
+- [x] **N2.** Nếu thiếu title hoặc authors thì bạn đề xuất xử lý thế nào?
 
   **Gợi ý:** phân biệt “không có dữ liệu” với “có dữ liệu nhưng không giống”. Nếu title rất giống mà authors khác thì các features giúp model nhận ra thế nào?
-- [ ] **N3.** Bạn cần dữ liệu gì từ Khánh và sẽ đưa những thông tin/con số gì cho Khang?
+- [x] **N3.** Bạn cần dữ liệu gì từ Khánh và sẽ đưa những thông tin/con số gì cho Khang?
 
   **Gợi ý:** mô tả một mẫu đầu vào và một dòng đầu ra bằng lời, có cách biết đó là cặp entry–reference nào. Trao đổi với Khang để khớp dạng đầu vào model; nêu feature nào cần học từ train nếu có.
 
@@ -109,7 +109,7 @@ Nếu một bên thiếu title, đặt điểm so title bằng `0` và `title_mi
 - [x] **M3.** Bạn đề xuất chọn bài cho train/valid/test thế nào để đúng đề và không lẫn cùng một bài giữa các tập?
 
   **Gợi ý:** nói cách chọn từ manual/automatic pool và giữ các versions cùng bài trong cùng tập. Validation dùng để chọn gì, test dùng lúc nào? Số bài bắt buộc đã ghi ở mục 4, không cần nghĩ lại.
-- [ ] **M4.** Từ điểm model, bạn lấy top 5 và tính MRR@5 thế nào? Bạn muốn so kết quả với cách đơn giản nào?
+- [x] **M4.** Từ điểm model, bạn lấy top 5 và tính MRR@5 thế nào? Bạn muốn so kết quả với cách đơn giản nào?
 
   **Gợi ý:** nói cách xử lý dưới 5 candidates hoặc bằng điểm; tính thử đáp án ở hạng 2, ngoài top 5 và no-match. Nêu baseline muốn so, dùng cùng split/candidates; phân biệt kết quả dựa trên nhãn tay và nhãn tự động có thể sai.
 
@@ -124,13 +124,13 @@ M1: Khang đề xuất train Logistic Regression trước để lấy mốc, r�
     học thứ tự ứng viên trong từng mục BibTeX. Cả ba chấm điểm từng ứng viên.
 M2: Nhận từ Khánh arXiv ID của bài chứa BibTeX, citation key, reference đúng
     hoặc trạng thái no-match/chưa gán nhãn, và nguồn nhãn tay/tự động.
-    Bắt đầu với ba đặc trưng chính từ Nguyên: arXiv ID có trùng chính xác
-    sau khi chuẩn hóa không, độ giống tiêu đề và độ giống tác giả. Với ID,
-    phân biệt trùng, khác và thiếu ID ở mục BibTeX. ID dùng để so là ID của
-    tài liệu được trích dẫn, có thể đọc từ URL arXiv trong mục BibTeX nếu có.
+    Ba đặc trưng chính từ Nguyên là arxiv_id_signal (+1 trùng, 0 thiếu,
+    -1 khác sau khi chuẩn hóa), title_jaccard và author_jaccard (đều từ 0
+    đến 1). So ID của tài liệu được trích dẫn với ID của ứng viên.
     Nối dữ liệu theo arXiv ID của bài chứa BibTeX, citation key và arXiv ID
-    của ứng viên. Nhóm sẽ thêm đặc trưng bổ trợ ở lượt thử sau. Danh sách cụ thể
-    sẽ chốt sau và kiểm tra bằng MRR@5 trên validation.
+    của ứng viên. Nguyên đề xuất bàn giao thêm title_missing, authors_missing,
+    title_char_3gram và author_coverage. Thử thêm từng nhóm đặc trưng và so
+    MRR@5 trên cùng validation để quyết định giữ cột nào cho model.
     Ví dụ, nếu B đúng trong [A, B, C] thì nhãn là [0, 1, 0]. No-match đã xác
     nhận có toàn nhãn 0. Mục chưa gán nhãn không vào train hoặc tính MRR@5.
     Nếu có quá nhiều cặp 0, có thể thử tăng trọng số cặp đúng với mô hình
@@ -142,25 +142,27 @@ M3: Chia theo arXiv ID của bài chứa BibTeX, giữ mọi version và entry c
     khi đã chốt. Danh sách bài cụ thể sẽ lấy từ hai pool nhãn.
 M4: Xếp điểm giảm dần trong từng mục BibTeX, giữ tối đa 5 arXiv ID ứng viên
     khác nhau của cùng bài. Thiếu ứng viên thì điền null ở các vị trí còn lại.
+    Khi bằng điểm cuối, xếp theo arXiv ID ứng viên đã chuẩn hóa tăng dần.
     Đáp án ở hạng 2 được 0,5 điểm. Ngoài top 5 hoặc no-match đã xác nhận được
     0 điểm. MRR@5 là trung bình trên các mục đã gán nhãn trong test.
-    Baseline Khang đề xuất: ưu tiên mạnh arXiv ID trùng sau khi chuẩn hóa,
-    tiếp đến là độ giống tiêu đề, rồi độ giống tác giả. Khi thiếu ID ở
-    mục BibTeX, dùng tiêu đề và tác giả. Đây là thứ tự ưu tiên giữa các
-    tín hiệu. Tác giả vẫn bổ trợ khi điểm tiêu đề khác nhau, và nhóm sẽ
-    xét thêm đặc trưng phụ khi có dữ liệu.
+    Baseline thử đầu tiên: đưa ứng viên có arxiv_id_signal = +1 lên trước,
+    rồi xếp theo điểm 0,7 × title_jaccard + 0,3 × author_jaccard. Tiêu đề
+    có trọng số cao hơn, tác giả vẫn có thể đổi thứ hạng khi tiêu đề gần
+    nhau. Khi mục thiếu ID hoặc danh sách không có ID trùng, xếp bằng điểm
+    tiêu đề và tác giả. Trường hợp có ID nhưng không tìm thấy ứng viên trùng
+    được ghi lại để đối chiếu với Khánh, không tự gán nhãn no-match.
+    Tỷ lệ 0,7/0,3 là cấu hình thử. Các cột bổ trợ sẽ được kiểm trên validation.
     So baseline và model trên cùng split và ứng viên. Xem MRR@5 chung và
     riêng theo nguồn nhãn vì nhãn tự động có thể lặp lại lỗi của matcher.
 Nhóm đồng ý dùng: Chưa có xác nhận của nhóm.
-Còn chưa chốt: Cách kết hợp điểm trong baseline, cách xếp khi BibTeX có ID
-                nhưng không có ứng viên trùng ID, và cách xử lý khi điểm
-                cuối bằng nhau. Danh sách bài, đặc trưng phụ và cấu hình
-                cân bằng nhãn sẽ chọn khi có dữ liệu để thử.
+Còn chưa chốt: Danh sách bài từng tập, trọng số baseline cuối cùng, bộ
+                đặc trưng giữ lại và cấu hình cân bằng nhãn. Chọn sau
+                khi có dữ liệu để thử.
 ```
 
-**Ví dụ chạy tay của Khang.** Dùng các reference có trong dữ liệu M1 của bài `2609.07258` và hai citation key trong `main.bib` của bài đó. Điểm, thứ hạng và mục `X` bên dưới là giả định để minh họa.
+**Ví dụ chạy tay của Khang.** Ví dụ baseline dùng điểm feature của Nguyên và một tình huống giả định có ID trùng. Ví dụ MRR@5 dùng hai mục BibTeX có thật của bài `2609.07258`, với điểm dự đoán, thứ hạng và mục `X` giả định.
 
-- Với baseline, giả sử một mục có URL chứa arXiv ID `2206.06994`. Việc trùng ID là tín hiệu mạnh nhất giúp ưu tiên ProcTHOR. Nếu mục thiếu ID và hai ứng viên có tiêu đề gần giống nhau, độ trùng tác giả có thể giúp phân biệt.
+- Với baseline, giả sử một mục có URL chứa arXiv ID `2206.06994`. ProcTHOR đứng đầu nhờ trùng ID. Nếu mục thiếu ID, dùng mẫu `liu2024visual` của Nguyên: ứng viên `2304.08485` được `0,7 × 1 + 0,3 × 1 = 1,00`, còn `2310.03744` được `0,7 × 0,5 + 0,3 × 0,6 = 0,53`. Mẫu này minh họa cách xếp điểm trước khi có nhãn M3 chính thức.
 - Với `deitke2022`, ứng viên ProcTHOR (`2206.06994`) đúng vì khớp tên bài và tác giả. Nếu Nguyên tính điểm tiêu đề `1,00` và tác giả `0,90`, cặp này có nhãn `1`. Một ứng viên khác như SpatialVLM (`2401.12168`) có nhãn `0`. Giả sử model chấm SpatialVLM `0,91`, ProcTHOR `0,87` và các ứng viên còn lại thấp hơn. Top 5 minh họa là `[2401.12168, 2206.06994, 2306.09310, 2406.11824, 1810.12440]`. Đáp án đúng đứng thứ 2, được `0,5`.
 - Với `yeshwanth2023scannet++`, giả sử đáp án đúng `2308.11417` đứng hạng 6, mục đó được `0`. Mục giả định `X` đã xác nhận không có reference khớp cũng được `0`.
 - Nếu tập test minh họa chỉ có ba mục này, **MRR@5 = (0,5 + 0 + 0) / 3 ≈ 0,167**.
