@@ -29,6 +29,7 @@ dist/
 # Put custom run roots under data/ so their outputs stay out of Git.
 data/
 downloads/
+input/preparationM2/
 logs/
 metrics/
 milestone1_demo/

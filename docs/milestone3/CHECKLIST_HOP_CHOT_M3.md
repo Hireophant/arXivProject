@@ -25,16 +25,16 @@ Người dùng AI có thể yêu cầu: **“Hãy giúp tôi trả lời phần 
 
 ## 1. Hỏi Khánh — Cleaning + Labelling
 
-- [ ] **K1.** Bạn đề xuất làm sạch tên bài và tên tác giả bằng những bước nào?
+- [x] **K1.** Bạn đề xuất làm sạch tên bài và tên tác giả bằng những bước nào?
 
   **Gợi ý:** nêu các bước chính cho title và authors; cách xử lý lệnh LaTeX, tên viết tắt hoặc thiếu thông tin. Cho một ví dụ trước/sau và nói thông tin nào cần giữ để tránh làm hai bài khác nhau trông giống nhau.
-- [ ] **K2.** Khi gán nhãn tay, bạn dựa vào đâu để chọn reference đúng? Nếu chưa chắc thì xử lý thế nào?
+- [x] **K2.** Khi gán nhãn tay, bạn dựa vào đâu để chọn reference đúng? Nếu chưa chắc thì xử lý thế nào?
 
   **Gợi ý:** xem title, authors, ID hay nguồn nào; khi nào đủ để kết luận match/no-match. Nói cách xử lý ca khó và ai kiểm lại, không đổi “chưa biết” thành “không match”.
-- [ ] **K3.** Bạn đề xuất cách gán nhãn tự động nào? Khi không tìm thấy hoặc có hai reference gần giống thì làm gì?
+- [x] **K3.** Bạn đề xuất cách gán nhãn tự động nào? Khi không tìm thấy hoặc có hai reference gần giống thì làm gì?
 
   **Gợi ý:** mô tả thứ tự các bước, dấu hiệu để nhận match và một lỗi dễ gặp. Ngưỡng chưa thử thì ghi cần thử sau; nói cách kiểm lại một mẫu nhãn và hoàn tất ca khó để không bỏ sót entry của bài được chọn.
-- [ ] **K4.** Bạn muốn cả nhóm gán nhãn và ghi đáp án bằng cách nào để phân biệt đã match, đã xác nhận không match và chưa kiểm tra?
+- [x] **K4.** Bạn muốn cả nhóm gán nhãn và ghi đáp án bằng cách nào để phân biệt đã match, đã xác nhận không match và chưa kiểm tra?
 
   **Gợi ý:** dùng bảng tính hay công cụ gì; minh họa cách ghi bài, entry, reference đúng/trạng thái và nhãn tay hay tự động. Nêu cách chọn bài/entries để gán tay và chia người kiểm; chưa cần tự thiết kế schema code.
 
@@ -43,13 +43,65 @@ Người dùng AI có thể yêu cầu: **“Hãy giúp tôi trả lời phần 
 **Trả lời:**
 
 ```text
-K1:
-K2:
-K3:
-K4:
-Nhóm đồng ý dùng:
-Còn chưa chốt:
+K1: Khánh đề xuất 3 bước làm sạch cơ bản:
+    1. Title: bóc các lệnh wrapper LaTeX (\textbf{}, \emph{}, v.v.) giữ lại chữ bên
+       trong, bóc dấu $ math mode giữ ký tự toán, giải mã ký tự đặc biệt (\& thành &),
+       chuyển về chữ thường (lowercase) và gộp khoảng trắng thừa. Giữ lại số và dấu câu
+       có nghĩa (như Part I/II, hai chấm subtitle) để tránh làm hai bài khác nhau trông
+       giống nhau.
+    2. Authors: tách danh sách tác giả (theo 'and' ở BibTeX), chuẩn hóa về dạng
+       (họ, chữ cái đầu tên) để so sánh bền vững (ví dụ "A. Vaswani" và "Ashish Vaswani"
+       đều thành "vaswani a"). Bỏ 'others'/'et al.' và bật cờ danh sách chưa đầy đủ.
+    3. Dữ liệu thiếu: nếu thiếu year/doi thì giữ None, không điền số 0; nếu thiếu tác giả
+       thì cậy vào độ trùng khớp tiêu đề.
+K2: Khi gán nhãn tay, dựa vào 3 thông tin theo thứ tự ưu tiên:
+    1. Mã định danh: nếu entry có DOI hoặc trích xuất được mã arXiv trùng với candidate.
+    2. Tên bài: sau khi làm sạch có trùng khớp hoặc gần như trùng hoàn toàn.
+    3. Tác giả và năm: trùng họ tác giả đầu và năm không lệch quá 1 năm (tính độ trễ
+       giữa preprint arXiv và xuất bản kỷ yếu/tạp chí).
+    - Kết luận MATCH khi tên bài và tác giả khớp rõ ràng.
+    - Kết luận NO-MATCH khi đã rà soát hết danh sách candidates của bài đó mà không có
+      bài nào khớp (do trích dẫn sách giáo khoa, trang web, hoặc bài không có trên arXiv).
+    - Xử lý ca khó: không tự tiện đổi "chưa biết" thành no-match. Ghi nhận cờ need_review
+      kèm lý do để thành viên khác trong nhóm kiểm tra chéo, chỉ chốt khi cả hai đồng thuận.
+K3: Khánh chọn Phương án 1 — Kiểm tra từng cửa xét duyệt (Rule-based Cascade):
+    - Cửa 1 (Mã số): trùng DOI hoặc mã arXiv trích xuất được -> chốt match ngay.
+    - Cửa 2 (Khớp chính xác): tiêu đề sau làm sạch trùng 100% + trùng họ tác giả đầu
+      + năm bằng nhau hoặc lệch <= 1 -> chốt match.
+    - Cửa 3 (Khớp mờ có kiểm soát): tiêu đề giống đa số từ (>= 85-90%) + trùng ít nhất
+      1 tác giả + năm tương thích -> chốt match.
+    - Nếu qua cả 3 cửa mà không tìm thấy -> xác nhận NO-MATCH (toàn bộ candidates mang nhãn 0).
+    - Ca khó / hai candidate gần giống: chuyển sang danh sách chờ duyệt tay để hoàn tất,
+      đảm bảo không bỏ sót entry nào của publication tự động theo đúng yêu cầu đề bài.
+    - Lỗi dễ gặp: hai bài cùng nhóm tác giả viết trong cùng năm (Part 1, Part 2) hoặc
+      trùng tiêu đề nhưng khác tác giả; chặn bằng cách bắt buộc kiểm tra họ tác giả.
+    - Kiểm tra chất lượng: rút mẫu ngẫu nhiên khoảng 20-30 entries tự động để gán tay
+      kiểm chứng lại, mục tiêu đạt độ chuẩn xác (Precision) >= 98%.
+K4: Đề xuất cả nhóm ghi nhận đáp án vào bảng tính (Google Sheets/CSV) hoặc JSONL:
+    - Mỗi dòng ứng với một entry, gồm các cột: arxiv_id (bài chứa), citation_key,
+      status (MATCH / NO_MATCH / PENDING), groundtruth_arxiv_id (mã arXiv đúng hoặc None),
+      label_source (manual / automatic), annotator (người gán/kiểm tra).
+    - Phân biệt rõ: MATCH là có candidate đúng; NO_MATCH là đã kiểm tra và xác nhận
+      không có trong pool; PENDING là chưa kiểm tra (tuyệt đối không đưa vào train).
+    - Phân chia: mỗi người trong 4 người nhận 5 bài gán tay (mỗi bài >= 20 entries) để
+      đạt đủ chỉ tiêu 20 bài / 400 entries của đề. Chọn chung 1 bài để cả nhóm cùng gán
+      nhằm đo độ đồng thuận giữa các thành viên.
+Nhóm đồng ý dùng: Chưa có xác nhận chính thức của nhóm. Các mục K1–K4 là đề xuất của
+                Khánh mang tới buổi họp.
+Còn chưa chốt: Ngưỡng tỷ lệ từ trùng ở Cửa 3, danh sách 20 bài cụ thể phân công cho
+                4 người và định dạng file ghi nhãn cuối cùng (Sheets hay JSONL).
 ```
+
+**Ví dụ mang tới của Khánh.** Minh họa từ entry trích dẫn của bài `2609.07258` và tình huống giả định:
+
+- **Entry 1 (`deitke2022`):**
+  - Gốc: `title = {ProcTHOR: Large-Scale Embodied AI Using \textbf{Procedural} Generation}`, `authors = {Matt Deitke and Eli VanderBilt and ...}`, `year = 2022`.
+  - Sau clean: `title = "procthor large-scale embodied ai using procedural generation"`, `authors = [("deitke", "m"), ("vanderbilt", "e"), ...]`, `year = 2022`.
+  - So với candidate `2206.06994`: tiêu đề khớp 100%, họ tác giả đầu `deitke` trùng, năm $2022 = 2022$ $\to$ Qua Cửa 2, chốt MATCH. Ghi nhận: `status = MATCH`, `groundtruth_arxiv_id = "2206.06994"`.
+- **Entry 2 (`goodfellow2016deep` - Trích dẫn sách giáo khoa):**
+  - Gốc: `title = {Deep Learning}`, `authors = {Ian Goodfellow and Yoshua Bengio}`, `year = 2016`.
+  - Candidates trong bài không có cuốn sách này trên arXiv $\to$ Không qua được bất kỳ cửa nào $\to$ Chốt NO-MATCH. Ghi nhận: `status = NO_MATCH`, `groundtruth_arxiv_id = null`.
+- **Chỗ dễ nhầm và cách kiểm lại:** Bài báo có tiêu đề sửa đổi nhỏ giữa bản preprint và bản kỷ yếu (ví dụ thêm phụ đề sau dấu hai chấm). Nếu Cửa 2 trượt thì Cửa 3 sẽ bắt được nhờ điểm trùng từ cao và trùng họ tác giả. Kiểm tra lại bằng cách rút mẫu kiểm tra chéo giữa các thành viên.
 
 ## 2. Hỏi Nguyên — Feature Engineering
 
