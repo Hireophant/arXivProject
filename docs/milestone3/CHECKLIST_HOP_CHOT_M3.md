@@ -1,5 +1,7 @@
 # Checklist họp chốt hướng làm M3
 
+**Tài liệu triển khai tiếp theo (14/11/2026):** [plan phân công M3](PHAN_CONG_MILESTONE_3_4_NGUOI.md), [hợp đồng dữ liệu](HOP_DONG_DU_LIEU_M3.md) và [kiểm tra ZIP M2](KIEM_TRA_INPUT_M2_20261113.md). Các câu trả lời gốc dưới đây được giữ nguyên; quyết định chưa xác nhận vẫn được liệt kê riêng trong hợp đồng.
+
 Dựa trên [preM3 — phân việc tìm hiểu](preM3.md) và [đề M3 trong repo](../../ARXIV_PROJECT_FULL.md#milestone-matching).
 
 Leader có thể dùng [câu hỏi vấn đáp dẫn vào checklist](CAU_HOI_VAN_DAP_M3.md) để nghe các bạn giải thích, thử ví dụ rồi chốt các mục bên dưới.

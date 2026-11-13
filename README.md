@@ -244,6 +244,29 @@ Notebook report snapshots contain `permanent_failures.csv`, `papers.csv`, `versi
 
 ## Verification and submission
 
+### M3 shared development inputs
+
+The [M3 input guide](docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md) describes the
+shared record contracts, immutable JSONL packs and per-owner starting data.
+`src/matching/contracts.py` defines the row types and explicit Parquet schemas;
+`inputs.py` validates packs and `samples.py` creates independent synthetic
+raw/clean/model examples. These examples require no teammate's implementation.
+
+```bash
+python -m unittest discover -s tests -p test_m3_inputs.py -v
+python -m src.matching.samples --output data/milestone3/team-inputs-dev
+```
+
+The prepared local handoff is `data/milestone3/M3_TEAM_INPUTS_v2.zip` (outside
+Git), with 54,969 actual M2 BibTeX entries, 400 pending annotation rows and
+separate synthetic examples. Matching against actual data remains blocked until
+the corresponding M1 reference metadata is supplied and verified. Missing M1
+must never be treated as a confirmed empty candidate pool or no-match label.
+The final submitted dataset remains Parquet; production matching and training
+are tracked in the [M3 task plan](docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md).
+
+### Existing offline verification
+
 Run the current offline regression suite from the project root:
 
 ```bash
