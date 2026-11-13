@@ -28,15 +28,12 @@ Người dùng AI có thể yêu cầu: **“Hãy giúp tôi trả lời phần 
 - [ ] **K1.** Bạn đề xuất làm sạch tên bài và tên tác giả bằng những bước nào?
 
   **Gợi ý:** nêu các bước chính cho title và authors; cách xử lý lệnh LaTeX, tên viết tắt hoặc thiếu thông tin. Cho một ví dụ trước/sau và nói thông tin nào cần giữ để tránh làm hai bài khác nhau trông giống nhau.
-
 - [ ] **K2.** Khi gán nhãn tay, bạn dựa vào đâu để chọn reference đúng? Nếu chưa chắc thì xử lý thế nào?
 
   **Gợi ý:** xem title, authors, ID hay nguồn nào; khi nào đủ để kết luận match/no-match. Nói cách xử lý ca khó và ai kiểm lại, không đổi “chưa biết” thành “không match”.
-
 - [ ] **K3.** Bạn đề xuất cách gán nhãn tự động nào? Khi không tìm thấy hoặc có hai reference gần giống thì làm gì?
 
   **Gợi ý:** mô tả thứ tự các bước, dấu hiệu để nhận match và một lỗi dễ gặp. Ngưỡng chưa thử thì ghi cần thử sau; nói cách kiểm lại một mẫu nhãn và hoàn tất ca khó để không bỏ sót entry của bài được chọn.
-
 - [ ] **K4.** Bạn muốn cả nhóm gán nhãn và ghi đáp án bằng cách nào để phân biệt đã match, đã xác nhận không match và chưa kiểm tra?
 
   **Gợi ý:** dùng bảng tính hay công cụ gì; minh họa cách ghi bài, entry, reference đúng/trạng thái và nhãn tay hay tự động. Nêu cách chọn bài/entries để gán tay và chia người kiểm; chưa cần tự thiết kế schema code.
@@ -59,11 +56,9 @@ Còn chưa chốt:
 - [ ] **N1.** Bạn đề xuất 2–3 features nào để bắt đầu? Mỗi feature tính đơn giản thế nào?
 
   **Gợi ý:** với mỗi feature, ghi tên, dùng trường nào, cách tính và số lớn/nhỏ có ý nghĩa gì. Nêu một hạn chế và lý do chọn; chỉ dùng thông tin thực có ở hai phía.
-
 - [ ] **N2.** Nếu thiếu title hoặc authors thì bạn đề xuất xử lý thế nào?
 
   **Gợi ý:** phân biệt “không có dữ liệu” với “có dữ liệu nhưng không giống”. Nếu title rất giống mà authors khác thì các features giúp model nhận ra thế nào?
-
 - [ ] **N3.** Bạn cần dữ liệu gì từ Khánh và sẽ đưa những thông tin/con số gì cho Khang?
 
   **Gợi ý:** mô tả một mẫu đầu vào và một dòng đầu ra bằng lời, có cách biết đó là cặp entry–reference nào. Trao đổi với Khang để khớp dạng đầu vào model; nêu feature nào cần học từ train nếu có.
@@ -85,15 +80,12 @@ Còn chưa chốt:
 - [ ] **M1.** Bạn đề xuất model nào để bắt đầu? Model nhận từng cặp entry–reference hay cả danh sách candidates?
 
   **Gợi ý:** nêu một model chính, lý do chọn, nhãn dùng để học và điểm/đầu ra model trả về. Nếu có dùng pretrained model hoặc LLM thì nói rõ; chưa cần chốt mọi tham số.
-
 - [ ] **M2.** Bạn cần nhận gì từ Khánh và Nguyên để train? Entry không có match và entry chưa gán nhãn được xử lý thế nào?
 
   **Gợi ý:** minh họa một entry có một candidate đúng và nhiều candidate sai. Nói hướng xử lý nhiều cặp sai, ít cặp đúng; phần nào chưa biết thì để thành việc cần thử, không phải giải quyết ngay trong họp.
-
 - [ ] **M3.** Bạn đề xuất chọn bài cho train/valid/test thế nào để đúng đề và không lẫn cùng một bài giữa các tập?
 
   **Gợi ý:** nói cách chọn từ manual/automatic pool và giữ các versions cùng bài trong cùng tập. Validation dùng để chọn gì, test dùng lúc nào? Số bài bắt buộc đã ghi ở mục 5, không cần nghĩ lại.
-
 - [ ] **M4.** Từ điểm model, bạn lấy top 5 và tính MRR@5 thế nào? Bạn muốn so kết quả với cách đơn giản nào?
 
   **Gợi ý:** nói cách xử lý dưới 5 candidates hoặc bằng điểm; tính thử đáp án ở hạng 2, ngoài top 5 và no-match. Nêu baseline muốn so, dùng cùng split/candidates; phân biệt kết quả dựa trên nhãn tay và nhãn tự động có thể sai.
@@ -111,36 +103,7 @@ Nhóm đồng ý dùng:
 Còn chưa chốt:
 ```
 
-## 4. Leader hỏi cả nhóm — để chia task làm được
-
-- [ ] **L1.** Nhóm dùng bản dữ liệu M1–M2 nào, nằm ở đâu? Có lỗi hoặc phần chưa xong nào phải xử lý trước không?
-
-  **Gợi ý:** đưa đường dẫn/link bản chung và chọn một bài làm mẫu. Nếu chưa biết số lượng bài/entries hoặc schema thì chỉ nơi kiểm tra và người hỗ trợ; không cần ngồi đếm hay nhớ tên cột trong cuộc họp.
-
-- [ ] **L2.** Nhóm muốn chạy ở đâu và bằng gì: Colab/local, notebook/lệnh chạy? Cách đề xuất có cần thư viện, pretrained model hoặc LLM nào không?
-
-  **Gợi ý:** nêu môi trường mọi người dùng được và giới hạn thực tế nếu có, như chỉ CPU hoặc không dùng dịch vụ trả phí. Thư viện nào chưa chọn thì ghi chưa chọn, không cần chốt phiên bản ngay.
-
-- [ ] **L3.** Mỗi người muốn nhận phần triển khai nào, có thể dành bao nhiêu thời gian và xong khi nào? Ai nhận gán nhãn tay, tích hợp/kiểm tra, dataset Hugging Face và poster?
-
-  **Gợi ý:** ghi mong muốn và thời gian của từng người, phần nào cần phối hợp. Nhớ người phụ trách tài liệu/hướng dẫn chạy; đây là thông tin để soạn bảng phân công sau, chưa bắt nhóm chia sẵn từng file hay viết tiêu chí nghiệm thu.
-
-- [ ] **L4.** Deadline và hướng dẫn mới của thầy/trợ giảng là gì? Có điểm nào của đề nhóm chưa rõ cần hỏi lại không?
-
-  **Gợi ý:** ghi hạn nộp/duyệt poster và thông báo mới nếu có. Những điểm chưa rõ về nhãn, đánh giá hoặc xuất dữ liệu ghi thành câu hỏi gửi thầy/trợ giảng; không tự chọn cách hiểu thay.
-
-**Trả lời:**
-
-```text
-L1:
-L2:
-L3: Tên — phần muốn nhận — thời gian có thể làm — hạn dự kiến
-L4:
-Nhóm đã thống nhất:
-Còn chưa chốt:
-```
-
-## 5. Không cần nhóm tự thiết kế hết trong buổi họp
+## 4. Không cần nhóm tự thiết kế hết trong buổi họp
 
 Các con số và định dạng đã ghi trong đề sẽ được dùng để soạn task, không cần mọi người trả lời lại:
 
@@ -152,7 +115,7 @@ Các con số và định dạng đã ghi trong đề sẽ được dùng để 
 
 Tên hàm, cách tách file, schema nội bộ, cấu hình cụ thể và các bước kiểm tra chi tiết sẽ được soạn sau từ các câu trả lời và dữ liệu thật. Không yêu cầu nhóm tự nghĩ sẵn những thứ đó. Nếu còn lựa chọn làm thay đổi hướng đã chốt, sẽ hỏi lại, không tự quyết thay nhóm.
 
-## 6. Sau họp gửi lại
+## 5. Sau họp gửi lại
 
 Chỉ cần điền các ô trả lời trong file này, hoặc gửi câu trả lời theo mã **K1–K4, N1–N3, M1–M4, L1–L4**. Kèm ví dụ/ghi chú các bạn đã chuẩn bị nếu có.
 
