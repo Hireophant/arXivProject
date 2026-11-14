@@ -29,6 +29,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .hierarchy import find_code_span_end
+
 MATH_ENVIRONMENTS = {
     "equation",
     "equation*",
@@ -59,6 +61,9 @@ _DECL_RE = re.compile(
     r"|\\def\s*\\(?P<defname>[A-Za-z@]+)(?:#1\s*\\(?P<delcloser>[A-Za-z@]+))?"
 )
 _CMD_RE = re.compile(r"\\(?P<name>[A-Za-z@]+)")
+_QUICK_CANDIDATE_RE = re.compile(
+    r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b"
+)
 
 
 def _read_balanced(text: str, start: int, opener: str, closer: str) -> tuple[str, int] | None:
@@ -88,16 +93,29 @@ def _skip_space(text: str, index: int) -> int:
     return index
 
 
-def _parse_env_pair(body: str, nargs: int = 0) -> tuple[str, str, str | None] | None:
-    """Parse body into (kind, outer_env, inner_env). kind is 'opener', 'closer', or 'opener_label'."""
+def _parse_env_pair(body: str, nargs: int = 0) -> tuple[Any, ...] | None:
+    """Parse body into env info: ('opener'/'closer', outer, inner) or ('wrapper', outer, body, nargs)."""
     body = body.strip()
     if "\\begin" not in body and "\\end" not in body:
         return None
 
-    if nargs == 1:
-        m_label = re.fullmatch(r"\\begin\s*\{([A-Za-z*]+)\}\s*\\label\s*\{\s*#1\s*\}", body)
-        if m_label and m_label.group(1).lower() in MATH_ENVIRONMENTS:
-            return "opener_label", m_label.group(1), None
+    if nargs in (1, 2):
+        if nargs == 1:
+            m_label = re.fullmatch(r"\\begin\s*\{([A-Za-z*]+)\}\s*\\label\s*\{\s*#1\s*\}", body)
+            if m_label and m_label.group(1).lower() in MATH_ENVIRONMENTS:
+                return "opener_label", m_label.group(1), None
+
+        m_wrap = re.match(r"^\\begin\s*\{([A-Za-z*]+)\}(.*)\\end\s*\{\1\}\s*$", body, re.DOTALL)
+        if m_wrap:
+            outer = m_wrap.group(1)
+            if outer.lower() in MATH_ENVIRONMENTS:
+                b_cnt = len(re.findall(r"\\begin\s*\{" + re.escape(outer) + r"\}", body))
+                e_cnt = len(re.findall(r"\\end\s*\{" + re.escape(outer) + r"\}", body))
+                if b_cnt == 1 and e_cnt == 1:
+                    if nargs == 1 and "#1" in body:
+                        return "wrapper", outer, body, 1
+                    elif nargs == 2 and ("#2" in body or "#1" in body):
+                        return "wrapper", outer, body, 2
         return None
 
     m = re.fullmatch(r"\\(begin|end)\s*\{([A-Za-z*]+)\}", body)
@@ -153,6 +171,41 @@ def _lookup_macro(scopes: list[dict[str, Any]], name: str) -> Any:
     return None
 
 
+def _resolve_key_macro(
+    scopes: list[dict[str, Any]],
+    name: str,
+    visited: set[str] | None = None,
+    depth: int = 0,
+) -> tuple[str | None, list[str]]:
+    name = name.lstrip("\\")
+    if visited is None:
+        visited = set()
+    if depth > 5:
+        return None, [f"deep_citation_macro: \\{name}"]
+    if name in visited:
+        return None, [f"cyclic_citation_macro: \\{name}"]
+    defn = _lookup_macro(scopes, name)
+    if not defn or defn[0] != "key_list":
+        return None, [f"unsupported_citation_macro: \\{name}"]
+    raw_val = defn[1]
+    if len(raw_val) > 100000:
+        return None, [f"oversized_citation_macro: \\{name}"]
+    sub_macros = re.findall(r"\\([A-Za-z@]+)", raw_val)
+    if not sub_macros:
+        return raw_val, []
+    visited.add(name)
+    diags: list[str] = []
+    res_val = raw_val
+    for sub_mac in sub_macros:
+        sub_val, sub_diags = _resolve_key_macro(scopes, sub_mac, set(visited), depth + 1)
+        diags.extend(sub_diags)
+        if sub_val is not None:
+            res_val = re.sub(r"\\" + re.escape(sub_mac) + r"(?![A-Za-z@])", sub_val, res_val)
+        else:
+            return None, diags
+    return res_val, diags
+
+
 def _find_matching_closer(
     text: str,
     start: int,
@@ -180,22 +233,25 @@ def _find_matching_closer(
             pos += 1
             continue
         if char == "\\":
+            if text[pos : pos + 11] == "\\begingroup":
+                f_scopes.append({})
+                pos += 11
+                continue
+            if text[pos : pos + 9] == "\\endgroup":
+                if len(f_scopes) > 1:
+                    f_scopes.pop()
+                pos += 9
+                continue
             if text[pos : pos + 14] == "\\end{document}":
                 return None
-            if text[pos : pos + 6] == "\\begin" and re.match(
-                r"\\begin\{(?:verbatim\*?|lstlisting)\}", text[pos:]
-            ):
-                m_v = re.match(
-                    r"\\begin\{(?P<env>verbatim\*?|lstlisting)\}.*?\\end\{(?P=env)\}",
-                    text[pos:],
-                    re.DOTALL,
-                )
-                if m_v:
-                    pos += len(m_v.group(0))
-                    continue
+            code_end = find_code_span_end(text, pos)
+            if code_end is not None:
+                pos = code_end
+                continue
             m_decl = _DECL_RE.match(text, pos)
             if m_decl:
                 target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
+                cmd = m_decl.group("decl") or "def"
                 cursor = _skip_space(text, m_decl.end())
                 nargs = 0
                 while cursor < length and text[cursor] == "[":
@@ -211,10 +267,14 @@ def _find_matching_closer(
                     if b_res:
                         body, body_end = b_res
                         pair = _parse_env_pair(body, nargs)
-                        if pair:
-                            f_scopes[-1][target] = pair
+                        existing_defn = _lookup_macro(f_scopes, target)
+                        if cmd == "providecommand" and existing_defn is not None:
+                            pass
                         else:
-                            f_scopes[-1][target] = ("non_math",)
+                            if pair:
+                                f_scopes[-1][target] = pair
+                            else:
+                                f_scopes[-1][target] = ("non_math",)
                         pos = body_end
                         continue
             m = _CMD_RE.match(text, pos)
@@ -242,8 +302,85 @@ def _find_matching_closer(
     return None
 
 
+_KEY_LIST_RE = re.compile(r"^[A-Za-z0-9_:./+-]+(?:\s*,\s*[A-Za-z0-9_:./+-]+)*$")
+_CITE_COMMAND_NAMES = {
+    "cite",
+    "citep",
+    "citet",
+    "citealp",
+    "nocite",
+    "parencite",
+    "textcite",
+    "autocite",
+    "footcite",
+    "supercite",
+    "citeauthor",
+    "citeyear",
+    "Citet",
+    "Citep",
+}
+_CITE_CMD_NAMES_RE = "|".join(re.escape(cmd) for cmd in sorted(_CITE_COMMAND_NAMES, key=len, reverse=True))
+_CITE_CALL_MACRO_RE = re.compile(
+    rf"\\(?:{_CITE_CMD_NAMES_RE})\*?(?:\[[^\]]*\])*\s*\{{[^}}]*\\[A-Za-z@]+"
+)
+
+
+def has_macro_candidate(text: str) -> bool:
+    """Fast check whether text contains candidate macro declarations for math or citation expansion."""
+    has_cite_macro_call = bool(_CITE_CALL_MACRO_RE.search(text))
+    if not _QUICK_CANDIDATE_RE.search(text) and not has_cite_macro_call:
+        return False
+    if (
+        "\\begin" not in text
+        and "\\end" not in text
+        and "cite" not in text.lower()
+        and not has_cite_macro_call
+    ):
+        return False
+    if has_cite_macro_call:
+        return True
+    for m in _DECL_RE.finditer(text):
+        del_closer = m.group("delcloser")
+        if del_closer:
+            cursor = _skip_space(text, m.end())
+            if cursor < len(text) and text[cursor] == "{":
+                b_res = _read_balanced(text, cursor, "{", "}")
+                if b_res and "\\begin" in b_res[0] and "\\end" in b_res[0]:
+                    return True
+        else:
+            cursor = _skip_space(text, m.end())
+            nargs = 0
+            while cursor < len(text) and text[cursor] == "[":
+                opt = _read_balanced(text, cursor, "[", "]")
+                if not opt:
+                    break
+                val = opt[0].strip()
+                if val.isdigit():
+                    nargs = int(val)
+                cursor = _skip_space(text, opt[1])
+            if cursor < len(text) and text[cursor] == "{":
+                b_res = _read_balanced(text, cursor, "{", "}")
+                if b_res:
+                    body = b_res[0]
+                    if "\\begin" in body or "\\end" in body:
+                        pair = _parse_env_pair(body, nargs)
+                        if pair:
+                            return True
+                    if "cite" in body and nargs >= 1:
+                        return True
+                    if has_cite_macro_call and nargs == 0 and _KEY_LIST_RE.match(body.strip()):
+                        return True
+    return False
+
+
+has_math_alias_decl = has_macro_candidate
+
+
 def expand_equation_macros(text: str) -> tuple[str, list[str]]:
-    """Source-ordered, scope-aware expansion of verified equation environment aliases."""
+    """Source-ordered, scope-aware expansion of verified equation environment and citation aliases."""
+    if not has_macro_candidate(text):
+        return text, []
+
     scopes: list[dict[str, Any]] = [{}]
     planned_closers: dict[int, tuple[int, str, str | None]] = {}
     diagnostics: list[str] = []
@@ -281,25 +418,11 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                 pos += 16
                 continue
 
-            if text[pos : pos + 5] == "\\verb":
-                m_verb = re.match(r"\\verb\*?([^a-zA-Z\s])(?:.*?)\1", text[pos:])
-                if m_verb:
-                    pieces.append(m_verb.group(0))
-                    pos += len(m_verb.group(0))
-                    continue
-
-            if text[pos : pos + 6] == "\\begin" and re.match(
-                r"\\begin\{(?:verbatim\*?|lstlisting)\}", text[pos:]
-            ):
-                m_v = re.match(
-                    r"\\begin\{(?P<env>verbatim\*?|lstlisting)\}.*?\\end\{(?P=env)\}",
-                    text[pos:],
-                    re.DOTALL,
-                )
-                if m_v:
-                    pieces.append(m_v.group(0))
-                    pos += len(m_v.group(0))
-                    continue
+            code_end = find_code_span_end(text, pos)
+            if code_end is not None:
+                pieces.append(text[pos:code_end])
+                pos = code_end
+                continue
 
             # Declarations: parse body, update scope, emit verbatim
             m_decl = _DECL_RE.match(text, pos)
@@ -324,23 +447,50 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                         decl_text = text[pos:body_end]
                         target_scope = scopes[-1]
 
-                        if cmd == "providecommand" and _lookup_macro(scopes, target) is not None:
-                            # Do not overwrite existing definition
-                            pass
-                        elif del_closer:
+                        if del_closer:
                             m_del = re.fullmatch(
                                 r"\\begin\s*\{([A-Za-z*]+)\}\s*#1\s*\\end\s*\{\1\}", body.strip()
                             )
                             if m_del and m_del.group(1).lower() in MATH_ENVIRONMENTS:
-                                target_scope[target] = ("delimited", del_closer, m_del.group(1))
+                                parsed_defn = ("delimited", del_closer, m_del.group(1))
                             else:
-                                target_scope[target] = ("non_math",)
+                                parsed_defn = ("non_math",)
                         else:
                             pair = _parse_env_pair(body, nargs)
                             if pair:
-                                target_scope[target] = pair
+                                parsed_defn = pair
+                            elif nargs >= 1 and re.search(rf"\\(?:{_CITE_CMD_NAMES_RE})\*?(?:\[[^\]]*\])*\s*\{{[^}}]*#", body):
+                                parsed_defn = ("cite_wrapper", nargs, body)
+                            elif (
+                                nargs == 0
+                                and bool(
+                                    re.search(
+                                        rf"\\(?:{_CITE_CMD_NAMES_RE})\*?(?:\[[^\]]*\])*\s*\{{[^}}]*\\"
+                                        + re.escape(target)
+                                        + r"\b",
+                                        text,
+                                    )
+                                )
+                                and _KEY_LIST_RE.match(body.strip())
+                            ):
+                                parsed_defn = ("key_list", body.strip())
                             else:
-                                target_scope[target] = ("non_math",)
+                                parsed_defn = ("non_math",)
+
+                        existing_defn = _lookup_macro(scopes, target)
+                        if cmd == "providecommand" and existing_defn is not None:
+                            active_defn = existing_defn
+                        else:
+                            target_scope[target] = parsed_defn
+                            active_defn = parsed_defn
+
+                        is_wrapper_decl = (
+                            (parsed_defn and parsed_defn[0] in ("cite_wrapper", "wrapper"))
+                            or (active_defn and active_defn[0] in ("cite_wrapper", "wrapper"))
+                        )
+                        if is_wrapper_decl:
+                            pos = body_end
+                            continue
 
                         pieces.append(decl_text)
                         pos = body_end
@@ -406,8 +556,99 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                                     continue
                                 else:
                                     diagnostics.append(f"unmatched_math_opener: \\{cname}")
+                    elif dtype == "wrapper":
+                        _, outer, template, w_nargs = defn
+                        cursor = _skip_space(text, m_cmd.end())
+                        args = []
+                        valid = True
+                        for _ in range(w_nargs):
+                            cursor = _skip_space(text, cursor)
+                            if cursor < length and text[cursor] == "{":
+                                arg_res = _read_balanced(text, cursor, "{", "}")
+                                if arg_res is None:
+                                    valid = False
+                                    break
+                                args.append(arg_res[0])
+                                cursor = arg_res[1]
+                            else:
+                                valid = False
+                                break
+                        if valid and len(args) == w_nargs:
+                            expanded = template
+                            for i, arg in enumerate(args, 1):
+                                expanded = expanded.replace(f"#{i}", arg)
+                            pieces.append(expanded)
+                            pos = cursor
+                            continue
+                        else:
+                            diagnostics.append(f"unmatched_math_wrapper: \\{cname}")
+                    elif dtype == "cite_wrapper":
+                        _, w_nargs, template = defn
+                        cursor = _skip_space(text, m_cmd.end())
+                        args = []
+                        valid = True
+                        for _ in range(w_nargs):
+                            cursor = _skip_space(text, cursor)
+                            if cursor < length and text[cursor] == "{":
+                                arg_res = _read_balanced(text, cursor, "{", "}")
+                                if arg_res is None:
+                                    valid = False
+                                    break
+                                args.append(arg_res[0])
+                                cursor = arg_res[1]
+                            else:
+                                valid = False
+                                break
+                        if valid and len(args) == w_nargs:
+                            expanded = template
+                            for i, arg in enumerate(args, 1):
+                                expanded = expanded.replace(f"#{i}", arg)
+                            pieces.append(expanded)
+                            pos = cursor
+                            continue
+                        else:
+                            diagnostics.append(f"unmatched_cite_wrapper: \\{cname}")
                     elif dtype == "closer":
                         diagnostics.append(f"unmatched_math_closer: \\{cname}")
+
+                if cname in _CITE_COMMAND_NAMES:
+                    cursor = m_cmd.end()
+                    has_star = False
+                    if cursor < length and text[cursor] == "*":
+                        has_star = True
+                        cursor += 1
+                    cursor = _skip_space(text, cursor)
+                    opts: list[str] = []
+                    while cursor < length and text[cursor] == "[":
+                        opt_res = _read_balanced(text, cursor, "[", "]")
+                        if not opt_res:
+                            break
+                        opts.append(text[cursor : opt_res[1]])
+                        cursor = _skip_space(text, opt_res[1])
+                    if cursor < length and text[cursor] == "{":
+                        arg_res = _read_balanced(text, cursor, "{", "}")
+                        if arg_res:
+                            arg_content, arg_end = arg_res
+                            macros_in_arg = re.findall(r"\\([A-Za-z@]+)", arg_content)
+                            if macros_in_arg:
+                                replaced_content = arg_content
+                                any_rep = False
+                                for mname in macros_in_arg:
+                                    resolved_val, mac_diags = _resolve_key_macro(scopes, mname)
+                                    diagnostics.extend(mac_diags)
+                                    if resolved_val is not None:
+                                        replaced_content = re.sub(
+                                            r"\\" + re.escape(mname) + r"(?![A-Za-z@])",
+                                            resolved_val,
+                                            replaced_content,
+                                        )
+                                        any_rep = True
+                                if any_rep:
+                                    star_str = "*" if has_star else ""
+                                    prefix = text[pos : m_cmd.end()] + star_str + "".join(opts) + "{"
+                                    pieces.append(prefix + replaced_content + "}")
+                                    pos = arg_end
+                                    continue
 
                 pieces.append(m_cmd.group(0))
                 pos = m_cmd.end()

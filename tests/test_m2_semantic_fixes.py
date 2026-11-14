@@ -384,7 +384,7 @@ class TestResumeInvalidation(unittest.TestCase):
         from pathlib import Path
         from src.m2.run_m2 import PARSER_SCHEMA_VERSION, process_paper
 
-        self.assertEqual(PARSER_SCHEMA_VERSION, 8)
+        self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 8)
 
         # Baseline directory for 2606-16683
         baseline_src = Path("/tmp/m2-audit/latest/run/full/2606-16683")
@@ -415,7 +415,7 @@ class TestResumeInvalidation(unittest.TestCase):
 
             # Verify rebuild cleared the 20 bibitem sentences and updated schema
             stats_after = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
-            self.assertEqual(stats_after.get("parser_schema_version"), 8)
+            self.assertEqual(stats_after.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
 
             bib_after = 0
             with open(pub_dir / "elements.jsonl", encoding="utf-8") as f:
@@ -439,7 +439,7 @@ class TestResumeInvalidation(unittest.TestCase):
         from pathlib import Path
         from src.m2.run_m2 import PARSER_SCHEMA_VERSION, process_paper
 
-        self.assertEqual(PARSER_SCHEMA_VERSION, 8)
+        self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 8)
 
         # Baseline directory for 2606-16433 (Schema 7)
         baseline_src = Path("/tmp/m2-audit/colab-20261112/run/full/2606-16433")
@@ -473,7 +473,7 @@ class TestResumeInvalidation(unittest.TestCase):
 
             # Verify rebuild fixed the broken formula and updated schema to 8
             stats_after = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
-            self.assertEqual(stats_after.get("parser_schema_version"), 8)
+            self.assertEqual(stats_after.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
 
             broken_after = 0
             with open(pub_dir / "elements.jsonl", encoding="utf-8") as f:
@@ -490,6 +490,44 @@ class TestResumeInvalidation(unittest.TestCase):
             # 3. Resume with force=True MUST rebuild
             res3 = process_paper(str(prep_src), str(out_dir), force=True)
             self.assertEqual(res3["status"], "ok")
+
+
+    def test_schema_10_baseline_output_invalidates_and_rebuilds_on_resume(self) -> None:
+        import json
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from src.m2.run_m2 import PARSER_SCHEMA_VERSION, process_paper
+
+        self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 12)
+
+        # Baseline directory for 2606-16113 (Schema 10)
+        baseline_src = Path("/tmp/m2-audit/run-schema10-fresh/2606-16113")
+        if not baseline_src.is_dir():
+            baseline_src = Path("/tmp/m2-audit/baseline-schema10/2606-16113")
+        prep_src = Path("/tmp/m2-audit/prep/2606-16113")
+        if not baseline_src.is_dir() or not prep_src.is_dir():
+            self.skipTest("Audit prep/schema10 baseline directory not available")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            pub_dir = out_dir / "2606-16113"
+            pub_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(baseline_src, pub_dir)
+
+            stats_before = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
+            self.assertEqual(stats_before.get("parser_schema_version"), 10)
+
+            # 1. Resume without force MUST rebuild because schema 10 != 11
+            res1 = process_paper(str(prep_src), str(out_dir), force=False)
+            self.assertEqual(res1["status"], "ok")
+
+            stats_after = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
+            self.assertEqual(stats_after.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
+
+            # 2. Subsequent resume without force MUST be skipped
+            res2 = process_paper(str(prep_src), str(out_dir), force=False)
+            self.assertEqual(res2["status"], "skipped")
 
 
 if __name__ == "__main__":

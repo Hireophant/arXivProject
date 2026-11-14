@@ -91,6 +91,8 @@ CODE_ENVIRONMENTS = {
     "minted",
     "minted*",
     "code",
+    "code*",
+    "alltt",
 }
 SPECIAL_ENVIRONMENTS = (
     LIST_ENVIRONMENTS
@@ -121,13 +123,25 @@ _EVENT_RE = re.compile(
     re.IGNORECASE,
 )
 _EVENT_TRIGGER_RE = re.compile(r"[\$\\]")
+_CODE_BEGIN_SIMPLE_RE = re.compile(
+    r"\\begin\s*\{(?P<env>"
+    + "|".join(re.escape(name) for name in sorted(CODE_ENVIRONMENTS, key=len, reverse=True))
+    + r")\*?\}",
+    re.IGNORECASE,
+)
 _CODE_BEGIN_RE = re.compile(
     r"\\begin\s*\{(?P<env>"
     + "|".join(re.escape(name) for name in sorted(CODE_ENVIRONMENTS, key=len, reverse=True))
-    + r")\*?\}(?:\s*\[[^\]]*\])?",
+    + r")\*?\}(?:\s*\[[^\]]*\])?(?:\s*\{[^{}]*\})?",
     re.IGNORECASE,
 )
 _INLINE_CODE_CMD_RE = re.compile(r"\\(?:verb\*?|lstinline)(?![A-Za-z@])")
+_CODE_SPAN_START_RE = re.compile(
+    r"\\(?:verb\*?|lstinline|begin\s*\{(?:"
+    + "|".join(re.escape(name) for name in sorted(CODE_ENVIRONMENTS, key=len, reverse=True))
+    + r")\*?\})",
+    re.IGNORECASE,
+)
 _BEGIN_END_RE = re.compile(r"\\(?P<action>begin|end)\s*\{(?P<env>[^{}]+)\}", re.IGNORECASE)
 _DISPLAY_END_RE = re.compile(r"\\\]")
 _APPENDIX_RE = re.compile(r"\\appendix\b", re.IGNORECASE)
@@ -146,11 +160,13 @@ _FRONT_MATTER_ARGUMENTS = {
     "articletype": 1,
     "author": 1,
     "authorrunning": 1,
+    "bstctlcite": 1,
     "collaboration": 1,
     "cormark": 0,
     "cortext": 1,
     "correspondingauthor": 1,
     "date": 1,
+    "defcitealias": 2,
     "ead": 1,
     "email": 1,
     "fnmark": 0,
@@ -162,6 +178,7 @@ _FRONT_MATTER_ARGUMENTS = {
     "maketitle": 0,
     "received": 1,
     "revised": 1,
+    "setcitestyle": 1,
     "shortauthors": 1,
     "shorttitle": 1,
     "subject": 1,
@@ -198,11 +215,38 @@ def _is_escaped(text: str, index: int) -> bool:
 
 
 def strip_comments(text: str) -> str:
-    """Remove LaTeX comments while preserving escaped percent signs."""
+    """Remove LaTeX comments while preserving escaped percent signs and code spans."""
+    if "%" not in text:
+        return text
 
+    code_spans = find_code_spans(text)
     output: list[str] = []
     index = 0
-    while index < len(text):
+    length = len(text)
+
+    if not code_spans:
+        while index < length:
+            if text[index] == "%" and not _is_escaped(text, index):
+                newline = text.find("\n", index)
+                if newline < 0:
+                    break
+                output.append("\n")
+                index = newline + 1
+                continue
+            output.append(text[index])
+            index += 1
+        return "".join(output)
+
+    span_idx = 0
+    num_spans = len(code_spans)
+    while index < length:
+        while span_idx < num_spans and code_spans[span_idx][1] <= index:
+            span_idx += 1
+        if span_idx < num_spans and code_spans[span_idx][0] <= index < code_spans[span_idx][1]:
+            s, e = code_spans[span_idx]
+            output.append(text[s:e])
+            index = e
+            continue
         if text[index] == "%" and not _is_escaped(text, index):
             newline = text.find("\n", index)
             if newline < 0:
@@ -220,14 +264,24 @@ def _read_balanced(text: str, start: int, opener: str, closer: str) -> tuple[str
         return None
     depth = 1
     index = start + 1
+    brace_depth = 0
+    track_braces = (opener == "[" and closer == "]")
     while index < len(text):
         char = text[index]
+        if track_braces:
+            if char == "{" and not _is_escaped(text, index):
+                brace_depth += 1
+            elif char == "}" and not _is_escaped(text, index):
+                if brace_depth > 0:
+                    brace_depth -= 1
         if char == opener and not _is_escaped(text, index):
-            depth += 1
+            if not track_braces or brace_depth == 0:
+                depth += 1
         elif char == closer and not _is_escaped(text, index):
-            depth -= 1
-            if depth == 0:
-                return text[start + 1 : index], index + 1
+            if not track_braces or brace_depth == 0:
+                depth -= 1
+                if depth == 0:
+                    return text[start + 1 : index], index + 1
         index += 1
     return None
 
@@ -276,7 +330,7 @@ def _find_inline_code_end(text: str, start: int) -> int | None:
         braced = _read_balanced(text, pos, "{", "}")
         return braced[1] if braced is not None else None
 
-    if delim.isspace() or delim.isalnum():
+    if delim.isspace() or delim.isalpha() or delim in "*":
         return None
 
     para_end = text.find("\n\n", pos + 1)
@@ -285,6 +339,61 @@ def _find_inline_code_end(text: str, start: int) -> int | None:
     if close_pos >= 0 and close_pos < limit:
         return close_pos + 1
     return None
+
+
+def find_code_span_end(text: str, start: int) -> int | None:
+    """If text[start:] begins with a code/verbatim environment or inline code command,
+    return the end index (exclusive) of the entire code span. Otherwise return None.
+    """
+    length = len(text)
+    if start + 1 >= length or text[start] != "\\" or text[start + 1] not in "vVlLbB":
+        return None
+
+    inline_end = _find_inline_code_end(text, start)
+    if inline_end is not None:
+        return inline_end
+
+    if text.startswith(("\\begin", "\\BEGIN"), start) or text[start : start + 6].lower() == "\\begin":
+        m_begin = _CODE_BEGIN_SIMPLE_RE.match(text, start)
+        if m_begin:
+            env = m_begin.group("env").lower()
+            pos = m_begin.end()
+            while pos < length and text[pos] in " \t":
+                pos += 1
+            if pos < length and text[pos] == "[":
+                opt = _read_balanced(text, pos, "[", "]")
+                if opt is not None:
+                    pos = opt[1]
+                    while pos < length and text[pos] in " \t":
+                        pos += 1
+            if pos < length and text[pos] == "{":
+                arg = _read_balanced(text, pos, "{", "}")
+                if arg is not None:
+                    pos = arg[1]
+            end_re = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
+            m_end = end_re.search(text, pos)
+            if m_end:
+                return m_end.end()
+            return length
+
+    return None
+
+
+def find_code_spans(text: str) -> list[tuple[int, int]]:
+    """Return non-overlapping (start, end) index spans of code in text."""
+    if "\\" not in text or not ("verb" in text or "lstinline" in text or "begin" in text):
+        return []
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    for m in _CODE_SPAN_START_RE.finditer(text):
+        idx = m.start()
+        if idx < pos:
+            continue
+        end = find_code_span_end(text, idx)
+        if end is not None:
+            spans.append((idx, end))
+            pos = end
+    return spans
 
 
 def _parse_heading(text: str, start: int) -> tuple[str, str, int] | None:
@@ -374,21 +483,9 @@ def _find_plain_tex_end(text: str) -> int | None:
             continue
 
         if char == "\\" and not _is_escaped(text, index):
-            code_begin = _CODE_BEGIN_RE.match(text, index)
-            if code_begin:
-                env = code_begin.group("env").lower()
-                end_re = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
-                m_end = end_re.search(text, code_begin.end())
-                if m_end:
-                    index = m_end.end()
-                    continue
-                else:
-                    index = length
-                    break
-
-            inline_end = _find_inline_code_end(text, index)
-            if inline_end is not None:
-                index = inline_end
+            code_end = find_code_span_end(text, index)
+            if code_end is not None:
+                index = code_end
                 continue
 
             if depth == 0:
@@ -460,12 +557,37 @@ def _extract_document_body(text: str) -> str:
 
 def _strip_front_matter_commands(text: str) -> str:
     """Remove balanced title/author/affiliation metadata from document prose."""
+    if not text or "\\" not in text:
+        return text
+
+    code_spans: list[tuple[int, int]] = []
+    if "\\begin" in text or "\\verb" in text or "\\lstinline" in text:
+        pos = 0
+        length = len(text)
+        while pos < length:
+            idx = text.find("\\", pos)
+            if idx < 0:
+                break
+            span_end = find_code_span_end(text, idx)
+            if span_end is not None:
+                code_spans.append((idx, span_end))
+                pos = span_end
+            else:
+                pos = idx + 1
 
     output: list[str] = []
     position = 0
+    code_idx = 0
+    num_spans = len(code_spans)
+
     for match in _FRONT_MATTER_RE.finditer(text):
         if match.start() < position:
             continue
+        while code_idx < num_spans and code_spans[code_idx][1] <= match.start():
+            code_idx += 1
+        if code_idx < num_spans and code_spans[code_idx][0] <= match.start() < code_spans[code_idx][1]:
+            continue
+
         output.append(text[position : match.start()])
         index = _skip_space(text, match.end())
         # Classes commonly add one or more optional attributes (short author,
@@ -503,12 +625,85 @@ def _strip_front_matter_commands(text: str) -> str:
     return "".join(output)
 
 
+_DECL_STRIP_RE = re.compile(
+    r"\\(?P<cmd>newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?\s*"
+    r"(?:\{\s*\\(?P<cname>[A-Za-z@]+)\s*\}|\\(?P<bname>[A-Za-z@]+))"
+    r"|\\(?P<alias>defcitealias)\*?"
+    r"|\\(?P<ctrl>bstctlcite|setcitestyle)\*?"
+    r"|\\def\s*\\(?P<defname>[A-Za-z@]+)"
+)
+
+
+def _strip_macro_declarations(text: str) -> str:
+    """Remove balanced macro declarations from document prose, protecting verbatim and code blocks."""
+    length = len(text)
+    pos = 0
+    pieces: list[str] = []
+    while pos < length:
+        code_end = find_code_span_end(text, pos)
+        if code_end is not None:
+            pieces.append(text[pos:code_end])
+            pos = code_end
+            continue
+        if text.startswith("\\texttt", pos):
+            c = _skip_space(text, pos + 7)
+            if c < length and text[c] == "{":
+                b = _read_balanced(text, c, "{", "}")
+                if b:
+                    pieces.append(text[pos : b[1]])
+                    pos = b[1]
+                    continue
+
+        m = _DECL_STRIP_RE.match(text, pos)
+        if m:
+            cmd = m.group("cmd")
+            alias = m.group("alias")
+            ctrl = m.group("ctrl")
+            defname = m.group("defname")
+            cursor = _skip_space(text, m.end())
+            if cmd:
+                while cursor < length and text[cursor] == "[":
+                    opt = _read_balanced(text, cursor, "[", "]")
+                    if not opt:
+                        break
+                    cursor = _skip_space(text, opt[1])
+                if cursor < length and text[cursor] == "{":
+                    b = _read_balanced(text, cursor, "{", "}")
+                    if b:
+                        pos = b[1]
+                        continue
+            elif alias:
+                arg1 = _read_balanced(text, cursor, "{", "}")
+                if arg1:
+                    c2 = _skip_space(text, arg1[1])
+                    arg2 = _read_balanced(text, c2, "{", "}")
+                    if arg2:
+                        pos = arg2[1]
+                        continue
+            elif ctrl:
+                arg = _read_balanced(text, cursor, "{", "}")
+                if arg:
+                    pos = arg[1]
+                    continue
+            elif defname:
+                while cursor < length and text[cursor] not in ("{", "\n"):
+                    cursor += 1
+                if cursor < length and text[cursor] == "{":
+                    b = _read_balanced(text, cursor, "{", "}")
+                    if b:
+                        pos = b[1]
+                        continue
+        pieces.append(text[pos])
+        pos += 1
+    return "".join(pieces)
+
+
 def _active_heading_levels(text: str) -> dict[str, int]:
     used = {match.group("name").lower() for match in _HEADING_COMMAND_RE.finditer(text)}
     return {name: level for level, name in enumerate(name for name in HEADING_ORDER if name in used)}
 
 
-def _add_sentences(parent: Node, text: str, split_sentences: SentenceSplitter) -> None:
+def _add_normal_sentences(parent: Node, text: str, split_sentences: SentenceSplitter) -> None:
     if not text or not text.strip():
         return
     # Unknown theorem/proof/center wrappers are layout, not sentence content.
@@ -525,6 +720,50 @@ def _add_sentences(parent: Node, text: str, split_sentences: SentenceSplitter) -
             target = parent.add(Node("paragraph", title))
         if sentence and not re.fullmatch(r"(?:\\[A-Za-z@]+\*?\s*)+", sentence):
             target.add(Node("sentence", sentence))
+
+
+def _add_sentences(parent: Node, text: str, split_sentences: SentenceSplitter) -> None:
+    if not text or not text.strip():
+        return
+    pos = 0
+    length = len(text)
+    while pos < length:
+        m = _CODE_BEGIN_SIMPLE_RE.search(text, pos)
+        if not m:
+            _add_normal_sentences(parent, text[pos:], split_sentences)
+            break
+        start_begin = m.start()
+        if start_begin > pos:
+            _add_normal_sentences(parent, text[pos:start_begin], split_sentences)
+        code_end = find_code_span_end(text, start_begin)
+        if code_end is None:
+            _add_normal_sentences(parent, text[start_begin:m.end()], split_sentences)
+            pos = m.end()
+            continue
+        env = m.group("env").lower()
+        p = m.end()
+        while p < code_end and text[p] in " \t":
+            p += 1
+        if p < code_end and text[p] == "[":
+            opt = _read_balanced(text, p, "[", "]")
+            if opt is not None:
+                p = opt[1]
+                while p < code_end and text[p] in " \t":
+                    p += 1
+        if p < code_end and text[p] == "{":
+            arg = _read_balanced(text, p, "{", "}")
+            if arg is not None:
+                p = arg[1]
+        end_pat = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
+        m_end = end_pat.search(text, p)
+        if m_end:
+            inner_code = text[p:m_end.start()].strip()
+            pos = code_end
+        else:
+            inner_code = text[p:code_end].strip()
+            pos = code_end
+        if inner_code:
+            parent.add(Node("sentence", inner_code, is_literal=True))
 
 
 _RUN_IN_OPEN_RE = re.compile(r"\{\s*\\(?:bf|bfseries)(?![A-Za-z@])\s*|\\textbf\s*(?=\{)")
@@ -611,25 +850,11 @@ def _next_unescaped_event(text: str, start: int) -> re.Match[str] | None:
             return None
         index = m.start()
 
-        # Protect code / verbatim environments (verbatim, Highlighting, Shaded, etc.)
-        if text.startswith("\\begin", index) and not _is_escaped(text, index):
-            code_begin = _CODE_BEGIN_RE.match(text, index)
-            if code_begin:
-                env = code_begin.group("env").lower()
-                end_re = re.compile(r"\\end\s*\{" + re.escape(env) + r"\*?\}", re.IGNORECASE)
-                m_end = end_re.search(text, code_begin.end())
-                if m_end:
-                    index = m_end.end()
-                    continue
-                else:
-                    index = length
-                    break
-
-        # Protect inline code commands (\verb|...|, \lstinline|...|)
+        # Protect code / verbatim environments and inline code
         if text.startswith("\\", index) and not _is_escaped(text, index):
-            inline_end = _find_inline_code_end(text, index)
-            if inline_end is not None:
-                index = inline_end
+            code_end = find_code_span_end(text, index)
+            if code_end is not None:
+                index = code_end
                 continue
 
         char = text[index]

@@ -29,7 +29,7 @@ from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 8
+PARSER_SCHEMA_VERSION = 17
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -638,11 +638,12 @@ def _is_empty_formula(content: str) -> bool:
 
 
 def _normalize_tree(node: Node, normalize_module: Any, rename_map: dict[str, str]) -> None:
-    content = node.content
-    content = normalize_module.rename_cites(content, rename_map)
-    content = normalize_module.normalize_math(content)
-    content = normalize_module.clean(content)
-    node.content = content
+    if not getattr(node, "is_literal", False):
+        content = node.content
+        content = normalize_module.rename_cites(content, rename_map)
+        content = normalize_module.normalize_math(content)
+        content = normalize_module.clean(content)
+        node.content = content
     for child in node.children:
         _normalize_tree(child, normalize_module, rename_map)
     node.children = [
@@ -851,6 +852,7 @@ def process_paper(
             cited = {
                 key
                 for node, _ in tree.walk()
+                if not getattr(node, "is_literal", False)
                 for key in cite_keys(node.content)
             }
             missing = sorted(key for key in cited if key != "*" and key not in unified_keys)

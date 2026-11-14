@@ -25,7 +25,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .gather import read_tex
 from .normalize import cite_keys
@@ -325,6 +325,53 @@ class _BibSyntaxError(ValueError):
     pass
 
 
+_COMMENT_BRACE_RE = re.compile(r"[{%}]")
+_COMMENT_PAREN_RE = re.compile(r"[()%]")
+
+
+def _scan_comment_end(text: str, cur: int, closer: str) -> int:
+    length = len(text)
+    depth = 1
+    pos = cur
+    if closer == "}":
+        while pos < length:
+            m = _COMMENT_BRACE_RE.search(text, pos)
+            if not m:
+                return length
+            ch = m.group(0)
+            idx = m.start()
+            if ch == "%":
+                nl = text.find("\n", idx + 1)
+                pos = length if nl < 0 else nl + 1
+            elif ch == "{":
+                depth += 1
+                pos = idx + 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return m.end()
+                pos = idx + 1
+    else:  # closer == ")"
+        while pos < length:
+            m = _COMMENT_PAREN_RE.search(text, pos)
+            if not m:
+                return length
+            ch = m.group(0)
+            idx = m.start()
+            if ch == "%":
+                nl = text.find("\n", idx + 1)
+                pos = length if nl < 0 else nl + 1
+            elif ch == "(":
+                depth += 1
+                pos = idx + 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return m.end()
+                pos = idx + 1
+    return length
+
+
 def _skip_braced(text: str, start: int) -> int:
     """Return the index just after the ``}`` that closes the ``{`` at ``start``."""
 
@@ -385,8 +432,10 @@ def _parse_entry(
     entry_type = at.group(1).lower()
     closer = "}" if at.group(2) == "{" else ")"
     position = at.end()
-    if entry_type in {"comment", "preamble"}:
-        return None, _skip_braced(text, at.end() - 1) if closer == "}" else position
+    if entry_type == "comment":
+        return None, _scan_comment_end(text, at.end(), closer)
+    if entry_type == "preamble":
+        return None, _scan_entry_end(text, at.end(), closer)
     if entry_type == "string":
         name = _FIELD_NAME_RE.match(text, position)
         if name is None:
@@ -418,46 +467,281 @@ def _parse_entry(
 _NEXT_ENTRY_RE = re.compile(r"\n[ \t]*@")
 
 
-def select_entries(text: str, keys: set[str] | None) -> str:
-    """Keep only ``@string``/``@preamble`` blocks and entries whose key is in ``keys``.
+_ENTRY_HEAD_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}=]+)?")
+_SCAN_RE_BRACE = re.compile(r"[{}\"%]")
+_SCAN_RE_PAREN = re.compile(r"[{}()\"%]")
+_QUOTE_SCAN_RE = re.compile(r"[\"{}]")
+_BRACE_SCAN_RE = re.compile(r"[{}]")
+_INHERIT_FIELD_RE = re.compile(r"\b(?:crossref|xdata)\s*=\s*(?:\{([^}]*)\}|\"([^\"]*)\"|([^\s,}]+))", re.IGNORECASE)
 
-    Shared ``.bib`` files can hold thousands of entries while a paper cites a
-    few dozen; parsing only those is 5-20x faster.
+
+def _scan_entry_end(text: str, cur: int, closer: str) -> int:
+    length = len(text)
+    if closer == "}":
+        depth = 1
+        pos = cur
+        while pos < length:
+            m = _SCAN_RE_BRACE.search(text, pos)
+            if not m:
+                return length
+            ch = m.group(0)
+            idx = m.start()
+            if ch == "%":
+                nl = text.find("\n", idx + 1)
+                pos = length if nl < 0 else nl + 1
+            elif ch == '"':
+                qdepth = 0
+                q_end = -1
+                for qm in _QUOTE_SCAN_RE.finditer(text, idx + 1):
+                    qch = qm.group(0)
+                    if qch == "{":
+                        qdepth += 1
+                    elif qch == "}":
+                        if qdepth > 0:
+                            qdepth -= 1
+                    elif qch == '"':
+                        if qdepth == 0:
+                            q_end = qm.end()
+                            break
+                if q_end > 0:
+                    pos = q_end
+                else:
+                    return length
+            elif ch == "{":
+                depth += 1
+                pos = idx + 1
+                for bm in _BRACE_SCAN_RE.finditer(text, pos):
+                    bch = bm.group(0)
+                    if bch == "{":
+                        depth += 1
+                    else:
+                        depth -= 1
+                        if depth == 1:
+                            pos = bm.end()
+                            break
+                else:
+                    return length
+            elif ch == "}":
+                return m.end()
+    else:  # closer == ")"
+        depth = 1
+        pos = cur
+        while pos < length:
+            m = _SCAN_RE_PAREN.search(text, pos)
+            if not m:
+                return length
+            ch = m.group(0)
+            idx = m.start()
+            if ch == "%":
+                nl = text.find("\n", idx + 1)
+                pos = length if nl < 0 else nl + 1
+            elif ch == '"':
+                qdepth = 0
+                q_end = -1
+                for qm in _QUOTE_SCAN_RE.finditer(text, idx + 1):
+                    qch = qm.group(0)
+                    if qch == "{":
+                        qdepth += 1
+                    elif qch == "}":
+                        if qdepth > 0:
+                            qdepth -= 1
+                    elif qch == '"':
+                        if qdepth == 0:
+                            q_end = qm.end()
+                            break
+                if q_end > 0:
+                    pos = q_end
+                else:
+                    return length
+            elif ch == "{":
+                b_depth = 1
+                pos = idx + 1
+                for bm in _BRACE_SCAN_RE.finditer(text, pos):
+                    bch = bm.group(0)
+                    if bch == "{":
+                        b_depth += 1
+                    else:
+                        b_depth -= 1
+                        if b_depth == 0:
+                            pos = bm.end()
+                            break
+                else:
+                    return length
+            elif ch == "(":
+                depth += 1
+                pos = idx + 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return m.end()
+                pos = idx + 1
+            elif ch == "}":
+                pos = idx + 1
+    return length
+
+
+def _iter_entry_spans(text: str) -> Iterator[tuple[str, str, int, int]]:
+    """Yield top-level blocks without parsing their fields or copying their text.
+
+    Selection and dependency lookup must use the same boundaries: an ``@`` in
+    a braced/quoted field or a comment cannot introduce a bibliography entry.
+    """
+
+    pos = 0
+    length = len(text)
+    while pos < length:
+        at = text.find("@", pos)
+        if at < 0:
+            return
+        line_start = text.rfind("\n", pos, at) + 1
+        if text[line_start:at].lstrip().startswith("%"):
+            pos = at + 1
+            continue
+        match = _ENTRY_HEAD_RE.match(text, at)
+        if match is None:
+            pos = at + 1
+            continue
+        entry_type = match.group(1).lower()
+        closer = "}" if match.group(2) == "{" else ")"
+        if entry_type == "comment":
+            # Comment bodies have no citation key or quoted field syntax.
+            end = _scan_comment_end(text, match.end(2), closer)
+            key = ""
+        else:
+            key = (match.group(3) or "").strip()
+            if key.startswith("@"):
+                # Preserve recovery from malformed @article{@article{ headers.
+                pos = at + 1
+                continue
+            end = _scan_entry_end(text, match.end(), closer)
+        yield entry_type, key, at, end
+        pos = end
+
+
+def _find_entry_in_text(text: str, key: str) -> str | None:
+    if key not in text:
+        return None
+    folded_key = key.casefold()
+    for entry_type, entry_key, start, end in _iter_entry_spans(text):
+        if entry_type not in {"comment", "string", "preamble"} and entry_key.casefold() == folded_key:
+            return text[start:end]
+    return None
+
+
+def select_entries(text: str, keys: set[str] | None) -> str:
+    """Keep only ``@string``/``@preamble`` blocks, entries whose key is in ``keys``,
+    and any parent entries referenced via ``crossref`` or ``xdata``.
+
+    Top-level lexical state scanning: braces, comments and parentheses.
+    An ``@`` inside a field value never starts an entry.
+    Supports parentheses ``( )`` as delimiters with nested braces/parentheses,
+    keys with parentheses, and recovers from malformed headers like ``@article{@article{``.
     ``keys=None`` keeps the whole file (``\\nocite{*}``).
     """
 
     if keys is None:
         return text
 
-    starts = []
-    for m in _ANY_ENTRY_RE.finditer(text):
-        start = m.start()
-        line_start = text.rfind("\n", 0, start) + 1
-        prefix = text[line_start:start]
-        s = prefix.lstrip()
-        if s.startswith("%"):
-            continue
-        stripped = s.strip("\ufeff \t\r")
-        if not stripped or stripped[-1] in "})":
-            starts.append(m)
-
-    if not starts:
-        return ""
-
+    target_keys = set(keys)
+    kept_keys: set[str] = set()
+    needed_parents: set[str] = set()
     kept: list[str] = []
-    n = len(starts)
-    length = len(text)
 
-    for i, m in enumerate(starts):
-        entry_type = m.group(1).lower()
-        if entry_type == "comment":
+    for etype, key, at, entry_end in _iter_entry_spans(text):
+        if etype == "comment":
             continue
-        key = m.group(3).strip()
-        if entry_type in {"string", "preamble"} or key in keys:
-            end = starts[i + 1].start() if i + 1 < n else length
-            kept.append(text[m.start() : end])
+
+        if etype in {"string", "preamble"} or (key and (key in target_keys or key in needed_parents)):
+            entry_text = text[at:entry_end]
+            kept.append(entry_text)
+            if key:
+                kept_keys.add(key)
+                if "crossref" in entry_text.lower() or "xdata" in entry_text.lower():
+                    for g1, g2, g3 in _INHERIT_FIELD_RE.findall(entry_text):
+                        val = g1 or g2 or g3
+                        for pk in val.split(","):
+                            pk = pk.strip()
+                            if pk and pk not in kept_keys:
+                                needed_parents.add(pk)
+
+    missing_parents = needed_parents - kept_keys
+    while missing_parents:
+        pk = missing_parents.pop()
+        ptext = _find_entry_in_text(text, pk)
+        if not ptext:
+            continue
+        kept.append(ptext)
+        kept_keys.add(pk)
+        if "crossref" in ptext.lower() or "xdata" in ptext.lower():
+            for g1, g2, g3 in _INHERIT_FIELD_RE.findall(ptext):
+                val = g1 or g2 or g3
+                for npk in val.split(","):
+                    npk = npk.strip()
+                    if npk and npk not in kept_keys:
+                        missing_parents.add(npk)
 
     return "\n".join(kept)
+
+
+def resolve_bib_inheritance(records: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Resolve field inheritance for crossref and xdata entries (BibTeX & BibLaTeX)."""
+    by_id: dict[str, dict[str, str]] = {}
+    for rec in records:
+        kid = rec.get("ID", "").strip()
+        if kid and kid not in by_id:
+            by_id[kid] = rec
+
+    resolved: dict[str, dict[str, str]] = {}
+
+    def _resolve(key: str, stack: set[str]) -> dict[str, str]:
+        if key in resolved:
+            return resolved[key]
+        rec = dict(by_id[key])
+        if key in stack:
+            return rec
+        stack.add(key)
+
+        parents: list[str] = []
+        for k, v in rec.items():
+            if k.lower() == "crossref":
+                ck = v.strip()
+                if ck and ck in by_id:
+                    parents.append(ck)
+        for k, v in rec.items():
+            if k.lower() == "xdata":
+                for xk in v.split(","):
+                    xk = xk.strip()
+                    if xk and xk in by_id:
+                        parents.append(xk)
+
+        explicit_fields = {k.lower() for k, val in rec.items() if val}
+        inherited: dict[str, tuple[str, str]] = {}
+
+        for pk in parents:
+            parent_resolved = _resolve(pk, stack)
+            for fld, fval in parent_resolved.items():
+                fl = fld.lower()
+                if fl in {"id", "entrytype", "crossref", "xdata"}:
+                    continue
+                if fl not in explicit_fields and fval:
+                    inherited[fl] = (fld, fval)
+
+        rec_lower = {k.lower(): k for k in rec}
+        for fl, (fld, fval) in inherited.items():
+            if fl not in rec_lower:
+                rec[fld] = fval
+                rec_lower[fl] = fld
+            elif not rec[rec_lower[fl]]:
+                rec[rec_lower[fl]] = fval
+
+        stack.remove(key)
+        resolved[key] = rec
+        return rec
+
+    for k in by_id:
+        _resolve(k, set())
+
+    return [resolved.get(r.get("ID", "").strip(), r) for r in records]
 
 
 def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[str, str]]:
@@ -511,7 +795,7 @@ def parse_bib_text(text: str) -> list[dict[str, str]]:
             entries.extend(_bibtexparser_loads(chunk))
         except Exception as error:  # bibtexparser raises several exception types
             LOGGER.debug("Skipping malformed BibTeX entry (%s): %.60s", error, chunk)
-    return entries
+    return resolve_bib_inheritance(entries)
 
 
 def _bib_record_to_entry(record: dict[str, str], arxiv_id: str | None) -> Entry:
@@ -1093,14 +1377,51 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
         cited = set(cite_keys(text))
         keep_all = bool(_NOCITE_ALL_RE.search(text))
         bib_files = _resolve_bib_files(version_dir, text)
+        all_records: list[dict[str, str]] = []
+        raw_files: list[tuple[Path, str]] = []
         for path in bib_files:
             raw, _ = read_tex(path)
-            for record in parse_bib_text(select_entries(raw, None if keep_all else cited - seen)):
-                key = record.get("ID", "").strip()
-                if not key or key in seen or (not keep_all and key not in cited):
-                    continue
-                entries.append(_bib_record_to_entry(record, arxiv_id))
-                seen.add(key)
+            raw_files.append((path, raw))
+            all_records.extend(parse_bib_text(select_entries(raw, None if keep_all else cited - seen)))
+
+        if not keep_all and len(raw_files) > 1:
+            known_ids = {r.get("ID", "").strip() for r in all_records if "ID" in r}
+            needed_parents: set[str] = set()
+            for r in all_records:
+                for k, v in r.items():
+                    if k.lower() in ("crossref", "xdata"):
+                        for pk in v.split(","):
+                            pk = pk.strip()
+                            if pk and pk not in known_ids:
+                                needed_parents.add(pk)
+            while needed_parents:
+                pk = needed_parents.pop()
+                for _, raw in raw_files:
+                    ptext = _find_entry_in_text(raw, pk)
+                    if ptext:
+                        parent_records = parse_bib_text(ptext)
+                        for prec in parent_records:
+                            pid = prec.get("ID", "").strip()
+                            if pid and pid not in known_ids:
+                                all_records.append(prec)
+                                known_ids.add(pid)
+                                for k, v in prec.items():
+                                    if k.lower() in ("crossref", "xdata"):
+                                        for gpk in v.split(","):
+                                            gpk = gpk.strip()
+                                            if gpk and gpk not in known_ids:
+                                                needed_parents.add(gpk)
+
+        all_records = resolve_bib_inheritance(all_records)
+        for record in all_records:
+            key = record.get("ID", "").strip()
+            etype = (record.get("ENTRYTYPE") or "").lower()
+            if not key or key in seen or etype == "xdata":
+                continue
+            if not keep_all and key not in cited:
+                continue
+            entries.append(_bib_record_to_entry(record, arxiv_id))
+            seen.add(key)
         if not bib_files:
             # Only reachable when a group keeps .bbl files (not the case for M1).
             for path in sorted(version_dir.rglob("*.bbl")):

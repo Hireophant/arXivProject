@@ -22,6 +22,7 @@ import re
 from functools import lru_cache
 
 from .gather import strip_comments
+from .hierarchy import find_code_span_end
 
 # ---------------------------------------------------------------------------
 # Sentence splitting
@@ -159,6 +160,11 @@ def _protected_spans(text: str) -> tuple[bytearray, dict[int, int]]:
             continue
         if char != "\\" or index + 1 >= length:
             index += 1
+            continue
+        code_end = find_code_span_end(text, index)
+        if code_end is not None:
+            protect(index, code_end)
+            index = code_end
             continue
         following = text[index + 1]
         if following in "([":
@@ -340,6 +346,22 @@ def normalize_math(text: str) -> str:
 
     if "\\" not in text and "$" not in text:
         return text
+
+    from .hierarchy import find_code_spans
+
+    code_spans = find_code_spans(text)
+    if code_spans:
+        parts: list[str] = []
+        last = 0
+        for s, e in code_spans:
+            if s > last:
+                parts.append(normalize_math(text[last:s]))
+            parts.append(text[s:e])
+            last = e
+        if last < len(text):
+            parts.append(normalize_math(text[last:]))
+        return "".join(parts)
+
     text = _INLINE_ENV_RE.sub(lambda match: f"${match.group(1)}$", text)
 
     def block_environment(match: re.Match[str]) -> str:
@@ -469,13 +491,38 @@ def _rewrite_commands(text: str, specs: tuple[tuple[str, int, int], ...], keep_l
     pattern = _command_pattern(specs)
     if not pattern.search(text):
         return text
+
+    code_spans: list[tuple[int, int]] = []
+    if "\\verb" in text or "\\lstinline" in text or "\\begin" in text:
+        pos = 0
+        length = len(text)
+        while pos < length:
+            idx = text.find("\\", pos)
+            if idx < 0:
+                break
+            span_end = find_code_span_end(text, idx)
+            if span_end is not None:
+                code_spans.append((idx, span_end))
+                pos = span_end
+            else:
+                pos = idx + 1
+
     output: list[str] = []
     position = 0
+    code_idx = 0
+    num_spans = len(code_spans)
     while True:
         match = pattern.search(text, position)
         if match is None:
             output.append(text[position:])
             return "".join(output)
+        while code_idx < num_spans and code_spans[code_idx][1] <= match.start():
+            code_idx += 1
+        if code_idx < num_spans and code_spans[code_idx][0] <= match.start() < code_spans[code_idx][1]:
+            c_start, c_end = code_spans[code_idx]
+            output.append(text[position:c_end])
+            position = c_end
+            continue
         optional, mandatory = names[match.group(1)]
         parsed = _parse_arguments(text, match.end(), optional, mandatory)
         output.append(text[position : match.start()])
@@ -546,6 +593,22 @@ def clean(text: str) -> str:
 
     if not text:
         return ""
+
+    from .hierarchy import find_code_spans
+
+    code_spans = find_code_spans(text)
+    if code_spans:
+        parts: list[str] = []
+        last = 0
+        for s, e in code_spans:
+            if s > last:
+                parts.append(clean(text[last:s]))
+            parts.append(text[s:e])
+            last = e
+        if last < len(text):
+            parts.append(clean(text[last:]))
+        return " ".join(p for p in parts if p)
+
     if "%" in text:
         text = strip_comments(text)
     if "\\" in text:
@@ -569,26 +632,86 @@ def clean(text: str) -> str:
 # \parencite, \textcite, \autocite, \footcite, \supercite, \nocite and the
 # biblatex multi-cite forms (\cites, \parencites, ...).
 _CITE_RE = re.compile(
-    r"\\(?P<cmd>[A-Za-z]*cite[A-Za-z]*)\*?(?![A-Za-z@])"
+    r"\\(?P<cmd>[A-Za-z]*[Cc]ite[A-Za-z]*)\*?(?![A-Za-z@])"
     r"(?P<opts>(?:\s*\[[^\[\]]*\])*)"
     r"(?P<groups>(?:\s*\{[^{}]*\})+)"
 )
 _CITE_GROUP_RE = re.compile(r"(\s*)\{([^{}]*)\}")
-_NOT_CITE_COMMANDS = {"citestyle", "citeindextrue", "citeindexfalse", "citetext"}
+_NOT_CITE_COMMANDS = {
+    "citestyle",
+    "citeindextrue",
+    "citeindexfalse",
+    "citetext",
+    "bstctlcite",
+    "setcitestyle",
+    "defcitealias",
+}
+_DEFCITEALIAS_RE = re.compile(r"\\defcitealias\s*\{([^{}]+)\}\s*\{([^{}]+)\}")
+
+
+def defcitealias_map(text: str) -> dict[str, str]:
+    """Map display label -> citation key from \\defcitealias{key}{label}."""
+    mapping: dict[str, str] = {}
+    for m in _DEFCITEALIAS_RE.finditer(text):
+        key = m.group(1).strip()
+        label = m.group(2).strip()
+        if key and label:
+            mapping[label] = key
+    return mapping
+
+
+_CITE_EVENT_RE = re.compile(
+    r"\\defcitealias\s*\{([^{}]+)\}\s*\{([^{}]+)\}"
+    r"|\\(?P<cmd>[A-Za-z]*[Cc]ite[A-Za-z]*)\*?(?![A-Za-z@])(?P<opts>(?:\s*\[[^\[\]]*\])*)(?P<groups>(?:\s*\{[^{}]*\})+)"
+    r"|(?P<open>\{)"
+    r"|(?P<close>\})"
+)
 
 
 def cite_keys(text: str) -> list[str]:
     """Return every citation key used in ``text`` in order of appearance."""
 
+    if not text or ("cite" not in text and "Cite" not in text):
+        return []
+
+    from .hierarchy import find_code_spans
+
+    code_spans = find_code_spans(text)
+    scopes: list[dict[str, str]] = [{}]
     keys: list[str] = []
-    for match in _CITE_RE.finditer(text):
-        if match.group("cmd") in _NOT_CITE_COMMANDS:
+    code_idx = 0
+    num_spans = len(code_spans)
+
+    for m in _CITE_EVENT_RE.finditer(text):
+        m_start = m.start()
+        while code_idx < num_spans and code_spans[code_idx][1] <= m_start:
+            code_idx += 1
+        if code_idx < num_spans and code_spans[code_idx][0] <= m_start < code_spans[code_idx][1]:
             continue
-        groups = _CITE_GROUP_RE.findall(match.group("groups"))
-        if not match.group("cmd").endswith("s"):
-            groups = groups[:1]
-        for _, content in groups:
-            keys.extend(key.strip() for key in content.split(",") if key.strip())
+        if m.group("open"):
+            scopes.append(dict(scopes[-1]))
+        elif m.group("close"):
+            if len(scopes) > 1:
+                scopes.pop()
+        elif m.group(1) and m.group(2):
+            # \defcitealias{key}{label} defines label for key
+            key = m.group(1).strip()
+            label = m.group(2).strip()
+            if key and label:
+                scopes[-1][label] = key
+        elif m.group("cmd"):
+            cmd = m.group("cmd")
+            if cmd.lower() in _NOT_CITE_COMMANDS:
+                continue
+            groups = _CITE_GROUP_RE.findall(m.group("groups"))
+            if not cmd.lower().endswith("cites"):
+                groups = groups[:1]
+            for _, content in groups:
+                for raw_key in content.split(","):
+                    k = raw_key.strip()
+                    if not k or k.startswith("#"):
+                        continue
+                    keys.append(k)
     return keys
 
 
@@ -600,8 +723,14 @@ def rename_cites(text: str, rename_map: dict[str, str]) -> str:
     normalized so cleanup-time deduplication is not affected by it.
     """
 
-    if not text or "cite" not in text:
+    if not text or ("cite" not in text and "Cite" not in text):
         return text
+
+    rename_map = rename_map or {}
+
+    from .hierarchy import find_code_spans
+
+    code_spans = find_code_spans(text)
 
     def rename_group(content: str) -> str:
         seen: list[str] = []
@@ -609,17 +738,28 @@ def rename_cites(text: str, rename_map: dict[str, str]) -> str:
             key = key.strip()
             if not key:
                 continue
-            key = rename_map.get(key, key)
+            if rename_map:
+                key = rename_map.get(key, key)
             if key not in seen:
                 seen.append(key)
         return ",".join(seen)
 
+    code_idx = 0
+    num_spans = len(code_spans)
+
     def replace(match: re.Match[str]) -> str:
+        nonlocal code_idx
+        m_start = match.start()
+        while code_idx < num_spans and code_spans[code_idx][1] <= m_start:
+            code_idx += 1
+        if code_idx < num_spans and code_spans[code_idx][0] <= m_start < code_spans[code_idx][1]:
+            return match.group(0)
+
         command = match.group("cmd")
-        if command in _NOT_CITE_COMMANDS:
+        if command.lower() in _NOT_CITE_COMMANDS:
             return match.group(0)
         groups = match.group("groups")
-        if command.endswith("s"):
+        if command.lower().endswith("cites"):
             renamed = _CITE_GROUP_RE.sub(lambda group: "{" + rename_group(group.group(2)) + "}", groups)
         else:
             # Only the first group holds keys for single-cite commands.

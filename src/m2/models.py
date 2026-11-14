@@ -19,6 +19,7 @@ class Node:
     kind: str
     content: str = ""
     children: list["Node"] = field(default_factory=list)
+    is_literal: bool = False
 
     def add(self, child: "Node") -> "Node":
         self.children.append(child)
