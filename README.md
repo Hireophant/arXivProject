@@ -254,16 +254,29 @@ raw/clean/model examples. These examples require no teammate's implementation.
 
 ```bash
 python -m unittest discover -s tests -p test_m3_inputs.py -v
-python -m src.matching.samples --output data/milestone3/team-inputs-dev
 ```
 
-The prepared local handoff is `data/milestone3/M3_TEAM_INPUTS_v2.zip` (outside
-Git), with 54,969 actual M2 BibTeX entries, 400 pending annotation rows and
-separate synthetic examples. Matching against actual data remains blocked until
-the corresponding M1 reference metadata is supplied and verified. Missing M1
-must never be treated as a confirmed empty candidate pool or no-match label.
-The final submitted dataset remains Parquet; production matching and training
-are tracked in the [M3 task plan](docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md).
+Small fixed samples are included with the code under
+`data-M3/khanh/`, `nguyen/`, `khang/` and `danh/`.
+Each owner reads that folder's README: Khánh receives raw examples, Nguyên clean
+examples, Khang model examples, and Danh all three interface stages.
+These interface examples are explicitly synthetic. Each folder also includes
+`real_train`: all 33 BibTeX entries and 15 M1 candidate references of one actual
+train publication (`2606.16845`), with 20 labels still PENDING. Raw sample rows
+were compared directly with the supplied M1/M2 archives; no verified real labels,
+cleaning, features or model results are implied. AI should read these fixed packs,
+not regenerate inputs or ask teammates to download the reference ZIPs.
+Only the small sample folders are exempted from `.gitignore`; corpus, ZIPs,
+other generated packs and `data-M3/runs/` stay ignored. Full input
+aggregation, production Parquet checks and the final pipeline remain D2–D5.
+
+The lead confirmed 20,000 assigned publications (four members, 5,000 each).
+With 20 manual publications the automatic minimum is 1,998, rather than the old
+165-publication one-account development selection. See the
+[input guide](docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md) and
+[M3 task plan](docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md).
+The final submitted dataset remains Parquet; production matching, labels,
+training and full integration are still pending.
 
 ### Existing offline verification
 

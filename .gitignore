@@ -37,8 +37,21 @@ outputs/
 report_data/
 *.log
 
+# Local reference archives supplied for inspection only.
+/Milestone2-*.zip
+/preparationM2-*.zip
+
+# Small, fixed M3 samples live at the repository root.
+# Ignore other files/run outputs under data-M3; share only owner sample folders.
+/data-M3/*
+!/data-M3/khanh/
+!/data-M3/nguyen/
+!/data-M3/khang/
+!/data-M3/danh/
+
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
+/HCMUS_CSC14119_Group8_arXivProject/
 /docs/milestone1/RA_SOAT_TRUOC_KHI_NOP.md
 
 # Incomplete downloads and temporary files

@@ -204,5 +204,47 @@ class M3PackTests(unittest.TestCase):
             validate_records('accidental_label_feature', [])
 
 
+class FixedOwnerSampleTests(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1] / 'data-M3'
+
+    def test_checked_in_owner_packs_validate_and_have_the_right_stage(self):
+        stages = {'khanh': ['F0_raw'], 'nguyen': ['F1_clean'],
+                  'khang': ['F2_model'], 'danh': ['F0_raw', 'F1_clean', 'F2_model']}
+        for owner, names in stages.items():
+            with self.subTest(owner=owner):
+                folder = self.ROOT / owner
+                self.assertTrue((folder / 'README.md').is_file())
+                self.assertEqual({p.name for p in folder.iterdir() if p.is_dir()},
+                                 set(names + ['real_train']))
+                for name in names:
+                    manifest = load_input_manifest(folder / name)
+                    self.assertTrue(manifest['synthetic'])
+                    self.assertTrue(manifest['metadata']['fixed_sample'])
+                manifest = load_input_manifest(folder / 'real_train')
+                self.assertFalse(manifest['synthetic'])
+
+    def test_real_train_sample_is_identical_complete_and_unlabeled_for_every_owner(self):
+        expected = None
+        for owner in ('khanh', 'nguyen', 'khang', 'danh'):
+            with self.subTest(owner=owner):
+                folder = self.ROOT / owner / 'real_train'
+                publications = list(iter_publications(folder))
+                self.assertEqual(len(publications), 1)
+                publication = publications[0]
+                self.assertEqual(publication['arxiv_id'], '2606.16845')
+                self.assertEqual(publication['m1_status'], 'READY')
+                self.assertEqual(len(publication['entries']), 33)
+                self.assertEqual(len(publication['references']), 15)
+                labels = read_pack_table(folder, 'labels')
+                self.assertEqual(len(labels), 20)
+                self.assertTrue(all(r['status'] == 'PENDING' and
+                                    r['groundtruth_arxiv_id'] is None for r in labels))
+                rows = {name: read_pack_table(folder, name)
+                        for name in ('bibtex', 'references', 'labels')}
+                if expected is None:
+                    expected = rows
+                self.assertEqual(rows, expected)
+
+
 if __name__ == '__main__':
     unittest.main()

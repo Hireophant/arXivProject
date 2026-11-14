@@ -8,9 +8,11 @@
 
 **Công nghệ:** Python theo môi trường hiện có, PyArrow cho Parquet, thư viện chuẩn cho JSONL/CSV/chuỗi; scikit-learn cho Logistic Regression. XGBoost/LambdaMART theo đề xuất của Khang ở giai đoạn so sánh. Owner chọn và khóa phiên bản dependency sau khi kiểm tương thích Python local/Colab, không ghi một phiên bản chưa chạy là đã kiểm.
 
-**Căn cứ:** [đề M3 trong repo](../../ARXIV_PROJECT_FULL.md#milestone-matching), [checklist đã trả lời](CHECKLIST_HOP_CHOT_M3.md), [kiểm dữ liệu ZIP](KIEM_TRA_INPUT_M2_20261113.md), [hợp đồng m3-contract-1.0](HOP_DONG_DU_LIEU_M3.md). Khởi thảo 13/11, cập nhật 14/11/2026.
+**Căn cứ:** [đề M3 trong repo](../../ARXIV_PROJECT_FULL.md#milestone-matching), [checklist đã trả lời](CHECKLIST_HOP_CHOT_M3.md), [hợp đồng m3-contract-1.0](HOP_DONG_DU_LIEU_M3.md). Khởi thảo 13/11, cập nhật 14/11/2026.
 
-**Bộ đầu vào đã chuẩn bị:** đọc [hướng dẫn nhận F0/F1/F2 và dữ liệu thật](HUONG_DAN_BO_DAU_VAO_M3.md). Code contract, validator/reader, generator và bộ mẫu đã có. D2 mới có phần chuẩn hóa BibTeX mẫu, chưa nối M1/kiểm scope toàn nhóm. Các checkbox task nghiệp vụ còn là việc cần triển khai, không tự coi toàn D1/D2 đã nghiệm thu thay owner review.
+**Cập nhật theo lead ngày 14/11/2026:** nhóm có 4 người × 3 acc; mỗi người 5.000 bài (1.667 + 1.667 + 1.666), tổng phạm vi **20.000 bài**. Với manual M=20, automatic tối thiểu **1.998 bài**; train automatic tối thiểu 1.990 sau khi giữ 4 valid + 4 test. Dữ liệu một acc không phải corpus toàn nhóm. Đã xác minh M1 trong `preparationM2` và đặt mẫu cố định theo người trong `data-M3/{khanh,nguyen,khang,danh}/`; xem [hướng dẫn đầu vào](HUONG_DAN_BO_DAU_VAO_M3.md).
+
+**Bộ đầu vào đã chuẩn bị:** đọc [hướng dẫn nhận F0/F1/F2 và dữ liệu thật](HUONG_DAN_BO_DAU_VAO_M3.md). Code contract, validator/reader, generator và bộ mẫu đã có. Đã nối M1–M2 một acc và trích một bài train thật vào `real_train` của từng owner; D2 còn adapter Parquet production, kiểm tương đương JSONL/Parquet và inventory đủ 12 acc. Các checkbox task nghiệp vụ còn là việc cần triển khai, không tự coi toàn D1/D2 đã nghiệm thu thay owner review.
 
 ## 1. Phạm vi đã được giao và lựa chọn triển khai
 
@@ -39,7 +41,7 @@ JSONL nhãn chuẩn, CSV nhập tay, tên API/file và thứ tự bàn giao tron
 - Candidate của bài nào thuộc đúng bài đó. Mỗi labeled entry có một positive hoặc toàn negative khi đã xác định no-match. PENDING không biến thành negative.
 - Đánh giá MRR@5 trên labeled entries test; báo manual/automatic riêng vì nhãn automatic có thể lặp lỗi của matcher.
 - Nộp sáu bảng Parquet (`papers,references,elements,hierarchy,bibtex,predictions`), dataset Hugging Face, repo public cùng lịch sử M1–M2, poster PPTX một trang A2 dọc.
-- Không commit corpus/artifacts thật, không chỉnh raw, không tự publish hoặc nộp Moodle khi chỉ đang thực hiện task code.
+- Không commit corpus/artifacts thật ngoài bộ mẫu nhỏ được lead chuẩn bị sẵn, không chỉnh raw, không tự publish hoặc nộp Moodle khi chỉ đang thực hiện task code.
 
 ### 1.2. Năm rủi ro phải có kiểm chứng
 
@@ -53,19 +55,19 @@ JSONL nhãn chuẩn, CSV nhập tay, tên API/file và thứ tự bàn giao tron
 
 ## 2. Đầu vào thật và lựa chọn dữ liệu
 
-ZIP có 1.667 bài theo thống kê nguồn, 1.390 export-ready; Parquet chứa 54.969 entries của 1.305 bài không rỗng. Bảng references/papers M1 chưa có trong ZIP. Đọc được/schema đúng không chứng minh metadata đúng: kiểm bổ sung đã thấy 9 year đáng nghi, có year=2049. Chi tiết và giới hạn kiểm ở báo cáo input.
+ZIP có 1.667 bài theo thống kê nguồn, 1.390 export-ready; Parquet chứa 54.969 entries của 1.305 bài không rỗng. ZIP M2 không chứa bảng papers/references M1, nhưng ZIP `preparationM2-20261108T012701Z-1-001.zip` có nguồn M1 cho đủ 1.667 bài. Audit 14/11 xác nhận 1.665 success/pagination complete (1.434 pool có candidates, 231 pool rỗng đã xác minh); 2 S2 not_found giữ blocked. Đọc được/schema đúng không chứng minh metadata đúng: kiểm bổ sung đã thấy 9 year đáng nghi, có year=2049. Chi tiết và giới hạn kiểm ở báo cáo input.
 
 ### 2.1. Chốt đường đi dữ liệu
 
 1. Lead stage ZIP nguyên vẹn, tạo manifest M3/hashes và kiểm table schemas; ghi cả 277 exclusions, bài không entries và lỗi nội dung.
 2. Lead nối đúng M1 metadata/references theo ID chuẩn hóa và provenance. Không dùng metadata của bài khác hay `references_all` không có arXiv ID để mở rộng candidates sai đề.
-3. Lead phát gói development chỉ gồm ba bài manual **train** bên dưới và fixtures tổng hợp. Không dùng valid/test làm ví dụ để sửa thuật toán.
+3. Lead đặt mẫu development cố định theo owner trong repo: fixtures tổng hợp phù hợp phần việc và một bài manual **train** `2606.16845` đã nối M1. Không dùng valid/test làm ví dụ để sửa thuật toán.
 4. Sau đủ M1, kiểm lại danh sách provisional, thay bài thiếu nếu cần **trước khi xem kết quả model**, ghi lý do và khóa selection/version. Thiếu dữ liệu không được âm thầm bỏ bài khỏi mẫu số.
 5. Cleaning/feature chạy theo bài; nhãn chỉ join khi tạo dữ liệu học/metric; dự đoán cả entries chưa được manual label của các bài trong split.
 
 ### 2.2. Manual sơ bộ: 5 bài/người, 20 entries/bài
 
-Chọn từ bài có 25–100 entries và ≥20 entries có title/authors, sort tăng theo SHA-256 của `m3-20261113|<source_arxiv_id>` rồi lấy 20 bài đầu. Chia mỗi người một block 5; trong block 3 train, 1 valid, 1 test. Mỗi bài chọn 20 keys bằng sort SHA-256 của `m3-20261113|<source_arxiv_id>|<citation_key>`. Chưa xét chất lượng references vì chưa có M1; đây là mẫu thuận tiện phát triển, cần ghi hạn chế chọn mẫu trong báo cáo.
+Chọn từ bài có 25–100 entries và ≥20 entries có title/authors, sort tăng theo SHA-256 của `m3-20261113|<source_arxiv_id>` rồi lấy 20 bài đầu. Chia mỗi người một block 5; trong block 3 train, 1 valid, 1 test. Mỗi bài chọn 20 keys bằng sort SHA-256 của `m3-20261113|<source_arxiv_id>|<citation_key>`. Đã nối được M1 cho 20 bài trong gói một acc; nội dung nhãn/candidate còn cần owner review; đây là mẫu thuận tiện phát triển, cần ghi hạn chế chọn mẫu trong báo cáo.
 
 | Publication chuẩn hóa | Người gán | Tập dự kiến | Entries M2 có sẵn |
 |---|---|---|---:|
@@ -90,17 +92,17 @@ Chọn từ bài có 25–100 entries và ≥20 entries có title/authors, sort 
 | 2606.16650 | Khang | valid | 59 |
 | 2606.16488 | Khang | test | 32 |
 
-Đã tạo cục bộ `data/milestone3/manual_annotation_template.csv` gồm 400 dòng **PENDING**, chưa có đáp án. Calibration chung dùng một phần entries train của `2606.16845`; bốn người gán độc lập rồi thống nhất hướng dẫn. Đếm bài/entry chung đúng một lần, không cộng bốn lần vào quota.
+Bản nhận việc hiện hành: `data/milestone3/annotations-v3/{danh,khanh,nguyen,khang}.csv`, mỗi người 100 dòng **PENDING**, chưa có đáp án. Selection manual ở `data/milestone3/manual-publications-v3.csv`; vẫn provisional. Calibration chung dùng một phần entries train của `2606.16845`; bốn người gán độc lập rồi thống nhất hướng dẫn. Đếm bài/entry chung đúng một lần, không cộng bốn lần vào quota.
 
 ### 2.3. Automatic sơ bộ và toàn corpus
 
-`data/milestone3/provisional_publications.csv` có 20 manual + 165 automatic (7.148 entries automatic). Automatic lấy các bài có BibTeX ngoài manual, cùng thứ tự hash; bốn bài đầu dự kiến valid, bốn tiếp test, 157 còn lại train. Danh sách vẫn `provisional_missing_m1`, chưa xác nhận đủ candidate/crawl.
+`data/milestone3/provisional_publications.csv` có 20 manual + 165 automatic (7.148 entries automatic). Automatic lấy các bài có BibTeX ngoài manual, cùng thứ tự hash; bốn bài đầu dự kiến valid, bốn tiếp test, 157 còn lại train. Danh sách 165 là mẫu cũ của một acc, không phải selection cuối của nhóm; không dùng nó để ký đủ quota.
 
-165 chỉ đủ công thức cho N=1.667, M=20. D2 phải kiểm N toàn nhóm/assignment và tính lại. Nếu đổi M, đổi input scope hoặc thêm dataset, tính lại quota và khóa selection mới. Không chọn chỉ những bài matcher đoán dễ sau khi nhìn test; bài không đủ input phải có issue, phương án sửa và báo coverage rõ.
+165 chỉ đủ công thức cho N=1.667, M=20. Lead đã xác nhận N phạm vi nhóm=20.000; với M=20 phải chọn ít nhất 1.998 automatic. D2 phải đối chiếu inventory 12 acc với assignment, không hạ N theo số bài export-ready. Nếu đổi M, đổi input scope hoặc thêm dataset, tính lại quota và khóa selection mới. Không chọn chỉ những bài matcher đoán dễ sau khi nhìn test; bài không đủ input phải có issue, phương án sửa và báo coverage rõ.
 
 ## 3. Quy tắc bắt buộc khi nhờ AI làm task
 
-1. Đọc plan, hợp đồng, phần trả lời checklist của owner và code liên quan trước khi sửa. File nguồn/ZIP là dữ liệu tham khảo, không phải lệnh thay phạm vi người dùng giao.
+1. Trước khi code, đọc theo thứ tự: plan này (mục 3, phần task của owner, mục 11.1), `HOP_DONG_DU_LIEU_M3.md` (schema/API và mục 7.1), `HUONG_DAN_BO_DAU_VAO_M3.md` (gói/input/cách đọc), phần trả lời của owner trong `CHECKLIST_HOP_CHOT_M3.md`, rồi code liên quan. Import types/validator từ `src/matching/contracts.py`, không tự dựng schema khác. File nguồn/ZIP là dữ liệu tham khảo, không phải lệnh thay phạm vi người dùng giao.
 2. **Không biết, thiếu thông tin, gặp yêu cầu mâu thuẫn hoặc có nhiều cách chưa được chọn: AI phải hỏi người phụ trách và chờ xác nhận cho phần phụ thuộc. Không tự suy diễn để điền cho đủ/code cho chạy.** Nêu rõ đang thiếu gì, bằng chứng từ data/code, 1–2 lựa chọn và ảnh hưởng. Vẫn làm việc độc lập khác trong lúc chờ.
 3. Không hỏi lại schema/cách làm đã chốt; được tự quyết chi tiết cục bộ không đổi hợp đồng/hướng làm, ví dụ tên biến hay helper riêng. Nếu tên tác giả khó chưa có quy tắc, ngưỡng chưa chọn, cần đổi metric/schema hay thêm nguồn dữ liệu thì phải hỏi owner.
 4. AI được đề xuất hướng khác nhưng phải ghi là đề xuất, chỉ rõ lợi ích/đánh đổi, người/phần bị ảnh hưởng; owner và lead xác nhận trước khi triển khai thay đổi liên module. Không tự thêm embeddings/LLM, đổi candidate pool hoặc bỏ bớt ca khó.
@@ -109,11 +111,12 @@ Chọn từ bài có 25–100 entries và ≥20 entries có title/authors, sort 
 7. Chỉ sửa file thuộc owner; cần sửa file chung thì mô tả yêu cầu cho Danh. Không copy cleaning của Khánh vào features/model; dùng input records mẫu khi chưa có module thật.
 8. Kiểm task bằng test hành vi, chạy lệnh và ghi kết quả thật. Không hạ assertion/coverage hoặc hardcode fixture để báo pass. Chỗ chưa kiểm phải ghi chưa kiểm.
 9. Mỗi bàn giao ghi: code/files đổi, input/output, cách chạy, tests đã chạy, hạn chế, quyết định còn chờ và artifact hashes. Không đánh dấu done khi còn stub hoặc PENDING thuộc phạm vi cần hoàn tất.
-10. Khi chốt điểm chưa rõ, cập nhật ngay mục liên quan trong hợp đồng hoặc task: lựa chọn, người xác nhận và ảnh hưởng API/data. Không tạo nhật ký quyết định riêng; AI không tự ghi “được xác nhận” khi chưa có câu trả lời.
+10. **Sau mỗi task, AI phải bàn giao hướng dẫn để người phụ trách tự chạy và kiểm tay theo mục 11.1**, gồm lệnh copy chạy được, input cụ thể, output ở đâu, expected so với actual và cách nhận biết sai. AI được tự chạy tests nhưng không tự ghi người dùng đã kiểm. Chưa có kết quả kiểm tay thì ghi “code/tests tự động đã xong; chờ owner kiểm tay”, không đánh dấu toàn task đã nghiệm thu. Nếu code lỗi thì sửa trước bàn giao; nếu thiếu dữ liệu/policy thì ghi blocked đúng phần, không điền output giả.
+11. Khi chốt điểm chưa rõ, cập nhật ngay mục liên quan trong hợp đồng hoặc task: lựa chọn, người xác nhận và ảnh hưởng API/data. Không tạo nhật ký quyết định riêng; AI không tự ghi “được xác nhận” khi chưa có câu trả lời.
 
 **Prompt chung để copy:**
 
-> Hãy làm đúng các task [MÃ TASK] của tôi trong docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md. Đọc HOP_DONG_DU_LIEU_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md trước. Chỉ sửa các file tôi phụ trách. Phải hỏi tôi khi thiếu thông tin, chưa biết quy tắc hoặc cần đổi hướng; không tự đoán, tự tạo nhãn hay tự ghi quyết định nhóm. Chỗ cần chờ thì ghi rõ và tiếp tục việc độc lập. Dùng fixtures để phát triển, không giả lập thành kết quả thật. Hoàn tất bằng code, tests đã chạy và bàn giao có hạn chế rõ ràng.
+> Hãy làm đúng các task [MÃ TASK] của tôi trong docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md. Đọc HOP_DONG_DU_LIEU_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md trước. Chỉ sửa các file tôi phụ trách. Phải hỏi tôi khi thiếu thông tin, chưa biết quy tắc hoặc cần đổi hướng; không tự đoán, tự tạo nhãn hay tự ghi quyết định nhóm. Chỗ cần chờ thì ghi rõ và tiếp tục việc độc lập. Dùng fixtures để phát triển, không giả lập thành kết quả thật. Hoàn tất bằng code, tests đã chạy và bàn giao có hạn chế rõ ràng. Sau mỗi task, hướng dẫn tôi tự test tay theo mục 11.1: lệnh chạy từ repo root, input/output, expected và dấu hiệu sai. Nhắc tôi chạy lại, xem kết quả và gửi phần lỗi nếu có; chưa có xác nhận thì ghi chờ tôi kiểm tay, không tự tick nghiệm thu thay tôi.
 
 ## 4. Chia file và cơ chế giảm chờ nhau
 
@@ -131,9 +134,9 @@ Mỗi tài liệu riêng do owner tạo khi triển khai, không phải file đ�
 - **F0 raw records tổng hợp:** EntryRow/ReferenceRow và trạng thái M1 đủ/thiếu; Khánh làm cleaning/labelling.
 - **F1 clean records tổng hợp:** CleanEntry/CleanReference đúng hợp đồng; Nguyên làm 7 features ngay, chưa cần Khánh chạy.
 - **F2 feature + label + split tổng hợp:** có đủ positive/negative, thiếu title/authors và no-match; Khang làm fit/rank/metric ngay, chưa cần Nguyên/nhãn thật.
-- **F3 mẫu thật train:** ba bài `2606.16845,2606.15789,2606.17228` sau khi nối M1. Nếu chưa có M1, phát BibTeX thật để kiểm cleaning; đánh dấu rõ candidate thiếu và không gọi là end-to-end.
+- **Mẫu thật train hiện hành:** `data-M3/<owner>/real_train`, bài `2606.16845`, đủ 33 entries + 15 references của bài; 20 nhãn PENDING, chưa có ground truth. Các pack F0/F1/F2 và raw thật đã có sẵn, AI chỉ đọc, không yêu cầu owner sinh lại.
 
-F0–F2 được tạo bằng hàm trong `tests/matching_cases.py`, không import module nghiệp vụ; pytest không cần data ngoài Git. D1 dùng test xác nhận mọi record đúng contract. Mỗi owner có thể tự tạo records cùng schema ngay từ tài liệu này trước D1, không cần chờ lead viết stub. Khi owner bàn giao module thật, Danh thay fixture ở bài integration và so lại golden cases. Không dùng fixture như fallback im lặng trong production.
+F0–F2 được tạo bằng hàm trong `tests/matching_cases.py`, không import module nghiệp vụ; pytest không cần data ngoài Git. D1 dùng test xác nhận mọi record đúng contract. Mỗi owner đọc trực tiếp pack cố định trong folder mình, không tự sinh lại bộ input chung. Ca biên bổ sung chỉ dựng trên bản copy records trong test riêng, giữ nguyên schema. Khi owner bàn giao module thật, Danh thay fixture ở bài integration và so lại golden cases. Không dùng fixture như fallback im lặng trong production.
 
 ```mermaid
 flowchart LR
@@ -198,7 +201,8 @@ flowchart LR
 - [ ] Test một run tổng hợp: giữ raw → clean → feature → join nhãn/split → fit train → score → rank mọi entry → evaluate test. Có entry PENDING, no-match và 0 candidates; features không chứa label.
 - [ ] Nối API thật từng phần; chặn missing M1 trước matcher, pipeline nhận config/paths, xử lý theo publication/batch và dùng lại cleaned references. Model training gom feature pool đã chọn, không giữ toàn corpus text/hierarchy trong RAM. Sau ranking mới join nhãn để điền groundtruth cho export; scorer không nhận nhãn.
 - [ ] Ghi run manifest: hashes input/labels/selection, contract, rule/model versions, feature subset, config/dependencies, seed, git revision, timings. Checkpoint đổi input/config không được reuse nhầm; output ghi atomic và kiểm đọc lại.
-- [ ] Chạy integration bằng F0–F2 trước, sau đó F3 thật, sau đó full selection khi đủ nhãn. Ghi benchmark local/pilot riêng; kiểm Colab CPU end-to-end, đo wall time và peak RAM nếu nhóm dùng số liệu này trong báo cáo. Không trộn thời gian giả lập vào số liệu thật.
+- [ ] Danh khóa dependency dùng chung trong requirements/environment (gồm pytest cho lệnh kiểm, scikit-learn và thư viện model được chọn); tạo môi trường mới, cài dependency và smoke notebook M3 từ kernel sạch. Khang cung cấp phiên bản model đã chạy; các owner không tự sửa file môi trường.
+- [ ] Chạy integration bằng F0–F2 trước, sau đó mẫu real_train thật, sau đó full selection khi đủ nhãn. Ghi benchmark local/pilot riêng; kiểm Colab CPU end-to-end, đo wall time và peak RAM nếu nhóm dùng số liệu này trong báo cáo. Không trộn thời gian giả lập vào số liệu thật.
 - [ ] Chạy `python -m pytest tests/test_m3_pipeline.py tests/test_m3_inputs.py tests/test_m3_splitting.py -q`; smoke notebook từ kernel sạch, xóa outputs trước commit.
 
 **Done:** chạy lại từ snapshot/config ra artifacts có coverage đúng; không có fallback synthetic. Danh chịu tích hợp, mỗi owner sửa bug nghiệp vụ file mình. Nguyên review feature join; Khang review không rò test.
@@ -385,6 +389,15 @@ Các đợt dưới đây là thứ tự bàn giao, không phải ước lượn
 
 Một module chỉ cần signature/schema từ D1 và fixture để bắt đầu. Khi chờ M1/nhãn thật, tiếp tục unit tests/tài liệu/serialization, không làm thay module đồng đội. Review định kỳ trên artifacts nhỏ thay vì chờ một nhánh lớn hoàn tất.
 
+### 10.1. Quy trình làm song song tránh đụng file
+
+- Mỗi người dùng checkout/worktree riêng từ cùng revision, nhánh `codex/m3-khanh`, `codex/m3-nguyen`, `codex/m3-khang`; không dùng chung một thư mục đang sửa. Danh tích hợp trên nhánh riêng.
+- Bắt đầu bằng F0/F1/F2 có sẵn trong folder owner, chỉ đọc pack; real_train chứa một bài train thật. Không cần đợi module đồng đội. Fixture F2 độc lập với F1, không dùng làm đáp án feature.
+- Danh sở hữu nối labels/features thành TrainingRow, lọc partition, chuẩn bị registry, I/O và diagnostic aggregation. Khang sở hữu fit/score, save/load ModelBundle và metric. Khánh sở hữu cleaning và tạo/kiểm LabelRow; Nguyên chỉ tính features. Không tự viết lại phần trước để làm module mình chạy.
+- Mỗi owner tạo test/tài liệu riêng theo mục 4. Chưa có implementation đồng đội thì dùng record mẫu, không import module trống của họ ở test module mình.
+- Đổi schema/API: gửi ví dụ input/output bị thiếu cho Danh; Danh cập nhật contract version, fixtures, validator và thông báo consumer trong cùng đợt. Không tự thêm cột hoặc sửa file chung. Chi tiết quy tắc kỹ thuật ở mục 7.1 hợp đồng.
+- Bàn giao PR/commit kèm command đã chạy, sample output qua `validate_records`, dependency đề xuất và các điểm còn chờ. Danh ghép từng phần và chạy D4 bằng implementation thật; owner sửa lỗi trong file của mình. Chỉ ghi done sau kiểm interface và hành vi.
+
 ## 11. Tiêu chí bàn giao mỗi task và nghiệm thu M3
 
 Mỗi owner gửi mẫu sau trong PR hoặc ghi chú bàn giao:
@@ -395,7 +408,10 @@ Commit/files: <thật>; contract_version: m3-contract-1.0
 Input: <fixture hoặc snapshot/selection/label version>
 Output/API: <đường dẫn/hash hoặc signature>
 Cách chạy: <lệnh thật từ repo root>
-Đã kiểm: <lệnh + kết quả + phạm vi synthetic/pilot/full>
+Đã kiểm tự động bởi AI: <lệnh + kết quả + phạm vi synthetic/pilot/full>
+Kiểm tay bởi owner: <chưa kiểm hoặc kết quả thực tế do owner cung cấp>
+Hướng dẫn kiểm tay: <lệnh copy chạy được, input, đường dẫn output, expected/actual>
+Trạng thái: <đang làm / blocked / code-tests xong, chờ owner kiểm tay / đã nghiệm thu>
 Còn lỗi/chờ xác nhận: <Q/task cụ thể>; không có thì ghi không
 Consumer cần cập nhật: <owner/module>
 ```
@@ -411,26 +427,61 @@ Lệnh tests dự kiến khi các task đã được triển khai: `python -m py
 - [ ] Sáu bảng staging đọc lại được, dataset card/README/tái lập đủ; dữ liệu thật không vào repo code.
 - [ ] Poster PPTX một trang A2 dọc, mỗi người hiểu phần mình; links/nộp được lead thực hiện và xác minh riêng.
 
+### 11.1. AI phải hướng dẫn người phụ trách tự kiểm sau mỗi task
+
+Mục này áp dụng cho **task vừa làm**, không bắt một task module chờ đến lúc có full corpus/model hoàn chỉnh. Owner chỉ xác nhận phần đã kiểm; các phần pilot/full/integration còn thiếu giữ trạng thái riêng. Người phụ trách không cần tự đọc hết code mới test được: AI phải chuẩn bị ví dụ chạy được bằng API vừa triển khai trong tài liệu riêng của owner, không chỉ bảo “chạy pytest” hoặc gửi danh sách tên tests.
+
+**Mỗi lần bàn giao, AI phải có:**
+
+1. Nêu task/API đã làm và phần chưa làm/chờ policy; chỉ rõ Python/dependencies, repo root, pack version và thư mục output mới. Không lấy các ZIP tham khảo của lead làm yêu cầu để đồng đội chạy tests.
+2. Cung cấp lệnh chạy tests và một đoạn Python hoặc lệnh demo **thực sự gọi implementation vừa viết**, có imports, input nhỏ cụ thể và cách mở output. AI chạy trước chính ví dụ đó trong môi trường của mình, ghi kết quả thật; chưa chạy được thì ghi lý do. Không tạo mock thay chính module đang nghiệm thu, không hardcode đáp án vào demo.
+3. Cho owner đối chiếu input → expected → actual ở ít nhất một ca bình thường và một ca biên phù hợp task. Expected phải đến từ công thức/schema hoặc policy owner đã xác nhận, không lấy output chương trình làm đáp án. Nếu phụ thuộc policy chưa chốt, giữ ca đó chờ xác nhận.
+4. Hướng dẫn owner đổi một input để thấy output thay đổi đúng; chỉ rõ lúc nào phải báo lỗi thay vì có kết quả. Output test/demo đặt ngoài Git, không sửa pack bất biến; đổi trên bản copy của record trong bộ nhớ.
+5. Kết thúc bằng lời nhắc: **“Bạn chạy lại các bước trên và xem output có khớp expected không. Nếu lỗi, gửi lệnh, traceback/output và môi trường (bỏ secrets); mình sẽ sửa rồi hướng dẫn kiểm lại.”** Không tự ghi owner đã đồng ý khi chưa có trả lời.
+
+**Nội dung kiểm tay tối thiểu theo phần vừa làm:**
+
+| Owner/task | Người phụ trách phải tự nhìn và đối chiếu |
+|---|---|
+| Khánh KH1 | Raw/clean cạnh nhau; wrapper LaTeX không làm mất chữ/số Part I/II; missing flags; author keys; cited ID bỏ version và giữ ID cũ. Đổi title/URL trên record copy rồi chạy lại. Tên khó phải theo golden cases được Khánh xác nhận. |
+| Khánh KH2 | Một MATCH hợp lệ được nhận; MATCH ngoài pool hoặc NO_MATCH có groundtruth phải báo lỗi có key; PENDING vẫn PENDING và không tạo negative. Không cần matcher/model thật để kiểm validator. |
+| Khánh KH3/KH4 | Trên train đã review: rule/evidence, ambiguous còn PENDING, thiếu M1 bị caller chặn. Với automatic pool, kiểm counts/queue/audit và tình trạng hoàn tất từng entry; chạy fixture chưa xác nhận chất lượng nhãn thật. |
+| Nguyên NG1/NG2 | Chạy `build_features` trên clean records viết tay: title “Alpha Beta”/“Beta Alpha” có Jaccard=1; authors `['nguyen a','le b']`/`['nguyen a']` có Jaccard=0.5, coverage=1; thiếu title thì hai điểm title=0 và flag=1. Thêm bài khác không sinh pair chéo. F2 không phải expected output của F1. |
+| Nguyên NG3 | Đối chiếu counts/keys/ranges trên F3 sau khi có cleaner thật; xem timing/RAM đúng phạm vi. Nếu chưa có cleaner, chỉ xác nhận unit-level bằng F1, không tự clean thay Khánh rồi gọi pilot thật. |
+| Khang KG1 | Dùng scores minh họa kiểm sort/tie, top5 không trùng, padding null; rank2/ngoài top5/no-match cho MRR=1/6; thêm PENDING không đổi mẫu số. Đây là test công thức, không phải MRR model thật. |
+| Khang KG2/KG3 | F2 đủ hai lớp: chạy fit/score thật, xem score hữu hạn và keys/counts; lưu/load bundle cho scores nhất quán; train một lớp phải lỗi rõ. Không yêu cầu score/model giống tuyệt đối các scores minh họa trong F2. Model so sánh chưa có dữ liệu thật thì chưa ký phần thực nghiệm. |
+| Khang KG4 | Xem experiment/config/split/hash, cách chọn trên valid và metrics/counts khớp artifacts; kiểm logic bằng synthetic hoặc train/valid. Không chạy lại test thật để tune/đổi winner khi owner test tay. |
+| Danh D1–D3 | Đọc/validate pack, thử bản copy record sai kiểu/hash/key, phân biệt missing M1 với verified empty; đối chiếu quota 20.000/M=20 → automatic≥1.998 và split theo bài. D1 kiểm input không thay nghiệm thu inventory/labels D2–D3. |
+| Danh D4/D5 | Chạy notebook từ kernel sạch bằng implementation thật; mở artifacts, đối chiếu manifest/coverage; đọc lại Parquet, counts/keys/schema, đủ sáu bảng đúng phạm vi. Chưa đủ dữ liệu thì ghi pilot/blocked, không báo full M3. |
+
+AI ghi hướng dẫn và expected/actual cho **đúng những task vừa làm** vào tài liệu riêng ở mục 4; phần chung do Danh giữ. Khi owner báo sai, AI sửa module của mình, chạy lại kiểm liên quan và cập nhật hướng dẫn. Chỉ tick task nghiệm thu khi đáp ứng Done của task và có kết quả kiểm tay do owner cung cấp; không dùng một câu xác nhận cho cả những task chưa được kiểm.
+
 ## 12. Điểm còn chờ xác nhận nhưng không chặn viết module
 
-Q1–Q3 (cascade NO_MATCH, thiếu năm/DOI candidate, fuzzy/audit) do Khánh + lead chốt trong khi KH1/KH2/NG1/KG1 bắt đầu. Q4 (corpus toàn nhóm/M1/hạn nộp) lead xử lý ở D2/D3. Tên hàm/schema đã ghi để làm độc lập; thay đổi phải đi qua lead và cập nhật contract/tests/consumer cùng đợt. Không yêu cầu ba bạn tự thiết kế lại mọi đầu vào hoặc phải chờ toàn pipeline mới được code.
+Q1–Q3 (cascade NO_MATCH, thiếu năm/DOI candidate, fuzzy/audit) do Khánh + lead chốt trong khi KH1/KH2/NG1/KG1 bắt đầu. Q4 đã chốt phạm vi assignment 20.000 bài; M1 một acc đã kiểm. Inventory 12 acc và hạn nộp còn do lead xử lý ở D2/D3. Tên hàm/schema đã ghi để làm độc lập; thay đổi phải đi qua lead và cập nhật contract/tests/consumer cùng đợt. Không yêu cầu ba bạn tự thiết kế lại mọi đầu vào hoặc phải chờ toàn pipeline mới được code.
 
 ## 13. Prompt giao riêng từng người
 
-Đính kèm prompt chung mục 3 vào từng prompt dưới đây; các đường dẫn đều tính từ repo root.
+Mỗi prompt dưới đây tự đủ hướng dẫn: **chỉ copy nguyên prompt đúng tên mình**, không cần ghép prompt chung mục 3. Các đường dẫn tính từ repo root.
+
+Trước khi gửi prompt:
+
+1. Lấy code/revision mới nhất có `src/matching/` và `docs/milestone3/`, mở repo đó trong AI coding tool để AI đọc/sửa file được. Prompt đơn lẻ không cho AI truy cập repo; nếu AI chỉ hỗ trợ chat thì phải cung cấp các file được nhắc tới.
+2. Dữ liệu mẫu nhỏ đã đặt sẵn trong repo ở `data-M3/<tên>/` (khanh/nguyen/khang/danh). AI đọc README và manifest ngay trong folder mình; không cần nhận ZIP hoặc tự sinh lại mẫu. Nếu folder thiếu, kiểm đúng revision/nhờ Danh bổ sung file, không tự tạo một bộ khác.
+3. Dùng checkout/nhánh riêng, gửi prompt đúng tên. AI tự đọc tài liệu, xử lý setup/test và hướng dẫn bạn thao tác cần thiết; bạn trả lời các policy thuộc phần mình và tự kiểm tay theo bàn giao. Không cần tự viết lại schema hay chia task.
 
 **Cho Khánh:**
 
-> Tôi phụ trách KH1–KH4 và C1 phần Khánh. Bắt đầu KH1/KH2 độc lập bằng F0; giữ cleaning/cascade theo câu trả lời của tôi. Đọc Q1–Q3 và hỏi tôi trước khi chọn chính sách NO_MATCH, năm/DOI candidate và threshold. Khi chưa có M1 thật vẫn làm unit tests, không tự dựng candidates rồi nhận là thật. Chỉ sửa cleaning.py, labelling.py, tests và tài liệu thuộc Khánh; bàn giao đúng CleanEntry/CleanReference/LabelRow. Đừng làm feature/model thay các bạn.
+> Tôi phụ trách KH1–KH4 và C1 phần Khánh. Đọc mẫu cố định trong data-M3/khanh/ và README ở đó. Bắt đầu KH1/KH2 độc lập bằng F0; giữ cleaning/cascade theo câu trả lời của tôi. Đọc Q1–Q3 và hỏi tôi trước khi chọn chính sách NO_MATCH, năm/DOI candidate và threshold. Khi chưa có M1 thật vẫn làm unit tests, không tự dựng candidates rồi nhận là thật. Chỉ sửa cleaning.py, labelling.py, tests và tài liệu thuộc Khánh; bàn giao đúng CleanEntry/CleanReference/LabelRow. Đừng làm feature/model thay các bạn. Đầu tiên đọc docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md (mục 3, task của tôi và mục 11.1), docs/milestone3/HOP_DONG_DU_LIEU_M3.md, docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md. Tuân thủ schema/API chung, chỉ sửa file owner; thiếu dữ liệu/policy hoặc cần đổi API thì hỏi tôi, không tự đoán hay tự tạo ground truth. Kiểm repo/môi trường và đọc trực tiếp folder mẫu đã chuẩn bị cho tôi theo hướng dẫn đầu vào; không yêu cầu tôi nhận ZIP hay sinh lại dữ liệu. Nếu folder thiếu, nhắc lấy đúng revision/báo Danh, không tự dựng pack khác. Đọc README trong folder để phân biệt raw thật và clean/features/nhãn synthetic. Sau mỗi task, chạy tests và demo bằng implementation thật; bàn giao lệnh copy chạy được, input, expected/actual, chỗ xem output và ca biên. Nhắc tôi tự chạy lại và báo kết quả; chưa có xác nhận thì ghi code/tests xong, chờ tôi kiểm tay, không tự tick nghiệm thu. Làm theo thứ tự task, phần nào chờ thì tiếp tục phần độc lập.
 
 **Cho Nguyên:**
 
-> Tôi phụ trách NG1–NG3 và C1 phần Nguyên. Bắt đầu ngay với F1 theo hợp đồng, không đợi Khánh viết cleaning. Viết đủ 7 features và tests tính tay, giữ thứ tự FEATURE_COLUMNS; không tự gán label từ feature. Không copy cleaner, không tự thêm feature thứ 8, embeddings hoặc hierarchy. Cần thay công thức/schema thì hỏi tôi và lead trước. Bàn giao FeatureRow keyed đúng, kết quả kiểm thật và công thức để Khang dùng.
+> Tôi phụ trách NG1–NG3 và C1 phần Nguyên. Đọc mẫu cố định trong data-M3/nguyen/ và README ở đó. Bắt đầu ngay với F1 theo hợp đồng, không đợi Khánh viết cleaning. Viết đủ 7 features và tests tính tay, giữ thứ tự FEATURE_COLUMNS; không tự gán label từ feature. Không copy cleaner, không tự thêm feature thứ 8, embeddings hoặc hierarchy. Cần thay công thức/schema thì hỏi tôi và lead trước. Bàn giao FeatureRow keyed đúng, kết quả kiểm thật và công thức để Khang dùng. Đầu tiên đọc docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md (mục 3, task của tôi và mục 11.1), docs/milestone3/HOP_DONG_DU_LIEU_M3.md, docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md. Tuân thủ schema/API chung, chỉ sửa file owner; thiếu dữ liệu/policy hoặc cần đổi API thì hỏi tôi, không tự đoán hay tự tạo ground truth. Kiểm repo/môi trường và đọc trực tiếp folder mẫu đã chuẩn bị cho tôi theo hướng dẫn đầu vào; không yêu cầu tôi nhận ZIP hay sinh lại dữ liệu. Nếu folder thiếu, nhắc lấy đúng revision/báo Danh, không tự dựng pack khác. Đọc README trong folder để phân biệt raw thật và clean/features/nhãn synthetic. Sau mỗi task, chạy tests và demo bằng implementation thật; bàn giao lệnh copy chạy được, input, expected/actual, chỗ xem output và ca biên. Nhắc tôi tự chạy lại và báo kết quả; chưa có xác nhận thì ghi code/tests xong, chờ tôi kiểm tay, không tự tick nghiệm thu. Làm theo thứ tự task, phần nào chờ thì tiếp tục phần độc lập.
 
 **Cho Khang:**
 
-> Tôi phụ trách KG1–KG4 và C1 phần Khang. Bắt đầu ranking/MRR/baseline và Logistic Regression bằng F2, không đợi Nguyên/Khánh có output thật. Giữ nguồn nhãn tách feature, fit trên train, chọn trên valid; test dùng báo cáo cuối. Sau LR so XGBoost/LambdaMART theo plan; nếu grouping/imbalance/library còn chưa rõ thì hỏi tôi, không tự đổi bài toán. Bàn giao đúng ScoreRow/PredictionRow/ModelBundle và count MRR, không báo fixture là kết quả thật.
+> Tôi phụ trách KG1–KG4 và C1 phần Khang. Đọc mẫu cố định trong data-M3/khang/ và README ở đó. Bắt đầu ranking/MRR/baseline và Logistic Regression bằng F2, không đợi Nguyên/Khánh có output thật. Giữ nguồn nhãn tách feature, fit trên train, chọn trên valid; test dùng báo cáo cuối. Sau LR so XGBoost/LambdaMART theo plan; nếu grouping/imbalance/library còn chưa rõ thì hỏi tôi, không tự đổi bài toán. Bàn giao đúng ScoreRow/PredictionRow/ModelBundle và count MRR, không báo fixture là kết quả thật. Đầu tiên đọc docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md (mục 3, task của tôi và mục 11.1), docs/milestone3/HOP_DONG_DU_LIEU_M3.md, docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md. Tuân thủ schema/API chung, chỉ sửa file owner; thiếu dữ liệu/policy hoặc cần đổi API thì hỏi tôi, không tự đoán hay tự tạo ground truth. Kiểm repo/môi trường và đọc trực tiếp folder mẫu đã chuẩn bị cho tôi theo hướng dẫn đầu vào; không yêu cầu tôi nhận ZIP hay sinh lại dữ liệu. Nếu folder thiếu, nhắc lấy đúng revision/báo Danh, không tự dựng pack khác. Đọc README trong folder để phân biệt raw thật và clean/features/nhãn synthetic. Sau mỗi task, chạy tests và demo bằng implementation thật; bàn giao lệnh copy chạy được, input, expected/actual, chỗ xem output và ca biên. Nhắc tôi tự chạy lại và báo kết quả; chưa có xác nhận thì ghi code/tests xong, chờ tôi kiểm tay, không tự tick nghiệm thu. Làm theo thứ tự task, phần nào chờ thì tiếp tục phần độc lập.
 
 **Cho Danh/Codex tích hợp:**
 
-> Làm D1–D5 và C1 phần Danh, duy trì hợp đồng/fixtures để ba bạn code độc lập. ZIP là output có thể lỗi: kiểm provenance/schema/quality, giữ issues và raw, không tự sửa năm hay biến thiếu M1 thành pool rỗng. Dùng danh sách provisional làm điểm bắt đầu, xác minh M1 và N toàn nhóm trước khóa selections. Tích hợp API thật khi nhận, chưa đủ dữ liệu thì ghi pilot/blocked rõ; không sửa nghiệp vụ của owner khác mà không phối hợp. Chuẩn bị staging sáu bảng, tài liệu và poster; xuất bản/nộp phải là bước riêng có trạng thái thật.
+> Đọc mẫu cố định trong data-M3/danh/ và README ở đó. Làm D1–D5 và C1 phần Danh, duy trì hợp đồng/fixtures để ba bạn code độc lập. ZIP là output có thể lỗi: kiểm provenance/schema/quality, giữ issues và raw, không tự sửa năm hay biến thiếu M1 thành pool rỗng. Dùng danh sách provisional làm điểm bắt đầu, xác minh M1 và N toàn nhóm trước khóa selections. Tích hợp API thật khi nhận, chưa đủ dữ liệu thì ghi pilot/blocked rõ; không sửa nghiệp vụ của owner khác mà không phối hợp. Chuẩn bị staging sáu bảng, tài liệu và poster; xuất bản/nộp phải là bước riêng có trạng thái thật. Đầu tiên đọc docs/milestone3/PHAN_CONG_MILESTONE_3_4_NGUOI.md (mục 3, task của tôi và mục 11.1), docs/milestone3/HOP_DONG_DU_LIEU_M3.md, docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md và phần tôi trả lời trong CHECKLIST_HOP_CHOT_M3.md. Tuân thủ schema/API chung, chỉ sửa file owner; thiếu dữ liệu/policy hoặc cần đổi API thì hỏi tôi, không tự đoán hay tự tạo ground truth. Kiểm repo/môi trường và đọc trực tiếp folder mẫu đã chuẩn bị cho tôi theo hướng dẫn đầu vào; không yêu cầu tôi nhận ZIP hay sinh lại dữ liệu. Nếu folder thiếu, nhắc lấy đúng revision/báo Danh, không tự dựng pack khác. Đọc README trong folder để phân biệt raw thật và clean/features/nhãn synthetic. Sau mỗi task, chạy tests và demo bằng implementation thật; bàn giao lệnh copy chạy được, input, expected/actual, chỗ xem output và ca biên. Nhắc tôi tự chạy lại và báo kết quả; chưa có xác nhận thì ghi code/tests xong, chờ tôi kiểm tay, không tự tick nghiệm thu. Làm theo thứ tự task, phần nào chờ thì tiếp tục phần độc lập.

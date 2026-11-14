@@ -1,6 +1,6 @@
 # Checklist họp chốt hướng làm M3
 
-**Tài liệu triển khai tiếp theo (14/11/2026):** [plan phân công M3](PHAN_CONG_MILESTONE_3_4_NGUOI.md), [hợp đồng dữ liệu](HOP_DONG_DU_LIEU_M3.md) và [kiểm tra ZIP M2](KIEM_TRA_INPUT_M2_20261113.md). Các câu trả lời gốc dưới đây được giữ nguyên; quyết định chưa xác nhận vẫn được liệt kê riêng trong hợp đồng.
+**Tài liệu triển khai tiếp theo (14/11/2026):** [plan phân công M3](PHAN_CONG_MILESTONE_3_4_NGUOI.md), [hợp đồng dữ liệu](HOP_DONG_DU_LIEU_M3.md) và [hướng dẫn đầu vào](HUONG_DAN_BO_DAU_VAO_M3.md). Các câu trả lời gốc dưới đây được giữ nguyên; quyết định chưa xác nhận vẫn được liệt kê riêng trong hợp đồng.
 
 Dựa trên [preM3 — phân việc tìm hiểu](preM3.md) và [đề M3 trong repo](../../ARXIV_PROJECT_FULL.md#milestone-matching).
 
@@ -239,4 +239,4 @@ Chỉ cần điền các ô trả lời trong file này, hoặc gửi câu trả
 
 Từ đó sẽ chỉnh sườn `src/matching/`, mô tả đầu vào/đầu ra giữa các phần và lập bảng task: người làm, file phụ trách, sản phẩm phải giao, phụ thuộc và điều kiện hoàn thành. Phần chưa chốt sẽ được ghi rõ để hỏi tiếp.
 
-Hiện các file Python trong `src/matching/` chỉ là file trống giữ chỗ. Hoàn thiện khung và bảng task là bước chuẩn bị cho nhóm triển khai, chưa phải hoàn thành M3.
+Cập nhật 14/11/2026: contracts/inputs/samples đã có và tests đầu vào chạy được; các module nghiệp vụ trong `src/matching/` còn trống. Mỗi người có folder mẫu cố định `data-M3/<tên>/` với F0/F1/F2 phù hợp và real_train một bài thật đã nối M1 từ preparationM2 (33 entries, 15 candidates); AI đọc trực tiếp, không yêu cầu sinh lại. Lead xác nhận scope nhóm 20.000 bài; M=20 thì automatic≥1.998. Xem hướng dẫn đầu vào hiện hành. Hoàn thiện khung và bảng task là bước chuẩn bị cho nhóm triển khai, chưa phải hoàn thành M3.

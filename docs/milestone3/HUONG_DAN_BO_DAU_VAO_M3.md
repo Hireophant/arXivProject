@@ -1,160 +1,89 @@
-# Bộ đầu vào M3 dùng chung — đã chuẩn bị ngày 14/11/2026
+# Dữ liệu mẫu M3 cố định theo người
 
-## 1. Lấy gì để bắt đầu?
+## 1. Bắt đầu bằng folder đã có trong repo
 
-Code chung đã có trong `src/matching/contracts.py`, `inputs.py`, `samples.py`. Bộ dữ liệu cục bộ nằm ở **`data/milestone3/team-inputs-v2/`**; file ZIP bàn giao là **`data/milestone3/M3_TEAM_INPUTS_v2.zip`**. Dữ liệu nằm ngoài Git; khi gửi cho đồng đội, gửi ZIP cùng revision code hiện có, không yêu cầu họ tự dựng định dạng.
+Các folder mẫu nhỏ dưới đây đã được chuẩn bị sẵn, được phép đưa lên Git cùng code. Đồng đội lấy revision có các folder này rồi mở repo trong AI coding tool và copy prompt đúng tên ở mục 13 bản phân công. **Không cần nhận ZIP, không yêu cầu AI tự sinh lại input.** AI phải đọc README trong folder của owner, kiểm manifest rồi dùng trực tiếp dữ liệu ở đó.
 
-```text
-team-inputs-v2/
-  README.md
-  F0_raw/                 # Khánh: EntryRow/ReferenceRow/LabelRow tổng hợp
-    manifest.json
-    tables/{bibtex,references,labels}.jsonl
-  F1_clean/               # Nguyên: raw registry + CleanEntry/CleanReference mẫu
-    manifest.json
-    tables/*.jsonl
-  F2_model/               # Khang: raw registry + features/training/scores/labels mẫu
-    manifest.json
-    tables/*.jsonl
-  real_m2/                # Dữ liệu BibTeX thật từ ZIP, chưa có M1
-    manifest.json
-    tables/{bibtex,references,labels}.jsonl
-  annotations/
-    danh.csv              # 100 entries PENDING
-    khanh.csv             # 100 entries PENDING
-    nguyen.csv            # 100 entries PENDING
-    khang.csv             # 100 entries PENDING
-  selections/
-    publications.csv      # 185 bài sơ bộ, chưa khóa
-    manual_entries.csv    # 400 entry keys, 20/bài
-```
+| Người | Folder | Mẫu để code ngay | Dữ liệu thật kèm theo |
+|---|---|---|---|
+| Khánh | `data-M3/khanh/` | `F0_raw`: 11 entries, 5 reference rows, 11 labels synthetic | `real_train`: 33 entries, 15 references, 20 PENDING |
+| Nguyên | `data-M3/nguyen/` | `F1_clean`: 11 clean entries, 5 clean references và raw registry tương ứng | Cùng mẫu `real_train` |
+| Khang | `data-M3/khang/` | `F2_model`: 23 feature rows, 6 training rows đủ nhãn 0/1, 23 scores minh họa, labels/registry/split | Cùng mẫu `real_train` |
+| Danh | `data-M3/danh/` | F0_raw + F1_clean + F2_model để kiểm interface/tích hợp | Cùng mẫu `real_train` |
 
-F0/F1/F2 là **synthetic**, không phải nhãn/kết quả thật. Các publication giả `2606.10001` đến `2606.10005` chỉ dùng kiểm interface. F2 là ma trận feature viết sẵn riêng cho Khang test việc nhận dữ liệu; **không lấy F2 làm expected output của thuật toán Nguyên trên F1**. Ba gói đều có manifest/hash riêng và không cần cleaner/feature/model của người khác. Bản v2 bổ sung split tổng hợp và các kiểm tra chéo sau review; bản v1 cục bộ được giữ nguyên, không còn là bản bàn giao khuyến nghị.
+Mỗi pack có `manifest.json` và `tables/*.jsonl`; schema, hashes, nguồn và readiness được lưu ngay trong manifest. README riêng nêu nhiệm vụ/cách đọc cho từng người. Output demo/run mới lưu dưới `data-M3/runs/<tên>/`, **không ghi vào folder mẫu**. Corpus, ZIP nguồn và outputs lớn vẫn ngoài Git.
 
-`real_m2` có 54.969 entries thuộc 1.305 bài BibTeX không rỗng; không đại diện toàn bộ 1.667 bài hay toàn corpus nhóm. Chỉ đổi publication ID dash → dot trên bản làm việc, giữ citation key/metadata và 9 year đáng nghi nguyên giá trị. Mapping nguồn và quality issues nằm trong `manifest.metadata`. Có 400 labels PENDING tương ứng manual selection; các entries khác chưa có nhãn. Bảng references hiện rỗng **vì M1 chưa được cung cấp**, không phải đã kiểm không có candidates. Mọi bài thật mang `MISSING_M1`.
+Folder mẫu được chia theo owner để ai cũng có input cố định ngay từ đầu. Tất cả dùng chung `m3-contract-1.0`, không phải bốn schema khác nhau. Nếu clone/pull chưa có folder, AI nhắc owner lấy đúng revision/nhờ Danh bổ sung file; không tự dựng một bộ input khác hoặc yêu cầu các ZIP tham khảo của lead.
 
-## 2. Chuẩn nào được dùng?
+## 2. Phân biệt dữ liệu thật và dữ liệu kiểm interface
 
-- Records là Python dict theo các `TypedDict` trong `contracts.py`; null dùng `None`, authors là `list[str]`, key entry là `(arxiv_id,citation_key)`, key pair thêm `ref_arxiv_id`.
-- Schema/runtime validation dùng một nguồn `TABLE_SPECS`; `parquet_schema(table)` sinh schema PyArrow tương ứng, tránh mỗi owner tự chọn kiểu khác.
-- Gói bàn giao dùng **UTF-8 JSONL + manifest SHA-256**, version `m3-jsonl-pack-1.0`, contract `m3-contract-1.0`. Có thể đọc bằng Python chuẩn, không cần pandas/PyArrow để code unit tests.
-- Config dùng dataclass (`MatcherConfig`, `ModelConfig`, `RunConfig`, `ModelBundle`); Row dùng TypedDict. Import từ code chung, không tự tạo bản sao types.
-- CSV nhãn dùng UTF-8 BOM để mở được trong bảng tính; ô nullable trống sẽ đọc thành None. Không điền chuỗi `None`/`null` vào ô ID. Status giữ rõ MATCH/NO_MATCH/PENDING.
-- Parquet vẫn là định dạng nguồn M2 và định dạng **nộp cuối**; JSONL ở đây là gói phát triển portable. D2 còn việc nối M1 và hoàn thiện adapter production/snapshot 5 bảng; không tự gọi gói hiện tại là input train đã đầy đủ.
+**`real_train`** là cùng một mẫu raw thật cho bốn người: bài train `2606.16845`. Giữ **toàn bộ 33 entries và 15 candidates của đúng bài**; không lấy cả acc/corpus, không cắt candidate pool để làm matching dễ hơn. 20 dòng manual labels đều PENDING, chưa có đáp án được xác nhận; không tính vào quota hoàn tất, không dùng làm negative/NO_MATCH hay train model thật.
 
-## 3. Cách đọc cho từng người
+Đã đối chiếu rows với dữ liệu trong `preparationM2-20261108T012701Z-1-001.zip` và `Milestone2-20261112T120014Z-1-001.zip`: M1 fetch success/pagination complete; M2 có marker export-ready; chỉ chuẩn hóa publication/candidate ID trên bản mẫu, không sửa title/authors/year. Sources/hashes/giới hạn nằm trong manifest. Mẫu dùng working JSONL M2; kiểm tương đương từng giá trị với Parquet production vẫn thuộc D2.
 
-Chạy từ repo root; giải nén ZIP để có `data/milestone3/team-inputs-v2/`. Ví dụ không chạy nghiệp vụ của module chưa triển khai.
+**F0/F1/F2 là synthetic cố định** để mỗi người code/test độc lập, đã được chuẩn bị sẵn. F1 không phải output của cleaner thật; F2 không phải feature expected khi chạy F1 và không phải kết quả model thật. Vì chưa có các implementation và ground truth thật, không thể lấy raw ZIP rồi giả danh dữ liệu đã clean/feature/gán nhãn. Thông tin synthetic được lưu trong từng manifest.
 
-### Khánh — raw records và dữ liệu thật cho cleaning
+- Khánh dùng F0 để kiểm các ca ID/missing/label; dùng real_train để xem cleaning trên raw thật.
+- Nguyên dùng F1 để tính 7 features ngay, không cần đợi cleaner. Khi Khánh giao cleaner thật mới dùng real_train để pilot luồng raw → clean → feature; không tự viết cleaner thay.
+- Khang dùng F2 train/score/rank/evaluate bằng code mình viết. Training có đủ hai lớp, chỉ từ train. Scores có sẵn là minh họa để kiểm ranking, không phải output bắt buộc của model. Dữ liệu thật chưa có ground truth/features thì chưa gọi là train/đánh giá thật.
+- Samples đủ bắt đầu phát triển module và demo, không bao phủ mọi test mà task yêu cầu. Owner bổ sung tests/ca biên trên bản copy records trong test của mình, không sửa hay sinh lại pack dùng chung.
+
+## 3. Schema và cách đọc
+
+Import types/config từ `src.matching.contracts`, reader từ `src.matching.inputs`. Records là dict, authors là list[str], null là None; entry key `(arxiv_id,citation_key)`, pair key thêm `ref_arxiv_id`. Một nguồn schema duy nhất `TABLE_SPECS`, schema Parquet qua `parquet_schema(table)`. Pack `m3-jsonl-pack-1.0` là UTF-8 JSONL + manifest SHA-256; định dạng nộp cuối vẫn Parquet.
+
+Chạy từ repo root, Python 3.11+; đọc samples/kiểm input chỉ cần stdlib:
 
 ```python
 from pathlib import Path
-from src.matching.inputs import iter_publications, read_pack_table
-
-ROOT = Path('data/milestone3/team-inputs-v2')
-examples = read_pack_table(ROOT / 'F0_raw', 'bibtex')
-candidate_examples = read_pack_table(ROOT / 'F0_raw', 'references')
-
-# Chỉ cho phát triển cleaning. Không gọi matcher với các bài MISSING_M1.
-for publication in iter_publications(ROOT / 'real_m2', allow_missing_m1=True):
-    entries = publication['entries']
-    # clean_entry(entry) do Khánh triển khai, giữ đúng CleanEntry.
-```
-
-`iter_publications(ROOT/'real_m2')` mặc định báo lỗi `MISSING_M1`: đây là chặn nhầm dữ liệu thiếu thành no-match. Trong F0 có một ca `READY_EMPTY` thật sự được fixture xác minh để test sự khác nhau này.
-
-### Nguyên — clean records mẫu, không chờ Khánh
-
-```python
-from pathlib import Path
-from src.matching.inputs import read_pack_table
+from src.matching.inputs import load_input_manifest, read_pack_table, iter_publications
 from src.matching.contracts import FEATURE_COLUMNS, validate_records
 
-ROOT = Path('data/milestone3/team-inputs-v2/F1_clean')
-entries = read_pack_table(ROOT, 'clean_entries')
-references = read_pack_table(ROOT, 'clean_references')
+# Khánh
+root = Path('data-M3/khanh')
+load_input_manifest(root/'F0_raw')
+entries = read_pack_table(root/'F0_raw', 'bibtex')
+references = read_pack_table(root/'F0_raw', 'references')
+labels = read_pack_table(root/'F0_raw', 'labels')
+
+# Nguyên
+root = Path('data-M3/nguyen')
+entries = read_pack_table(root/'F1_clean', 'clean_entries')
+references = read_pack_table(root/'F1_clean', 'clean_references')
 validate_records('clean_entries', entries)
-# build_features(entries, references) do Nguyên triển khai.
-# Nhớ chỉ ghép cùng publication; output có đúng FEATURE_COLUMNS.
+
+# Khang
+root = Path('data-M3/khang')
+training = read_pack_table(root/'F2_model', 'training')
+features = read_pack_table(root/'F2_model', 'features')
+labels = read_pack_table(root/'F2_model', 'labels')
+registry = read_pack_table(root/'F2_model', 'bibtex')
+scores = read_pack_table(root/'F2_model', 'scores')
+partitions = load_input_manifest(root/'F2_model')['metadata']['partition_by_id']
+selected_registry = [r for r in registry if r['arxiv_id'] in partitions]
+# Chỉ training vào fit_model; features có cả train/valid/test, phải lọc khi dùng.
+
+# Mẫu raw thật: đổi root sang folder của người đang làm
+publication = list(iter_publications(root/'real_train'))[0]
+print(len(publication['entries']), len(publication['references']))  # 33, 15
 ```
 
-### Khang — feature/nhãn mẫu, không chờ hai bạn
+F0/F1/F2 có cả missing-M1 case để test adapter; `iter_publications` sẽ từ chối nếu đọc cả pack synthetic đó theo mặc định. Dùng `read_pack_table` để lấy records test như ví dụ. Riêng real_train là READY, đọc bình thường. F2 split: train `2606.10001`, valid `2606.10004`, test `2606.10005` và verified-empty `2606.10002`; missing `2606.10003` nằm ngoài split.
 
-```python
-from pathlib import Path
-from src.matching.inputs import read_pack_table, load_input_manifest
-from src.matching.contracts import FEATURE_COLUMNS, ModelConfig
+Không sửa pack/schema/manifest. Khi test case lỗi, copy records trong bộ nhớ rồi thay trường để thử; output đi vào thư mục run riêng. Kiểm lại mọi folder mẫu bằng:
 
-ROOT = Path('data/milestone3/team-inputs-v2/F2_model')
-features = read_pack_table(ROOT, 'features')
-training = read_pack_table(ROOT, 'training')  # có 0/1; không chứa PENDING
-labels = read_pack_table(ROOT, 'labels')      # phân biệt NO_MATCH với PENDING
-entries = read_pack_table(ROOT, 'bibtex')     # registry giữ cả entry 0 candidates
-scores = read_pack_table(ROOT, 'scores')     # điểm minh họa để test ranking
-partitions = load_input_manifest(ROOT)['metadata']['partition_by_id']
-selected_entries = [r for r in entries if r['arxiv_id'] in partitions]
-valid_features = [r for r in features if partitions[r['arxiv_id']] == 'valid']
-test_features = [r for r in features if partitions[r['arxiv_id']] == 'test']
-config = ModelConfig()
-X = [[r[name] for name in FEATURE_COLUMNS] for r in training]
-y = [r['label'] for r in training]
-# fit_model/rank_candidates/evaluate_mrr do Khang triển khai.
-```
-
-F2 có train ở `2606.10001`, valid ở `2606.10004`, test ở `2606.10005` và bài empty `2606.10002`; bài missing M1 `2606.10003` không thuộc split, dùng làm negative test của input adapter. Training rows chỉ từ train, còn features có đủ ba tập. Đây là mẫu nhỏ kiểm interface/luồng học, không đo khả năng tổng quát hóa, không thay split thật. ModelConfig mặc định LR không có nghĩa model đã train hay cấu hình được tối ưu.
-
-### Cả bốn — gán tay phần mình
-
-CSV trong `annotations/` dùng **đúng cột LabelRow**, có annotator được điền theo phân công. Giữ key; chỉ cập nhật status/groundtruth/evidence/reviewer sau khi có candidates và kiểm bằng chứng. Vì thiếu M1, hiện chưa thể gán đáp án đáng tin chỉ từ các CSV này.
-
-```python
-from pathlib import Path
-from src.matching.inputs import read_annotation_csv
-
-labels = read_annotation_csv(Path('data/milestone3/team-inputs-v2/annotations/khanh.csv'))
-# Reader kiểm cột, kiểu, status/null và duplicate keys.
-# Sau khi có M1, KH2 validator còn phải kiểm candidate membership/evidence.
-```
-
-## 4. Tránh conflict khi tích hợp
-
-1. Ba bạn chỉ import `contracts.py`/`inputs.py`; không sửa schema/helper chung. Danh quản lý `samples.py` và pack format.
-2. Owner triển khai các API trong hợp đồng; nhận/trả records thuần, không hardcode đường dẫn ZIP/Drive hay đọc nhãn trong features.
-3. Không edit `manifest.json` hoặc JSONL trong pack. Muốn đổi dữ liệu/schema thì hỏi lead, tạo pack version mới; checksum mismatch phải báo, không bỏ validator cho chạy.
-4. Mẫu synthetic chỉ đi trong tests/dev, không fallback khi thiếu dữ liệu thật. Metadata `synthetic` được lưu trong manifest từng gói.
-5. Mỗi người giữ file CSV của mình; Khánh/Danh merge bằng entry keys, không dùng vị trí hàng Excel. Không sửa key hay điền PENDING thành NO_MATCH để đủ quota.
-6. Quyết định chưa rõ Q1–Q4 vẫn hỏi owner. Bộ input chuẩn không chốt thay fuzzy threshold, missing-year policy hay đáp án.
-
-## 5. Kiểm và tạo lại
-
-Unit tests không cần corpus/dependencies ngoài Python:
-
-```powershell
+```bash
 python -m unittest discover -s tests -p test_m3_inputs.py -v
 ```
 
-Sinh chỉ F0/F1/F2 ở một thư mục **mới**:
+## 4. AI phải hướng dẫn người phụ trách kiểm lại
 
-```powershell
-python -m src.matching.samples --output data/milestone3/team-inputs-dev
-```
+Copy nguyên prompt đúng tên ở mục 13 bản phân công. AI đọc plan → hợp đồng/schema/API → tài liệu này → README folder mẫu của owner → câu trả lời checklist; chỉ sửa file được giao. Không tự quyết fuzzy/NO_MATCH/year policy đang chờ Q1–Q3.
 
-Sinh kèm BibTeX thật (cần PyArrow trong môi trường theo requirements), dùng output mới nếu v2 đã tồn tại:
+Sau mỗi task, AI làm mục 11.1 bản phân công: chạy tests và demo implementation thật, đưa lệnh copy chạy được, input/expected/actual, nơi xem output và một ca biên. Nhắc owner tự chạy lại, đổi một input trên bản copy và báo kết quả. Chưa có kiểm tay thì ghi “code/tests xong, chờ owner kiểm tay”, không tự tick nghiệm thu. Test mẫu pass không thay integration D4 hoặc nghiệm thu nhãn/corpus thật.
 
-```powershell
-python -m src.matching.samples --output data/milestone3/team-inputs-v3 --m2-tables data/milestone3/input_sample/full/tables --manual-template data/milestone3/manual_annotation_template.csv --publications data/milestone3/provisional_publications.csv
-```
+## 5. Dữ liệu chạy cuối vẫn theo task D2/D3
 
-Kiểm pack sau copy/giải nén:
+Nhóm có 4 người × 5.000 = **20.000 bài**, mỗi người 3 acc. Với manual=20, automatic tối thiểu **1.998 bài**, gán mọi entry; valid/test mỗi tập 4 manual+4 automatic. Một bài train mẫu không thay quota này.
 
-```python
-from pathlib import Path
-from src.matching.inputs import load_input_manifest
-root = Path('data/milestone3/team-inputs-v2')
-for name in ('F0_raw', 'F1_clean', 'F2_model', 'real_m2'):
-    manifest = load_input_manifest(root/name)
-    print(name, manifest['snapshot_id'], manifest['synthetic'])
-```
-
-Validator kiểm columns/types, finite/ranges, keys, hashes/inventory, cross-publication pairs, readiness và trạng thái nhãn. Nó không chứng minh title/year/ground truth đúng về nội dung; audit M2 và KH2/KH4 vẫn phải làm. CSV selections/annotations là biểu mẫu làm việc ngoài các pack bất biến; lead kiểm lại khi nhập nhãn/khóa split.
+Nguồn preparationM2 của acc Danh có 1.667 paper metadata, 28.330 reference rows; 1.434 READY, 231 READY_EMPTY, hai S2 not_found (`2606.15982`, `2606.16908`) bị chặn. Lead còn kiểm/gộp đủ 12 acc, adapter Parquet và khóa selections/nhãn production. Các ZIP nguồn chỉ dùng đọc/kiểm cục bộ và vẫn được ignore.
