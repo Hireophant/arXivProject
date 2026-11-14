@@ -273,23 +273,28 @@ flowchart LR
 
 **Files:** `features.py`, `tests/test_m3_features.py`, tài liệu Nguyên. **API:** `build_features(...)`. **Nhận:** F1 clean records. **Giao:** FeatureRow theo hợp đồng; chưa cần nhãn/model/cleaning thật.
 
-- [ ] Test title_jaccard, author_jaccard tính tay; ID +1/0/-1; title/authors thiếu khác có dữ liệu nhưng không giống; cited ID xung đột; hai publication có cùng key không bị ghép chéo.
-- [ ] Cài 5 cột đầu, chỉ ghép entry–candidate cùng bài, giữ đủ candidate cả khi feature=0. Tập rỗng trả 0 như hợp đồng, không chia cho 0/NaN.
-- [ ] Chuẩn hóa token author/title dùng output Khánh và quy tắc token trong contract, không viết một cleaner khác. Labels/source/partition không đi vào feature.
-- [ ] Chạy `python -m pytest tests/test_m3_features.py -q`; lưu bảng ví dụ expected/actual từ synthetic, không nhận là chất lượng model.
+- [x] Test title_jaccard, author_jaccard tính tay; ID +1/0/-1; title/authors thiếu khác có dữ liệu nhưng không giống; cited ID xung đột; hai publication có cùng key không bị ghép chéo.
+- [x] Cài 5 cột đầu, chỉ ghép entry–candidate cùng bài, giữ đủ candidate cả khi feature=0. Tập rỗng trả 0 như hợp đồng, không chia cho 0/NaN.
+- [x] Chuẩn hóa token author/title dùng output Khánh và quy tắc token trong contract, không viết một cleaner khác. Labels/source/partition không đi vào feature.
+- [x] Chạy tests features bằng `unittest` (môi trường chưa cài `pytest`); lưu bảng ví dụ expected/actual từ synthetic, không nhận là chất lượng model.
 
 **Done:** F1 ra rows keyed đúng và số cặp = tổng `entries*bài_candidates` từng bài. Khang review columns/types, Khánh review use of clean fields.
+
+**Trạng thái NG1 (14/11/2026):** code/tests và kiểm tay của Nguyên xong; Nguyên đã gửi log chạy 22/22 tests M3 pass, demo `normal`/`missing title`/`matching ID` khớp expected, input ID sai báo đúng `ValueError`. F1 cho 23 pair keys đúng bài. Sẵn sàng commit/push để bàn giao; chờ Khang review columns/types và Khánh review cách dùng clean fields sau khi nhận code. Chưa ghi nghiệm thu liên module.
 
 ### NG2. Bổ sung char-3gram và author coverage
 
 **Files:** features và tests. **Nhận:** F1/NG1. **Giao:** đủ 7 cột theo thứ tự contract.
 
-- [ ] Test tập 3-grams tính tay, chuỗi <3, khác khoảng trắng/dấu câu, dấu Unicode; coverage với authors subset, repeated authors và min-list rỗng.
-- [ ] Cài hai cột bổ sung; tận dụng token/gram sets tính một lần mỗi entry/reference trong publication, không tokenize lại toàn danh sách cho từng pair.
-- [ ] Kiểm numeric hữu hạn, phạm vi Jaccard/coverage/gram [0,1], signal {-1,0,1}, flags {0,1}; output không có label/cột ngoài hợp đồng.
-- [ ] Chạy tests features; bàn giao F2 feature rows tạo từ implementation thật để Khang thay fixture minh họa khi tích hợp.
+- [x] Test tập 3-grams tính tay, chuỗi <3, khác khoảng trắng/dấu câu, dấu Unicode; coverage với authors subset, repeated authors và min-list rỗng.
+- [x] Cài hai cột bổ sung; tận dụng token/gram sets tính một lần mỗi entry/reference trong publication, không tokenize lại toàn danh sách cho từng pair.
+- [x] Kiểm numeric hữu hạn, phạm vi Jaccard/coverage/gram [0,1], signal {-1,0,1}, flags {0,1}; output không có label/cột ngoài hợp đồng.
+- [x] Chạy tests features và tạo feature rows từ implementation thật: Nguyên đã chạy 22/22 tests pass, tái tạo bảng F1-derived 23 rows, SHA-256 `45a2980dfef1d4ce0365bca114d4c20214c2b6dfb11fad43bd2ea6d06aafb5a4`.
+- [ ] Sau khi push, Khang nhận/review feature rows và thay fixture minh họa khi tích hợp.
 
 **Done:** đủ 7 columns, edge cases đúng và không đổi API. Không giữ thêm feature ngoài N1 nếu chưa được xác nhận.
+
+**Trạng thái NG2 (14/11/2026):** code/tests và kiểm tay của Nguyên xong; demo 7 cột khớp expected, 22/22 tests pass, artifact F1-derived 23 rows đúng hash trên. Sẵn sàng commit/push để bàn giao; chờ Khang nhận và review artifact khi tích hợp. Chưa ghi nghiệm thu liên module.
 
 ### NG3. Kiểm mẫu thật, hiệu năng và bàn giao
 
