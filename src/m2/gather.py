@@ -18,12 +18,13 @@ References used while writing this module:
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ENCODINGS = ("utf-8", "cp1252", "latin-1")
-TEX_SUFFIXES = {".tex", ".ltx"}
+TEX_SUFFIXES = {".tex", ".ltx", ".inc"}
 MAX_INCLUDE_DEPTH = 32
 MAX_TEXT_CHARS = 40_000_000
 
@@ -382,6 +383,65 @@ def find_root(version_dir: str | Path) -> Path | None:
     return _choose_root(version_dir, tex_files, {})[0]
 
 
+_DOC_OR_TEMPLATE_RE = re.compile(
+    r"\\title\s*(?:\[[^\]]*\])?\s*\{[^}]*(?:documentation|guideline|template for \*acl|cas templates: a documentation)"
+    r"|\\def\\@pdftitle\{CAS templates: A documentation\}"
+    r"|\\def\\@pdfsubject\{Document formatting with CAS template\}",
+    re.IGNORECASE,
+)
+_EMPTY_TEMPLATE_TITLE_RE = re.compile(r"\\title\s*(?:\[[^\]]*\])?\s*\{\s*\}")
+_TEMPLATE_COMMENT_MARKER_RE = re.compile(r"(?i)template article for|part of the ['\"]?cas bundle")
+_BIB_DECL_RE = re.compile(r"\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}")
+
+
+def _bib_scope_signature(version_dir: Path, text: str) -> tuple:
+    bib_files = []
+    for m in _BIB_DECL_RE.finditer(text):
+        for name in m.group(1).split(","):
+            name = name.strip()
+            if not name:
+                continue
+            if not name.endswith(".bib"):
+                name += ".bib"
+            f = version_dir / name
+            if f.is_file():
+                try:
+                    bib_files.append((name, hashlib.sha256(f.read_bytes()).hexdigest()))
+                except OSError:
+                    bib_files.append((name, None))
+            else:
+                matches = list(version_dir.rglob(Path(name).name))
+                if matches and matches[0].is_file():
+                    try:
+                        bib_files.append((name, hashlib.sha256(matches[0].read_bytes()).hexdigest()))
+                    except OSError:
+                        bib_files.append((name, None))
+                else:
+                    bib_files.append((name, "missing"))
+    return tuple(sorted(bib_files))
+
+
+def _is_auxiliary_candidate(
+    p: Path, exp: str, direct: str, raw: str, version_dir: Path
+) -> bool:
+    if bool(_SUBFILES_CLASS_RE.search(direct)) or bool(_SUBFILES_CLASS_RE.search(exp)):
+        return True
+    rel_parts = p.relative_to(version_dir).parts
+    if any(part.lower() in ("doc", "docs", "documentation") for part in rel_parts[:-1]):
+        if _DOC_OR_TEMPLATE_RE.search(direct) or _DOC_OR_TEMPLATE_RE.search(exp) or _DOC_OR_TEMPLATE_RE.search(raw):
+            return True
+        if _EMPTY_TEMPLATE_TITLE_RE.search(direct) or _EMPTY_TEMPLATE_TITLE_RE.search(raw):
+            return True
+        if _TEMPLATE_COMMENT_MARKER_RE.search(raw):
+            return True
+    if _DOC_OR_TEMPLATE_RE.search(direct) or _DOC_OR_TEMPLATE_RE.search(exp) or _DOC_OR_TEMPLATE_RE.search(raw):
+        return True
+    if _EMPTY_TEMPLATE_TITLE_RE.search(direct) or _EMPTY_TEMPLATE_TITLE_RE.search(raw):
+        if _TEMPLATE_COMMENT_MARKER_RE.search(raw):
+            return True
+    return False
+
+
 def _choose_root(
     version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
 ) -> tuple[Path | None, list[Path], list[str]]:
@@ -434,9 +494,35 @@ def _choose_root(
             p for p in latex_docs
             if not any(p in reachable[other] for other in latex_docs if other != p)
         ] or latex_docs
-        best = max(independent, key=_rank_candidate)
-        if len(independent) > 1:
-            diagnostics.append(f"multiple_root_candidates: {', '.join(p.name for p in independent)}")
+
+        # R268-04: Distinguish main manuscript from auxiliary standalone figures, doc, and templates
+        main_candidates = [
+            p for p in independent
+            if not _is_auxiliary_candidate(
+                p,
+                expanded[p],
+                probe.load(p),
+                p.read_text(errors="replace"),
+                version_dir,
+            )
+        ]
+        active = main_candidates if main_candidates else independent
+
+        # R268-05: Group identical compilation paths (same expanded SHA256 and bib scope)
+        grouped_reps: dict[tuple[str, tuple], Path] = {}
+        for p in active:
+            sig = (
+                hashlib.sha256(expanded[p].encode()).hexdigest(),
+                _bib_scope_signature(version_dir, expanded[p]),
+            )
+            if sig not in grouped_reps or _rank_candidate(p) > _rank_candidate(grouped_reps[sig]):
+                grouped_reps[sig] = p
+
+        distinct_candidates = list(grouped_reps.values())
+
+        best = max(active, key=_rank_candidate)
+        if len(distinct_candidates) > 1:
+            diagnostics.append(f"multiple_root_candidates: {', '.join(p.name for p in distinct_candidates)}")
         return best, independent, diagnostics
 
     # 2. LaTeX declarations present, but no \begin{document} in any compilation path

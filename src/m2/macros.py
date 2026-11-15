@@ -368,6 +368,17 @@ def has_macro_candidate(text: str) -> bool:
                             return True
                     if "cite" in body and nargs >= 1:
                         return True
+                    if "bibitem" in body:
+                        return True
+                    if nargs == 0 and body.strip().lstrip("\\") in (
+                        "newcommand",
+                        "renewcommand",
+                        "providecommand",
+                        "DeclareRobustCommand",
+                        "def",
+                        "bibitem",
+                    ):
+                        return True
                     if has_cite_macro_call and nargs == 0 and _KEY_LIST_RE.match(body.strip()):
                         return True
     return False
@@ -426,11 +437,40 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
 
             # Declarations: parse body, update scope, emit verbatim
             m_decl = _DECL_RE.match(text, pos)
+            decl_cmd = None
+            decl_target = None
+            decl_del_closer = None
+            decl_head_end = None
+
             if m_decl:
-                cmd = m_decl.group("decl") or "def"
-                target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
-                del_closer = m_decl.group("delcloser")
-                cursor = _skip_space(text, m_decl.end())
+                decl_cmd = m_decl.group("decl") or "def"
+                decl_target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
+                decl_del_closer = m_decl.group("delcloser")
+                decl_head_end = m_decl.end()
+            else:
+                m_cmd_peek = _CMD_RE.match(text, pos)
+                if m_cmd_peek:
+                    peek_name = m_cmd_peek.group("name")
+                    alias_info = _lookup_macro(scopes, peek_name)
+                    if alias_info and alias_info[0] == "decl_alias":
+                        decl_cmd = alias_info[1]
+                        cursor = m_cmd_peek.end()
+                        while cursor < length and (text[cursor] == "*" or text[cursor].isspace()):
+                            cursor += 1
+                        m_target = re.match(
+                            r"(?:\{\s*\\(?P<cname>[A-Za-z@]+)\s*\}|\\(?P<bname>[A-Za-z@]+))",
+                            text[cursor:],
+                        )
+                        if m_target:
+                            decl_target = m_target.group("cname") or m_target.group("bname")
+                            decl_del_closer = None
+                            decl_head_end = cursor + m_target.end()
+
+            if decl_cmd and decl_target:
+                cmd = decl_cmd
+                target = decl_target
+                del_closer = decl_del_closer
+                cursor = _skip_space(text, decl_head_end)
                 nargs = 0
                 while cursor < length and text[cursor] == "[":
                     opt = _read_balanced(text, cursor, "[", "]")
@@ -459,6 +499,18 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                             pair = _parse_env_pair(body, nargs)
                             if pair:
                                 parsed_defn = pair
+                            elif nargs == 0 and body.strip().lstrip("\\") in (
+                                "newcommand",
+                                "renewcommand",
+                                "providecommand",
+                                "DeclareRobustCommand",
+                                "def",
+                            ):
+                                parsed_defn = ("decl_alias", body.strip().lstrip("\\"))
+                            elif nargs >= 1 and re.search(r"\\bibitem\b", body):
+                                parsed_defn = ("bibitem_wrapper", nargs, body)
+                            elif nargs == 0 and body.strip().lstrip("\\") == "bibitem":
+                                parsed_defn = ("bibitem_alias",)
                             elif nargs >= 1 and re.search(rf"\\(?:{_CITE_CMD_NAMES_RE})\*?(?:\[[^\]]*\])*\s*\{{[^}}]*#", body):
                                 parsed_defn = ("cite_wrapper", nargs, body)
                             elif (
@@ -485,8 +537,8 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                             active_defn = parsed_defn
 
                         is_wrapper_decl = (
-                            (parsed_defn and parsed_defn[0] in ("cite_wrapper", "wrapper"))
-                            or (active_defn and active_defn[0] in ("cite_wrapper", "wrapper"))
+                            (parsed_defn and parsed_defn[0] in ("cite_wrapper", "bibitem_wrapper", "bibitem_alias", "wrapper"))
+                            or (active_defn and active_defn[0] in ("cite_wrapper", "bibitem_wrapper", "bibitem_alias", "wrapper"))
                         )
                         if is_wrapper_decl:
                             pos = body_end
@@ -608,6 +660,44 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                             continue
                         else:
                             diagnostics.append(f"unmatched_cite_wrapper: \\{cname}")
+                    elif dtype == "bibitem_wrapper":
+                        _, w_nargs, template = defn
+                        cursor = _skip_space(text, m_cmd.end())
+                        opt_label = None
+                        if cursor < length and text[cursor] == "[":
+                            opt_res = _read_balanced(text, cursor, "[", "]")
+                            if opt_res:
+                                opt_label, cursor = opt_res
+                                cursor = _skip_space(text, cursor)
+                        args = []
+                        valid = True
+                        for _ in range(w_nargs):
+                            cursor = _skip_space(text, cursor)
+                            if cursor < length and text[cursor] == "{":
+                                arg_res = _read_balanced(text, cursor, "{", "}")
+                                if arg_res is None:
+                                    valid = False
+                                    break
+                                args.append(arg_res[0])
+                                cursor = arg_res[1]
+                            else:
+                                valid = False
+                                break
+                        if valid and len(args) == w_nargs:
+                            expanded = template
+                            for i, arg in enumerate(args, 1):
+                                expanded = expanded.replace(f"#{i}", arg)
+                            if opt_label is not None and "[" not in expanded:
+                                expanded = re.sub(r"(\\bibitem)\b", rf"\1[{opt_label}]", expanded, count=1)
+                            pieces.append(expanded)
+                            pos = cursor
+                            continue
+                        else:
+                            diagnostics.append(f"unmatched_bibitem_wrapper: \\{cname}")
+                    elif dtype == "bibitem_alias":
+                        pieces.append(r"\bibitem")
+                        pos = m_cmd.end()
+                        continue
                     elif dtype == "closer":
                         diagnostics.append(f"unmatched_math_closer: \\{cname}")
 

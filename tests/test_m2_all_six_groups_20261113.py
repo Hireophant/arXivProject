@@ -810,7 +810,7 @@ class TestCacheMigrationSchema15ToCurrent(unittest.TestCase):
             self.assertEqual(res1["status"], "ok")
             st1 = json.loads((pub / "stats.json").read_text())
             self.assertEqual(st1.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
-            self.assertEqual(PARSER_SCHEMA_VERSION, 17)
+            self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 17)
 
             # 2. Subsequent resume must skip
             res2 = process_paper(str(real_prep), str(out), force=False)
