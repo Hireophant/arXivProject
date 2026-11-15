@@ -1,0 +1,71 @@
+{
+  "schema_version": "m2-benchmark-receipt-2.0",
+  "run_id": "m2-20261115090814-9692b7d5",
+  "run_scope": "full_corpus",
+  "complete_corpus_run": true,
+  "timestamp": "2026-11-15T09:08:49.042000+00:00",
+  "git": {
+    "revision": "unverified",
+    "dirty": "unverified",
+    "diff_stat": "",
+    "error": "not_a_git_repository"
+  },
+  "environment": {
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "system": "Darwin",
+    "python_version": "3.11.17 (main, Oct 13 2026, 16:38:53) [Clang 21.1.8 ]",
+    "cpu_count": 12,
+    "is_colab": false,
+    "colab_cpu_verified": false,
+    "environment_type": "local_workstation",
+    "runtime_evidence": {
+      "has_content_dir": false,
+      "colab_env_vars": {},
+      "can_import_colab": false,
+      "torch_available": false,
+      "has_gpu": false,
+      "has_nvidia_smi": false
+    },
+    "dependencies": {
+      "pyarrow": "26.0.1",
+      "bibtexparser": "1.4.4",
+      "psutil": "7.2.2"
+    },
+    "hostname": "Danhs-MacBook-Pro.local"
+  },
+  "boundaries": {
+    "parse_phase": {
+      "wall_time_s": 13.493,
+      "wall_seconds_per_publication": 0.008094,
+      "worker_task_avg_seconds": 0.061999,
+      "throughput_publications_per_second": 123.544,
+      "peak_ram_mb": 1152.891,
+      "avg_ram_mb": 1009.839,
+      "ram_samples_count": 52
+    },
+    "export_phase": {
+      "enabled": true,
+      "export_mode": "handoff",
+      "wall_time_s": 4.97
+    },
+    "total_wall_time_s": 18.463
+  },
+  "config": {
+    "workers": 8,
+    "sampling_interval_s": 0.25,
+    "limit": null,
+    "force": true,
+    "parquet": true,
+    "export_mode": "handoff"
+  },
+  "metrics": {
+    "wall_time_s": 13.493,
+    "export_wall_time_s": 4.97,
+    "total_wall_time_s": 18.463,
+    "wall_seconds_per_publication": 0.008094,
+    "worker_task_avg_seconds": 0.061999,
+    "throughput_publications_per_second": 123.544,
+    "peak_ram_mb": 1152.891,
+    "avg_ram_mb": 1009.839
+  }
+}

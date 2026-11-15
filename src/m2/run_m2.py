@@ -29,7 +29,7 @@ from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 18
+PARSER_SCHEMA_VERSION = 20
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",

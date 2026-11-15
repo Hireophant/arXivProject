@@ -333,9 +333,9 @@ class TestR26806MissingIncFile(unittest.TestCase):
 
 
 class TestCacheMigrationSchema17ToCurrent(unittest.TestCase):
-    """Verify that a Schema 17 cache is invalidated and rebuilt under Schema 18."""
+    """Verify that Schema 17 and Schema 18 caches are invalidated and rebuilt under Schema 19."""
 
-    def test_schema17_cache_invalidated_to_schema18(self):
+    def test_schema_cache_invalidated_to_schema19(self):
         with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
             td_path = Path(td)
             pdir = td_path / "paper_test"
@@ -354,17 +354,17 @@ class TestCacheMigrationSchema17ToCurrent(unittest.TestCase):
             pub_dir = out_dir / "9999-99999"
             stats_path = pub_dir / "stats.json"
             stats = json.loads(stats_path.read_text())
-            self.assertEqual(stats.get("parser_schema_version"), 18)
+            self.assertEqual(stats.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
 
-            # Downgrade stats to schema 17
-            stats["parser_schema_version"] = 17
+            # Test schema 18 cache invalidation
+            stats["parser_schema_version"] = 18
             stats_path.write_text(json.dumps(stats))
 
             # Running without force should detect schema mismatch and rebuild
             res2 = process_paper(str(pdir), str(out_dir), force=False)
             self.assertEqual(res2["status"], "ok")
             stats_after = json.loads(stats_path.read_text())
-            self.assertEqual(stats_after.get("parser_schema_version"), 18)
+            self.assertEqual(stats_after.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
 
             # Subsequent run without changes should skip
             res3 = process_paper(str(pdir), str(out_dir), force=False)

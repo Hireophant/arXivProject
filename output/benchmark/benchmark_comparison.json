@@ -1,0 +1,241 @@
+{
+  "pairs_count": 3,
+  "runs_count": 9,
+  "baseline18": {
+    "parse_wall_time_s_median": 13.078,
+    "export_wall_time_s_median": 5.083,
+    "total_wall_time_s_median": 18.109,
+    "peak_ram_mb_median": 1200.25,
+    "avg_ram_mb_median": 1045.238,
+    "selector_wall_time_s_median": 0.5866580000001704,
+    "runs": [
+      {
+        "pair": "Pair 1",
+        "variant": "Baseline 18",
+        "schema_version": 18,
+        "repo_dir": "/private/tmp/m2_baseline_schema18_repo",
+        "env_info": {
+          "file": "/private/tmp/m2_baseline_schema18_repo/src/m2/run_m2.py",
+          "schema": 18,
+          "hashes": {
+            "src/m2/run_m2.py": "7e4df5d9795ace6eb3cc02a6864846389df004115f0904e901e62ea5a3044ec7",
+            "src/m2/bib.py": "a44068a94c8664492a7a51e06740bac38c407a5d00478b09e791f56296c50fc9",
+            "src/m2/gather.py": "492d5f68838012b03c8a9536703589628da799fd78db19042c67d3d4a5857b96",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 12.629,
+        "export_wall_time_s": 5.255,
+        "total_wall_time_s": 17.884,
+        "peak_ram_mb": 1169.078,
+        "avg_ram_mb": 1024.706,
+        "throughput": 132.001,
+        "measured_wall_time_s": 33.12875337500009
+      },
+      {
+        "pair": "Pair 2",
+        "variant": "Baseline 18",
+        "schema_version": 18,
+        "repo_dir": "/private/tmp/m2_baseline_schema18_repo",
+        "env_info": {
+          "file": "/private/tmp/m2_baseline_schema18_repo/src/m2/run_m2.py",
+          "schema": 18,
+          "hashes": {
+            "src/m2/run_m2.py": "7e4df5d9795ace6eb3cc02a6864846389df004115f0904e901e62ea5a3044ec7",
+            "src/m2/bib.py": "a44068a94c8664492a7a51e06740bac38c407a5d00478b09e791f56296c50fc9",
+            "src/m2/gather.py": "492d5f68838012b03c8a9536703589628da799fd78db19042c67d3d4a5857b96",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.402,
+        "export_wall_time_s": 5.083,
+        "total_wall_time_s": 18.485,
+        "peak_ram_mb": 1208.844,
+        "avg_ram_mb": 1045.238,
+        "throughput": 124.384,
+        "measured_wall_time_s": 35.14434095799879
+      },
+      {
+        "pair": "Pair 3",
+        "variant": "Baseline 18",
+        "schema_version": 18,
+        "repo_dir": "/private/tmp/m2_baseline_schema18_repo",
+        "env_info": {
+          "file": "/private/tmp/m2_baseline_schema18_repo/src/m2/run_m2.py",
+          "schema": 18,
+          "hashes": {
+            "src/m2/run_m2.py": "7e4df5d9795ace6eb3cc02a6864846389df004115f0904e901e62ea5a3044ec7",
+            "src/m2/bib.py": "a44068a94c8664492a7a51e06740bac38c407a5d00478b09e791f56296c50fc9",
+            "src/m2/gather.py": "492d5f68838012b03c8a9536703589628da799fd78db19042c67d3d4a5857b96",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.078,
+        "export_wall_time_s": 5.031,
+        "total_wall_time_s": 18.109,
+        "peak_ram_mb": 1200.25,
+        "avg_ram_mb": 1046.779,
+        "throughput": 127.463,
+        "measured_wall_time_s": 34.322625583001354
+      }
+    ]
+  },
+  "schema19": {
+    "parse_wall_time_s_median": 13.464,
+    "export_wall_time_s_median": 5.036,
+    "total_wall_time_s_median": 18.5,
+    "peak_ram_mb_median": 1183.688,
+    "avg_ram_mb_median": 1028.076,
+    "selector_wall_time_s_median": 1.1085537079998176,
+    "runs": [
+      {
+        "pair": "Pair 1",
+        "variant": "Snapshot 19",
+        "schema_version": 19,
+        "repo_dir": "/private/tmp/m2_snapshot_schema19_baseline",
+        "env_info": {
+          "file": "/private/tmp/m2_snapshot_schema19_baseline/src/m2/run_m2.py",
+          "schema": 19,
+          "hashes": {
+            "src/m2/run_m2.py": "e99f7728d5342aa7fe833ff9bba6f8c832857695dd126689f0141352de5ea26c",
+            "src/m2/bib.py": "26273251168d6c7f51fb85ab51a23e57e480c77a935711efc4249015bdc8cdf6",
+            "src/m2/gather.py": "3d7a2be46b8296af22eae15b3675e84a777ba45eda5675f053f5c91f5ccade17",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.173,
+        "export_wall_time_s": 5.379,
+        "total_wall_time_s": 18.552,
+        "peak_ram_mb": 1192.453,
+        "avg_ram_mb": 1040.449,
+        "throughput": 126.548,
+        "measured_wall_time_s": 34.734541583000464
+      },
+      {
+        "pair": "Pair 2",
+        "variant": "Snapshot 19",
+        "schema_version": 19,
+        "repo_dir": "/private/tmp/m2_snapshot_schema19_baseline",
+        "env_info": {
+          "file": "/private/tmp/m2_snapshot_schema19_baseline/src/m2/run_m2.py",
+          "schema": 19,
+          "hashes": {
+            "src/m2/run_m2.py": "e99f7728d5342aa7fe833ff9bba6f8c832857695dd126689f0141352de5ea26c",
+            "src/m2/bib.py": "26273251168d6c7f51fb85ab51a23e57e480c77a935711efc4249015bdc8cdf6",
+            "src/m2/gather.py": "3d7a2be46b8296af22eae15b3675e84a777ba45eda5675f053f5c91f5ccade17",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.464,
+        "export_wall_time_s": 5.036,
+        "total_wall_time_s": 18.5,
+        "peak_ram_mb": 1183.688,
+        "avg_ram_mb": 1028.076,
+        "throughput": 123.812,
+        "measured_wall_time_s": 34.54655954200098
+      },
+      {
+        "pair": "Pair 3",
+        "variant": "Snapshot 19",
+        "schema_version": 19,
+        "repo_dir": "/private/tmp/m2_snapshot_schema19_baseline",
+        "env_info": {
+          "file": "/private/tmp/m2_snapshot_schema19_baseline/src/m2/run_m2.py",
+          "schema": 19,
+          "hashes": {
+            "src/m2/run_m2.py": "e99f7728d5342aa7fe833ff9bba6f8c832857695dd126689f0141352de5ea26c",
+            "src/m2/bib.py": "26273251168d6c7f51fb85ab51a23e57e480c77a935711efc4249015bdc8cdf6",
+            "src/m2/gather.py": "3d7a2be46b8296af22eae15b3675e84a777ba45eda5675f053f5c91f5ccade17",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.493,
+        "export_wall_time_s": 4.97,
+        "total_wall_time_s": 18.463,
+        "peak_ram_mb": 1152.891,
+        "avg_ram_mb": 1009.839,
+        "throughput": 123.544,
+        "measured_wall_time_s": 34.60386704099983
+      }
+    ]
+  },
+  "schema20": {
+    "parse_wall_time_s_median": 13.105,
+    "export_wall_time_s_median": 5.016,
+    "total_wall_time_s_median": 18.121,
+    "peak_ram_mb_median": 1175.422,
+    "avg_ram_mb_median": 1019.771,
+    "selector_wall_time_s_median": 0.5727860409988352,
+    "runs": [
+      {
+        "pair": "Pair 1",
+        "variant": "Schema 20",
+        "schema_version": 20,
+        "repo_dir": "/Users/danhtruongnguyenthanh/Documents/arXivProject",
+        "env_info": {
+          "file": "/Users/danhtruongnguyenthanh/Documents/arXivProject/src/m2/run_m2.py",
+          "schema": 20,
+          "hashes": {
+            "src/m2/run_m2.py": "c2233bb31fa32d21decd2dafab3ad1b6f63209074f0f22a27d4018b5aaac8af3",
+            "src/m2/bib.py": "a524fd306038bc1cbef4b277ebf53bc620096ff73a4da79d44459437cbab6203",
+            "src/m2/gather.py": "eac5ca7e3e46424c0c571a939c5d6879c6b67b228e82329954615b4ea1ac74dc",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 12.987,
+        "export_wall_time_s": 4.997,
+        "total_wall_time_s": 17.983,
+        "peak_ram_mb": 1176.047,
+        "avg_ram_mb": 1015.91,
+        "throughput": 128.362,
+        "measured_wall_time_s": 34.49682029199903
+      },
+      {
+        "pair": "Pair 2",
+        "variant": "Schema 20",
+        "schema_version": 20,
+        "repo_dir": "/Users/danhtruongnguyenthanh/Documents/arXivProject",
+        "env_info": {
+          "file": "/Users/danhtruongnguyenthanh/Documents/arXivProject/src/m2/run_m2.py",
+          "schema": 20,
+          "hashes": {
+            "src/m2/run_m2.py": "c2233bb31fa32d21decd2dafab3ad1b6f63209074f0f22a27d4018b5aaac8af3",
+            "src/m2/bib.py": "a524fd306038bc1cbef4b277ebf53bc620096ff73a4da79d44459437cbab6203",
+            "src/m2/gather.py": "eac5ca7e3e46424c0c571a939c5d6879c6b67b228e82329954615b4ea1ac74dc",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.105,
+        "export_wall_time_s": 5.016,
+        "total_wall_time_s": 18.121,
+        "peak_ram_mb": 1164.172,
+        "avg_ram_mb": 1019.771,
+        "throughput": 127.199,
+        "measured_wall_time_s": 34.301349250001294
+      },
+      {
+        "pair": "Pair 3",
+        "variant": "Schema 20",
+        "schema_version": 20,
+        "repo_dir": "/Users/danhtruongnguyenthanh/Documents/arXivProject",
+        "env_info": {
+          "file": "/Users/danhtruongnguyenthanh/Documents/arXivProject/src/m2/run_m2.py",
+          "schema": 20,
+          "hashes": {
+            "src/m2/run_m2.py": "c2233bb31fa32d21decd2dafab3ad1b6f63209074f0f22a27d4018b5aaac8af3",
+            "src/m2/bib.py": "a524fd306038bc1cbef4b277ebf53bc620096ff73a4da79d44459437cbab6203",
+            "src/m2/gather.py": "eac5ca7e3e46424c0c571a939c5d6879c6b67b228e82329954615b4ea1ac74dc",
+            "src/m2/macros.py": "48a3a277d943193d6c2bba26cc82f377b8dd583c46c155ec4853c53fbd8ecf6b"
+          }
+        },
+        "parse_wall_time_s": 13.235,
+        "export_wall_time_s": 5.046,
+        "total_wall_time_s": 18.281,
+        "peak_ram_mb": 1175.422,
+        "avg_ram_mb": 1034.574,
+        "throughput": 125.952,
+        "measured_wall_time_s": 34.34006962500098
+      }
+    ]
+  }
+}

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
-from .gather import read_tex
+from .gather import _comment_start, read_tex
 from .normalize import cite_keys
 
 LOGGER = logging.getLogger(__name__)
@@ -692,36 +692,60 @@ def select_entries(text: str, keys: set[str] | None) -> str:
     return "\n".join(kept)
 
 
-def resolve_bib_inheritance(records: list[dict[str, str]]) -> list[dict[str, str]]:
+def resolve_bib_inheritance(records: list[dict[str, str]], is_bibtex: bool = True) -> list[dict[str, str]]:
     """Resolve field inheritance for crossref and xdata entries (BibTeX & BibLaTeX)."""
     by_id: dict[str, dict[str, str]] = {}
+    by_id_lower: dict[str, list[dict[str, str]]] = defaultdict(list)
     for rec in records:
         kid = rec.get("ID", "").strip()
         if kid and kid not in by_id:
             by_id[kid] = rec
+            by_id_lower[kid.casefold()].append(rec)
 
     resolved: dict[str, dict[str, str]] = {}
 
     def _resolve(key: str, stack: set[str]) -> dict[str, str]:
         if key in resolved:
             return resolved[key]
-        rec = dict(by_id[key])
-        if key in stack:
+        if key not in by_id:
+            if is_bibtex:
+                candidates = by_id_lower.get(key.casefold(), [])
+                if len(candidates) == 1:
+                    cand_id = candidates[0].get("ID", "").strip()
+                    if cand_id in resolved:
+                        return resolved[cand_id]
+                    rec = dict(candidates[0])
+                    actual_key = cand_id
+                else:
+                    return {}
+            else:
+                return {}
+        else:
+            rec = dict(by_id[key])
+            actual_key = key
+
+        if actual_key in stack:
             return rec
-        stack.add(key)
+        stack.add(actual_key)
 
         parents: list[str] = []
         for k, v in rec.items():
             if k.lower() == "crossref":
                 ck = v.strip()
-                if ck and ck in by_id:
-                    parents.append(ck)
+                if ck:
+                    if ck in by_id:
+                        parents.append(ck)
+                    elif is_bibtex and len(by_id_lower.get(ck.casefold(), [])) == 1:
+                        parents.append(by_id_lower[ck.casefold()][0].get("ID", "").strip())
         for k, v in rec.items():
             if k.lower() == "xdata":
                 for xk in v.split(","):
                     xk = xk.strip()
-                    if xk and xk in by_id:
-                        parents.append(xk)
+                    if xk:
+                        if xk in by_id:
+                            parents.append(xk)
+                        elif is_bibtex and len(by_id_lower.get(xk.casefold(), [])) == 1:
+                            parents.append(by_id_lower[xk.casefold()][0].get("ID", "").strip())
 
         explicit_fields = {k.lower() for k, val in rec.items() if val}
         inherited: dict[str, tuple[str, str]] = {}
@@ -743,8 +767,8 @@ def resolve_bib_inheritance(records: list[dict[str, str]]) -> list[dict[str, str
             elif not rec[rec_lower[fl]]:
                 rec[rec_lower[fl]] = fval
 
-        stack.remove(key)
-        resolved[key] = rec
+        stack.remove(actual_key)
+        resolved[actual_key] = rec
         return rec
 
     for k in by_id:
@@ -787,7 +811,7 @@ def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[s
             entries.append(record)
 
 
-def parse_bib_text(text: str) -> list[dict[str, str]]:
+def parse_bib_text(text: str, is_bibtex: bool = True) -> list[dict[str, str]]:
     """Parse BibTeX with the fast parser; retry malformed entries with bibtexparser.
 
     bibtexparser 1.x (pyparsing) parses only ~40 KB/s, which dominated the M2
@@ -804,7 +828,7 @@ def parse_bib_text(text: str) -> list[dict[str, str]]:
             entries.extend(_bibtexparser_loads(chunk))
         except Exception as error:  # bibtexparser raises several exception types
             LOGGER.debug("Skipping malformed BibTeX entry (%s): %.60s", error, chunk)
-    return resolve_bib_inheritance(entries)
+    return resolve_bib_inheritance(entries, is_bibtex=is_bibtex)
 
 
 def _bib_record_to_entry(record: dict[str, str], arxiv_id: str | None) -> Entry:
@@ -910,6 +934,139 @@ def _read_group(text: str, start: int, opener: str, closer: str) -> tuple[str, i
     return None
 
 
+def _find_macro_declaration_spans(text: str, code_spans: list[tuple[int, int]] | None = None) -> list[tuple[int, int]]:
+    """Return [start, end) spans of macro declarations in TeX text.
+
+    Handles \\newcommand, \\renewcommand, \\providecommand, \\DeclareRobustCommand,
+    and \\def, taking into account optional arguments, comments (%...\\n),
+    escaped braces (\\{, \\}), and nested balanced braces. Excludes matches
+    located inside literal code/verbatim blocks.
+    """
+    if code_spans is None:
+        code_spans = [(m.start(), m.end()) for m in _CODE_BLOCK_RE.finditer(text)]
+    spans: list[tuple[int, int]] = []
+    length = len(text)
+    pattern = re.compile(
+        r"\\(?P<cmd>newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b"
+    )
+
+    def _skip_ws_and_comments(idx: int) -> int:
+        while idx < length:
+            ch = text[idx]
+            if ch.isspace():
+                idx += 1
+            elif ch == "%":
+                bs = 0
+                j = idx - 1
+                while j >= 0 and text[j] == "\\":
+                    bs += 1
+                    j -= 1
+                if bs % 2 == 0:
+                    nl = text.find("\n", idx)
+                    if nl == -1:
+                        return length
+                    idx = nl + 1
+                else:
+                    idx += 1
+            else:
+                break
+        return idx
+
+    def _read_balanced_braces(start_idx: int) -> int | None:
+        if start_idx >= length or text[start_idx] != "{":
+            return None
+        depth = 0
+        idx = start_idx
+        while idx < length:
+            ch = text[idx]
+            if ch == "\\" and idx + 1 < length:
+                idx += 2
+                continue
+            if ch == "%":
+                nl = text.find("\n", idx)
+                if nl == -1:
+                    return length
+                idx = nl + 1
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return idx + 1
+            idx += 1
+        return length if depth > 0 else None
+
+    for m in pattern.finditer(text):
+        start = m.start()
+        if any(s <= start < e for s, e in code_spans):
+            continue
+        line_start = text.rfind("\n", 0, start)
+        prefix = text[line_start + 1 : start] if line_start != -1 else text[:start]
+        if _comment_start(prefix) != -1:
+            continue
+
+        cmd = m.group("cmd")
+        idx = m.end()
+        if idx < length and text[idx] == "*":
+            idx += 1
+
+        idx = _skip_ws_and_comments(idx)
+        if idx >= length:
+            continue
+
+        if cmd == "def":
+            if text[idx] == "\\":
+                idx += 1
+                while idx < length and (text[idx].isalpha() or text[idx] == "@"):
+                    idx += 1
+            else:
+                idx += 1
+            while idx < length:
+                idx = _skip_ws_and_comments(idx)
+                if idx >= length:
+                    break
+                if text[idx] == "{":
+                    break
+                idx += 1
+            body_end = _read_balanced_braces(idx)
+            if body_end:
+                spans.append((start, body_end))
+        else:
+            if text[idx] == "{":
+                name_end = _read_balanced_braces(idx)
+                idx = name_end if name_end is not None else idx + 1
+            elif text[idx] == "\\":
+                idx += 1
+                while idx < length and (text[idx].isalpha() or text[idx] == "@"):
+                    idx += 1
+            else:
+                idx += 1
+
+            while True:
+                idx = _skip_ws_and_comments(idx)
+                if idx < length and text[idx] == "[":
+                    depth = 0
+                    while idx < length:
+                        if text[idx] == "{":
+                            depth += 1
+                        elif text[idx] == "}":
+                            depth -= 1
+                        elif text[idx] == "]" and depth == 0:
+                            idx += 1
+                            break
+                        idx += 1
+                else:
+                    break
+
+            idx = _skip_ws_and_comments(idx)
+            body_end = _read_balanced_braces(idx)
+            if body_end:
+                spans.append((start, body_end))
+
+    return spans
+
+
 def iter_bibitems(text: str) -> list[tuple[str, str, str]]:
     """Return ``(key, label, body)`` for every ``\\bibitem`` in ``text``."""
 
@@ -917,10 +1074,7 @@ def iter_bibitems(text: str) -> list[tuple[str, str, str]]:
     code_spans = [(m.start(), m.end()) for m in _CODE_BLOCK_RE.finditer(text)]
 
     # Exclude macro declaration contexts (e.g. \newcommand{\mbibitem}[1]{\bibitem{#1}})
-    decl_spans: list[tuple[int, int]] = []
-    for m in re.finditer(r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b", text):
-        line_end = text.find("\n", m.start())
-        decl_spans.append((m.start(), len(text) if line_end == -1 else line_end + 1))
+    decl_spans = _find_macro_declaration_spans(text, code_spans)
 
     # If thebibliography environments exist, only scan within them
     bib_env_matches = list(
@@ -1388,27 +1542,61 @@ def _publication_id(version_dir: Path) -> str:
 
 def is_bibtex_compatible_backend(text: str) -> bool:
     """Check if the document backend supports case-insensitive BibTeX key matching."""
-    m_biblatex = re.search(r"\\usepackage\s*(?:\[([^\]]*)\])?\s*\{biblatex\}", text)
-    if m_biblatex:
-        opts = m_biblatex.group(1) or ""
-        if re.search(r"\bbackend\s*=\s*bibtex8?\b", opts, re.I):
+    code_spans = [(m.start(), m.end()) for m in _CODE_BLOCK_RE.finditer(text)]
+    decl_spans = _find_macro_declaration_spans(text)
+    inactive_spans = code_spans + decl_spans
+
+    def _is_active(start: int, end: int) -> bool:
+        line_start = text.rfind("\n", 0, start)
+        prefix = text[line_start + 1 : start] if line_start != -1 else text[:start]
+        if _comment_start(prefix) != -1:
+            return False
+        return not any(s <= start < e for s, e in inactive_spans)
+
+    pkg_pattern = re.compile(
+        r"\\(?:usepackage|RequirePackage)\s*(?:\[(?P<opts>[^\]]*)\])?\s*\{(?P<pkgs>[^{}]+)\}"
+    )
+    has_biblatex = False
+    biblatex_opts = ""
+    for m in pkg_pattern.finditer(text):
+        if not _is_active(m.start(), m.end()):
+            continue
+        pkgs = [p.strip() for p in m.group("pkgs").split(",")]
+        if "biblatex" in pkgs:
+            has_biblatex = True
+            if m.group("opts"):
+                biblatex_opts += " " + m.group("opts")
+
+    opt_pattern = re.compile(r"\\ExecuteBibliographyOptions\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}")
+    for m in opt_pattern.finditer(text):
+        if _is_active(m.start(), m.end()):
+            biblatex_opts += " " + m.group(1)
+
+    if has_biblatex:
+        if re.search(r"\bbackend\s*=\s*bibtex8?\b", biblatex_opts, re.I):
             return True
         return False
 
-    if re.search(r"\\(?:bibliographystyle|bibstyle)\s*\{", text):
-        return True
-
-    m_doc = re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
-    if m_doc:
-        cls = m_doc.group(1).strip()
-        if cls in ("revtex4-2", "revtex4-1", "revtex4"):
+    style_pattern = re.compile(r"\\(?:bibliographystyle|bibstyle)\s*\{[^{}]+\}")
+    for m in style_pattern.finditer(text):
+        if _is_active(m.start(), m.end()):
             return True
+
+    doc_pattern = re.compile(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}")
+    for m in doc_pattern.finditer(text):
+        if _is_active(m.start(), m.end()):
+            cls = m.group(1).strip()
+            if cls in ("revtex4-2", "revtex4-1", "revtex4"):
+                return True
 
     return False
 
 
 def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
-    """Map case-mismatched citation keys to their unique case-insensitive targets in raw_bib."""
+    """Map case-mismatched citation keys to their unique case-insensitive targets in raw_bib.
+
+    Preserves parent-child crossref/xdata relationships if a parent key is aliased.
+    """
     if not cited_keys:
         return raw_bib
 
@@ -1456,6 +1644,13 @@ def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
     for a, b, val in reversed(changes):
         raw_bib = raw_bib[:a] + val + raw_bib[b:]
 
+    for old_k, new_k in mapping.items():
+        raw_bib = re.sub(
+            rf"(?i)(\b(?:crossref|xdata)\s*=\s*[\"\{{])([^{{\}}\"]*?)(\b{re.escape(old_k)}\b)([^{{\}}\"]*?)([\"\}}])",
+            lambda m: m.group(1) + m.group(2) + new_k + m.group(4) + m.group(5),
+            raw_bib,
+        )
+
     return raw_bib
 
 
@@ -1485,14 +1680,59 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
         keep_all = bool(_NOCITE_ALL_RE.search(text))
         bib_files = _resolve_bib_files(version_dir, text)
         is_bibtex = is_bibtex_compatible_backend(text)
-        all_records: list[dict[str, str]] = []
+
         raw_files: list[tuple[Path, str]] = []
         for path in bib_files:
             raw, _ = read_tex(path)
-            if is_bibtex:
-                raw = resolve_bibtex_case_aliases(raw, cited)
             raw_files.append((path, raw))
-            all_records.extend(parse_bib_text(select_entries(raw, None if keep_all else cited - seen)))
+
+        target_to_aliases: dict[str, set[str]] = defaultdict(set)
+        all_records: list[dict[str, str]] = []
+
+        if not is_bibtex or not cited:
+            # Fast path: Biber (exact-case only) or no citations.
+            # Single pass selection over raw files without building whole-library casefold indexes.
+            for path, raw in raw_files:
+                selected_text = select_entries(raw, None if keep_all else cited)
+                all_records.extend(parse_bib_text(selected_text, is_bibtex=is_bibtex))
+        else:
+            # BibTeX backend: first pass selects exact matches for cited keys
+            found_exact: set[str] = set()
+            for path, raw in raw_files:
+                selected_text = select_entries(raw, None if keep_all else cited - found_exact)
+                records = parse_bib_text(selected_text, is_bibtex=is_bibtex)
+                all_records.extend(records)
+                found_exact.update(r.get("ID", "").strip() for r in records if "ID" in r)
+
+            unmatched_cited = cited - found_exact
+            if unmatched_cited:
+                wanted_cf: dict[str, set[str]] = defaultdict(set)
+                for ck in unmatched_cited:
+                    wanted_cf[ck.casefold()].add(ck)
+
+                # Scan entry keys across files to find candidates matching wanted_cf
+                entries_by_casefold: dict[str, set[str]] = defaultdict(set)
+                for path, raw in raw_files:
+                    for etype, key, a, b in _iter_entry_spans(raw):
+                        if etype not in {"comment", "string", "preamble"} and key:
+                            cf = key.casefold()
+                            if cf in wanted_cf:
+                                entries_by_casefold[cf].add(key)
+
+                # Only alias when there is exactly 1 unmatched cited spelling AND exactly 1 candidate key in entire scope
+                keys_to_fetch: set[str] = set()
+                for cf, targets in wanted_cf.items():
+                    candidates = entries_by_casefold.get(cf, set())
+                    if len(targets) == 1 and len(candidates) == 1:
+                        target_key = next(iter(candidates))
+                        cited_spelling = next(iter(targets))
+                        target_to_aliases[target_key].add(cited_spelling)
+                        keys_to_fetch.add(target_key)
+
+                if keys_to_fetch:
+                    for path, raw in raw_files:
+                        selected_text = select_entries(raw, keys_to_fetch)
+                        all_records.extend(parse_bib_text(selected_text, is_bibtex=is_bibtex))
 
         if not keep_all and len(raw_files) > 1:
             known_ids = {r.get("ID", "").strip() for r in all_records if "ID" in r}
@@ -1509,7 +1749,7 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
                 for _, raw in raw_files:
                     ptext = _find_entry_in_text(raw, pk)
                     if ptext:
-                        parent_records = parse_bib_text(ptext)
+                        parent_records = parse_bib_text(ptext, is_bibtex=is_bibtex)
                         for prec in parent_records:
                             pid = prec.get("ID", "").strip()
                             if pid and pid not in known_ids:
@@ -1522,16 +1762,27 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
                                             if gpk and gpk not in known_ids:
                                                 needed_parents.add(gpk)
 
-        all_records = resolve_bib_inheritance(all_records)
+        all_records = resolve_bib_inheritance(all_records, is_bibtex=is_bibtex)
         for record in all_records:
             key = record.get("ID", "").strip()
             etype = (record.get("ENTRYTYPE") or "").lower()
-            if not key or key in seen or etype == "xdata":
+            if not key or etype == "xdata":
                 continue
-            if not keep_all and key not in cited:
-                continue
-            entries.append(_bib_record_to_entry(record, arxiv_id))
-            seen.add(key)
+
+            # Emit exact entry if cited directly or keep_all
+            if key in cited or (keep_all and key not in target_to_aliases):
+                if key not in seen:
+                    entries.append(_bib_record_to_entry(record, arxiv_id))
+                    seen.add(key)
+
+            # Emit aliased entry for cited keys that map to this record
+            if key in target_to_aliases:
+                for cited_key in sorted(target_to_aliases[key]):
+                    if cited_key not in seen:
+                        aliased_record = dict(record)
+                        aliased_record["ID"] = cited_key
+                        entries.append(_bib_record_to_entry(aliased_record, arxiv_id))
+                        seen.add(cited_key)
         if not bib_files:
             # Only reachable when a group keeps .bbl files (not the case for M1).
             for path in sorted(version_dir.rglob("*.bbl")):

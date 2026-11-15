@@ -235,6 +235,34 @@ def _document_body(text: str) -> str:
     return text[begin.end() : ends[-1].start() if ends else len(text)]
 
 
+def _read_balanced_group(text: str, start: int) -> tuple[str, int] | None:
+    length = len(text)
+    idx = start
+    while idx < length and text[idx].isspace():
+        idx += 1
+    if idx >= length or text[idx] != "{":
+        return None
+    depth = 0
+    content_start = idx + 1
+    while idx < length:
+        ch = text[idx]
+        if ch == "\\":
+            idx += 2
+            continue
+        if ch == "%":
+            nl = text.find("\n", idx)
+            idx = length if nl == -1 else nl + 1
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[content_start:idx], idx + 1
+        idx += 1
+    return None
+
+
 def _relative(path: Path, base: Path) -> str:
     try:
         return path.relative_to(base).as_posix()
@@ -299,6 +327,63 @@ class _Flattener:
                 return matches[0]
         return None
 
+    def _resolve_conditional_includes(self, text: str, bases: list[Path]) -> str:
+        """Resolve \\IfFileExists{filename}{true_branch}{false_branch} constructs.
+
+        When filename is a statically identifiable TeX file (not containing dynamic
+        macro arguments like #2, and not an uninstalled system package .sty/.cls):
+        - if the file exists on disk, the true branch is evaluated;
+        - if the file does not exist, the false (fallback) branch is evaluated.
+        """
+        pattern = re.compile(r"\\IfFileExists\b")
+        pos = 0
+        while pos < len(text):
+            m = pattern.search(text, pos)
+            if not m:
+                break
+            g1 = _read_balanced_group(text, m.end())
+            if not g1:
+                pos = m.end()
+                continue
+            target, p1 = g1
+            g2 = _read_balanced_group(text, p1)
+            if not g2:
+                pos = m.end()
+                continue
+            true_b, p2 = g2
+            g3 = _read_balanced_group(text, p2)
+            if not g3:
+                pos = m.end()
+                continue
+            false_b, p3 = g3
+
+            target_clean = target.strip().strip('"').strip()
+            # Dynamic filename parameter (e.g. #2 in macro definition): leave untouched
+            if "#" in target_clean or not target_clean:
+                pos = p3
+                continue
+
+            suffix = Path(target_clean).suffix.lower()
+            if suffix in (".sty", ".cls"):
+                # System package check: if present locally, expand true branch;
+                # otherwise do not assume false for LaTeX system packages
+                if self.resolve(target_clean, bases) is not None:
+                    replacement = true_b
+                else:
+                    pos = p3
+                    continue
+            else:
+                # TeX file / candidate document include
+                if self.resolve(target_clean, bases) is not None:
+                    replacement = true_b
+                else:
+                    replacement = false_b
+
+            text = text[:m.start()] + replacement + text[p3:]
+            pos = m.start() + len(replacement)
+
+        return text
+
     def expand(self, path: Path, stack: tuple[Path, ...], import_dir: Path, is_root: bool) -> str:
         if path not in self.used:
             self.used.append(path)
@@ -313,6 +398,8 @@ class _Flattener:
                 names = [name.strip() for name in include_only.group("names").split(",")]
                 self.include_only = {name.removesuffix(".tex") for name in names if name}
         root_dir = stack[0].parent if stack else path.parent
+        bases = [import_dir, root_dir, path.parent]
+        text = self._resolve_conditional_includes(text, bases)
 
         def replace(match: re.Match[str]) -> str:
             command = match.group("cmd") or match.group("icmd") or "input"
@@ -425,9 +512,6 @@ def _is_auxiliary_candidate(
     p: Path, exp: str, direct: str, raw: str, version_dir: Path
 ) -> bool:
     if bool(_SUBFILES_CLASS_RE.search(direct)) or bool(_SUBFILES_CLASS_RE.search(exp)):
-        return True
-    rel_parts = p.relative_to(version_dir).parts
-    if any(part.lower() in ("doc", "docs", "documentation") for part in rel_parts[:-1]):
         return True
     if _DOC_OR_TEMPLATE_RE.search(direct) or _DOC_OR_TEMPLATE_RE.search(exp) or _DOC_OR_TEMPLATE_RE.search(raw):
         return True
