@@ -428,12 +428,7 @@ def _is_auxiliary_candidate(
         return True
     rel_parts = p.relative_to(version_dir).parts
     if any(part.lower() in ("doc", "docs", "documentation") for part in rel_parts[:-1]):
-        if _DOC_OR_TEMPLATE_RE.search(direct) or _DOC_OR_TEMPLATE_RE.search(exp) or _DOC_OR_TEMPLATE_RE.search(raw):
-            return True
-        if _EMPTY_TEMPLATE_TITLE_RE.search(direct) or _EMPTY_TEMPLATE_TITLE_RE.search(raw):
-            return True
-        if _TEMPLATE_COMMENT_MARKER_RE.search(raw):
-            return True
+        return True
     if _DOC_OR_TEMPLATE_RE.search(direct) or _DOC_OR_TEMPLATE_RE.search(exp) or _DOC_OR_TEMPLATE_RE.search(raw):
         return True
     if _EMPTY_TEMPLATE_TITLE_RE.search(direct) or _EMPTY_TEMPLATE_TITLE_RE.search(raw):

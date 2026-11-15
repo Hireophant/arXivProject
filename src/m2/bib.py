@@ -695,12 +695,10 @@ def select_entries(text: str, keys: set[str] | None) -> str:
 def resolve_bib_inheritance(records: list[dict[str, str]]) -> list[dict[str, str]]:
     """Resolve field inheritance for crossref and xdata entries (BibTeX & BibLaTeX)."""
     by_id: dict[str, dict[str, str]] = {}
-    by_id_cf: dict[str, str] = {}
     for rec in records:
         kid = rec.get("ID", "").strip()
         if kid and kid not in by_id:
             by_id[kid] = rec
-            by_id_cf.setdefault(kid.casefold(), kid)
 
     resolved: dict[str, dict[str, str]] = {}
 
@@ -716,16 +714,14 @@ def resolve_bib_inheritance(records: list[dict[str, str]]) -> list[dict[str, str
         for k, v in rec.items():
             if k.lower() == "crossref":
                 ck = v.strip()
-                target = ck if ck in by_id else by_id_cf.get(ck.casefold())
-                if target:
-                    parents.append(target)
+                if ck and ck in by_id:
+                    parents.append(ck)
         for k, v in rec.items():
             if k.lower() == "xdata":
                 for xk in v.split(","):
                     xk = xk.strip()
-                    target = xk if xk in by_id else by_id_cf.get(xk.casefold())
-                    if target:
-                        parents.append(target)
+                    if xk and xk in by_id:
+                        parents.append(xk)
 
         explicit_fields = {k.lower() for k, val in rec.items() if val}
         inherited: dict[str, tuple[str, str]] = {}
@@ -914,92 +910,6 @@ def _read_group(text: str, start: int, opener: str, closer: str) -> tuple[str, i
     return None
 
 
-def _scan_balanced_group(text: str, open_idx: int) -> int:
-    """Return index immediately following balanced group opening at open_idx."""
-    depth = 0
-    i = open_idx
-    length = len(text)
-    while i < length:
-        ch = text[i]
-        if ch == "\\":
-            i += 2
-            continue
-        if ch == "%":
-            nl = text.find("\n", i)
-            i = length if nl == -1 else nl + 1
-            continue
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return i + 1
-        i += 1
-    return length
-
-
-def _find_decl_spans(text: str) -> list[tuple[int, int]]:
-    """Return spans of macro declarations (e.g. \newcommand, \def) with balanced braces."""
-    decl_spans: list[tuple[int, int]] = []
-    pattern = re.compile(r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b")
-    for m in pattern.finditer(text):
-        pos = m.end()
-        is_def = m.group(0).endswith("def")
-        body_start = -1
-        if is_def:
-            body_start = text.find("{", pos)
-        else:
-            idx = pos
-            while idx < len(text) and text[idx].isspace():
-                idx += 1
-            if idx < len(text) and text[idx] == "{":
-                first_end = _scan_balanced_group(text, idx)
-                idx = first_end
-                while True:
-                    while idx < len(text) and text[idx].isspace():
-                        idx += 1
-                    if idx < len(text) and text[idx] == "[":
-                        brk_end = text.find("]", idx)
-                        if brk_end > 0:
-                            idx = brk_end + 1
-                            continue
-                    break
-                while idx < len(text) and text[idx].isspace():
-                    idx += 1
-                if idx < len(text) and text[idx] == "{":
-                    body_start = idx
-            elif idx < len(text) and text[idx] == "\\":
-                idx += 1
-                while idx < len(text) and (text[idx].isalpha() or text[idx] == "@"):
-                    idx += 1
-                while True:
-                    while idx < len(text) and text[idx].isspace():
-                        idx += 1
-                    if idx < len(text) and text[idx] == "[":
-                        brk_end = text.find("]", idx)
-                        if brk_end > 0:
-                            idx = brk_end + 1
-                            continue
-                    break
-                while idx < len(text) and text[idx].isspace():
-                    idx += 1
-                if idx < len(text) and text[idx] == "{":
-                    body_start = idx
-
-        if body_start >= 0:
-            body_end = _scan_balanced_group(text, body_start)
-            decl_spans.append((m.start(), body_end))
-    return decl_spans
-
-
-def _strip_macro_declarations(text: str) -> str:
-    """Remove macro definitions so uncalled declarations are ignored."""
-    spans = _find_decl_spans(text)
-    for s, e in reversed(spans):
-        text = text[:s] + " " + text[e:]
-    return text
-
-
 def iter_bibitems(text: str) -> list[tuple[str, str, str]]:
     """Return ``(key, label, body)`` for every ``\\bibitem`` in ``text``."""
 
@@ -1007,7 +917,10 @@ def iter_bibitems(text: str) -> list[tuple[str, str, str]]:
     code_spans = [(m.start(), m.end()) for m in _CODE_BLOCK_RE.finditer(text)]
 
     # Exclude macro declaration contexts (e.g. \newcommand{\mbibitem}[1]{\bibitem{#1}})
-    decl_spans = _find_decl_spans(text)
+    decl_spans: list[tuple[int, int]] = []
+    for m in re.finditer(r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b", text):
+        line_end = text.find("\n", m.start())
+        decl_spans.append((m.start(), len(text) if line_end == -1 else line_end + 1))
 
     # If thebibliography environments exist, only scan within them
     bib_env_matches = list(
@@ -1475,22 +1388,17 @@ def _publication_id(version_dir: Path) -> str:
 
 def is_bibtex_compatible_backend(text: str) -> bool:
     """Check if the document backend supports case-insensitive BibTeX key matching."""
-    m_biblatex = re.search(
-        r"\\(?:usepackage|RequirePackage)\s*(?:\[([^\]]*)\])?\s*\{[^}]*\bbiblatex\b[^}]*\}",
-        text,
-    )
+    m_biblatex = re.search(r"\\usepackage\s*(?:\[([^\]]*)\])?\s*\{biblatex\}", text)
     if m_biblatex:
         opts = m_biblatex.group(1) or ""
         if re.search(r"\bbackend\s*=\s*bibtex8?\b", opts, re.I):
             return True
         return False
 
-    active_text = _strip_macro_declarations(text)
-
-    if re.search(r"\\(?:bibliographystyle|bibstyle)\s*\{", active_text):
+    if re.search(r"\\(?:bibliographystyle|bibstyle)\s*\{", text):
         return True
 
-    m_doc = re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}", active_text)
+    m_doc = re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
     if m_doc:
         cls = m_doc.group(1).strip()
         if cls in ("revtex4-2", "revtex4-1", "revtex4"):
@@ -1499,23 +1407,24 @@ def is_bibtex_compatible_backend(text: str) -> bool:
     return False
 
 
-def _compute_bibtex_case_aliases(raw_files: list[tuple[Path, str]], cited_keys: set[str]) -> dict[str, str]:
-    """Compute unique case-insensitive aliases across all bibliography files in scope."""
+def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
+    """Map case-mismatched citation keys to their unique case-insensitive targets in raw_bib."""
     if not cited_keys:
-        return {}
+        return raw_bib
 
-    all_actual_keys: set[str] = set()
-    for _, raw in raw_files:
-        for typ, key, _, _ in _iter_entry_spans(raw):
-            if typ not in {"comment", "string", "preamble"} and key:
-                all_actual_keys.add(key)
+    spans = list(_iter_entry_spans(raw_bib))
+    actual_entries = [
+        (typ, key, a, b)
+        for typ, key, a, b in spans
+        if typ not in {"comment", "string", "preamble"} and key
+    ]
+    if not actual_entries:
+        return raw_bib
 
-    if not all_actual_keys:
-        return {}
-
-    exact_matches = cited_keys.intersection(all_actual_keys)
+    actual_key_set = {key for _, key, _, _ in actual_entries}
+    exact_matches = cited_keys.intersection(actual_key_set)
     unmatched_cited = cited_keys - exact_matches
-    unmatched_actual = all_actual_keys - exact_matches
+    unmatched_actual = actual_key_set - exact_matches
 
     wanted: dict[str, set[str]] = defaultdict(set)
     for k in unmatched_cited:
@@ -1533,39 +1442,21 @@ def _compute_bibtex_case_aliases(raw_files: list[tuple[Path, str]], cited_keys: 
             actual_key = next(iter(candidates))
             if actual_key != target_key:
                 mapping[actual_key] = target_key
-    return mapping
 
-
-def _apply_bibtex_case_aliases(raw_bib: str, mapping: dict[str, str]) -> str:
-    """Apply mapping of actual_key -> cited_key to entry headers in raw_bib."""
     if not mapping:
-        return raw_bib
-
-    spans = list(_iter_entry_spans(raw_bib))
-    actual_entries = [
-        (typ, key, a, b)
-        for typ, key, a, b in spans
-        if typ not in {"comment", "string", "preamble"} and key in mapping
-    ]
-    if not actual_entries:
         return raw_bib
 
     changes: list[tuple[int, int, str]] = []
     for typ, key, a, b in actual_entries:
-        m = _ENTRY_HEAD_RE.match(raw_bib, a)
-        if m and m.group(3) == key:
-            changes.append((m.start(3), m.end(3), mapping[key]))
+        if key in mapping:
+            m = _ENTRY_HEAD_RE.match(raw_bib, a)
+            if m and m.group(3) == key:
+                changes.append((m.start(3), m.end(3), mapping[key]))
 
     for a, b, val in reversed(changes):
         raw_bib = raw_bib[:a] + val + raw_bib[b:]
 
     return raw_bib
-
-
-def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
-    """Map case-mismatched citation keys to their unique case-insensitive targets in raw_bib."""
-    mapping = _compute_bibtex_case_aliases([(Path("inline.bib"), raw_bib)], cited_keys)
-    return _apply_bibtex_case_aliases(raw_bib, mapping)
 
 
 def extract(version_dir: str | Path, text: str) -> list[Entry]:
@@ -1598,30 +1489,20 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
         raw_files: list[tuple[Path, str]] = []
         for path in bib_files:
             raw, _ = read_tex(path)
+            if is_bibtex:
+                raw = resolve_bibtex_case_aliases(raw, cited)
             raw_files.append((path, raw))
-
-        if is_bibtex and cited:
-            global_alias_map = _compute_bibtex_case_aliases(raw_files, cited)
-            if global_alias_map:
-                new_raw_files = []
-                for path, raw in raw_files:
-                    new_raw = _apply_bibtex_case_aliases(raw, global_alias_map)
-                    new_raw_files.append((path, new_raw))
-                raw_files = new_raw_files
-
-        for path, raw in raw_files:
             all_records.extend(parse_bib_text(select_entries(raw, None if keep_all else cited - seen)))
 
         if not keep_all and len(raw_files) > 1:
             known_ids = {r.get("ID", "").strip() for r in all_records if "ID" in r}
-            known_ids_cf = {k.casefold() for k in known_ids}
             needed_parents: set[str] = set()
             for r in all_records:
                 for k, v in r.items():
                     if k.lower() in ("crossref", "xdata"):
                         for pk in v.split(","):
                             pk = pk.strip()
-                            if pk and (pk not in known_ids and pk.casefold() not in known_ids_cf):
+                            if pk and pk not in known_ids:
                                 needed_parents.add(pk)
             while needed_parents:
                 pk = needed_parents.pop()
@@ -1634,12 +1515,11 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
                             if pid and pid not in known_ids:
                                 all_records.append(prec)
                                 known_ids.add(pid)
-                                known_ids_cf.add(pid.casefold())
                                 for k, v in prec.items():
                                     if k.lower() in ("crossref", "xdata"):
                                         for gpk in v.split(","):
                                             gpk = gpk.strip()
-                                            if gpk and (gpk not in known_ids and gpk.casefold() not in known_ids_cf):
+                                            if gpk and gpk not in known_ids:
                                                 needed_parents.add(gpk)
 
         all_records = resolve_bib_inheritance(all_records)
