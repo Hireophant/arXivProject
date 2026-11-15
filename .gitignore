@@ -40,6 +40,7 @@ report_data/
 # Local reference archives supplied for inspection only.
 /Milestone2-*.zip
 /preparationM2-*.zip
+/references/
 
 # Small, fixed M3 samples live at the repository root.
 # Ignore other files/run outputs under data-M3; share only owner sample folders.
