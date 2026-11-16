@@ -575,6 +575,7 @@ class TestParquetExportGateAndSharding(unittest.TestCase):
             self.assertEqual(manifest["export_mode"], "handoff")
             self.assertEqual(manifest["publications_included"], 0)
             self.assertEqual(manifest["publications_excluded"], 1)
+            self.assertEqual(manifest["run_status"], "partial")
             self.assertEqual(manifest["excluded_publications"][0]["arxiv_id"], "2606-77771")
             self.assertEqual(manifest["tables"]["elements"]["rows"], 0)
 

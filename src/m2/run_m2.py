@@ -1134,18 +1134,26 @@ def export_parquet_tables(
     dest.mkdir(parents=True, exist_ok=True)
 
     prepared_papers: dict[str, Any] = {}
+    preparation_run_id = None
+    input_manifest_sha256 = None
     if input_root:
-        for fname in ("preparation.json", "manifest.json"):
-            prep_file = input_root / fname
-            if prep_file.is_file():
-                try:
-                    p_data = json.loads(prep_file.read_text(encoding="utf-8"))
-                    if not snapshot_id and p_data.get("snapshot_id"):
-                        snapshot_id = p_data.get("snapshot_id")
-                    if not prepared_papers and isinstance(p_data.get("papers"), dict):
-                        prepared_papers = p_data.get("papers")
-                except Exception:
-                    pass
+        preparation_file = input_root / "preparation.json"
+        input_manifest_file = input_root / "manifest.json"
+        if preparation_file.is_file() != input_manifest_file.is_file():
+            raise ValueError("Prepared input requires both preparation.json and manifest.json")
+        if preparation_file.is_file():
+            preparation = json.loads(preparation_file.read_text(encoding="utf-8"))
+            source_manifest = json.loads(input_manifest_file.read_text(encoding="utf-8"))
+            if not preparation.get("run_id") or preparation["run_id"] != source_manifest.get("run_id"):
+                raise ValueError("Prepared input manifests disagree on M1 run ID")
+            if not preparation.get("snapshot_id") or not isinstance(source_manifest.get("papers"), dict):
+                raise ValueError("Prepared input is missing snapshot ID or paper inventory")
+            if snapshot_id and snapshot_id != preparation["snapshot_id"]:
+                raise ValueError("Requested snapshot ID disagrees with prepared input")
+            snapshot_id = preparation["snapshot_id"]
+            preparation_run_id = preparation["run_id"]
+            prepared_papers = source_manifest["papers"]
+            input_manifest_sha256 = _compute_file_sha256(input_manifest_file)
 
     if not run_id:
         stats_f = output_root / "m2_stats.json"
@@ -1157,23 +1165,7 @@ def export_parquet_tables(
         if not run_id:
             run_id = f"m2-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
 
-    if not snapshot_id:
-        stats_f = output_root / "m2_stats.json"
-        if stats_f.is_file():
-            try:
-                snapshot_id = json.loads(stats_f.read_text(encoding="utf-8")).get("snapshot_id")
-            except Exception:
-                pass
-        if not snapshot_id:
-            snapshot_id = "snapshot-unknown"
-
     code_revision = _get_git_info().get("commit") or "unknown"
-    run_status = "success"
-    stats_f = output_root / "m2_stats.json"
-    if stats_f.is_file():
-        run_manifest_sha256 = _compute_file_sha256(stats_f)
-    else:
-        run_manifest_sha256 = hashlib.sha256(b"{}").hexdigest()
 
     completed_ids = sorted([
         p.name for p in output_root.iterdir()
@@ -1304,6 +1296,8 @@ def export_parquet_tables(
                         if not paper_dir.is_dir():
                             paper_dir = input_root / cid.replace(".", "-")
                         if not paper_dir.is_dir():
+                            paper_dir = input_root / cid.replace("-", ".")
+                        if not paper_dir.is_dir():
                             raise FileNotFoundError(f"Missing input directory for export-ready paper {cid}")
                         meta_file = paper_dir / "metadata.json"
                         if not meta_file.is_file():
@@ -1334,6 +1328,8 @@ def export_parquet_tables(
                         if not paper_dir.is_dir():
                             paper_dir = input_root / cid.replace(".", "-")
                         if not paper_dir.is_dir():
+                            paper_dir = input_root / cid.replace("-", ".")
+                        if not paper_dir.is_dir():
                             raise FileNotFoundError(f"Missing input directory for export-ready paper {cid}")
                         meta_file = paper_dir / "metadata.json"
                         if not meta_file.is_file():
@@ -1354,9 +1350,11 @@ def export_parquet_tables(
                                 raise ValueError(f"Failed to read reference data for {cid}: {exc}")
 
                             prep_paper = prepared_papers.get(cid) or prepared_papers.get(cid.replace("-", ".")) or prepared_papers.get(cid.replace(".", "-"))
+                            if str(ref_data.get("arxiv_id", "")).replace("-", ".") != aid:
+                                raise ValueError(f"M1 reference receipt disagrees with prepared manifest for {cid}: arxiv_id")
                             if prep_paper and isinstance(prep_paper.get("references"), dict):
                                 expected_status = prep_paper["references"].get("status")
-                                if expected_status and ref_data.get("status") and ref_data.get("status") != expected_status:
+                                if ref_data.get("status") != expected_status:
                                     raise ValueError(f"M1 reference receipt disagrees with prepared manifest for {cid}")
 
                             for ref_key, item in sorted((ref_data.get("references") or {}).items()):
@@ -1409,6 +1407,35 @@ def export_parquet_tables(
                     "sha256": _compute_file_sha256(part_file),
                 })
 
+    run_status = "partial" if excluded or len(completed_ids) < len(prepared_papers) else "success"
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", run_id):
+        raise ValueError(f"Invalid run ID: {run_id!r}")
+    run_manifest = {
+        "kind": "m2-run-1.0",
+        "run_id": run_id,
+        "snapshot_id": snapshot_id,
+        "preparation_run_id": preparation_run_id,
+        "input_manifest_sha256": input_manifest_sha256,
+        "code_revision": code_revision,
+        "status": run_status,
+        "publications_expected": len(prepared_papers) if prepared_papers else len(completed_ids),
+        "publications_processed": len(completed_ids),
+        "publications_export_ready": len(target_ids) if export_mode == "handoff" else sum(
+            (output_root / cid / "_EXPORT_READY").is_file() for cid in completed_ids
+        ),
+    }
+    run_manifest_path = Path("run_manifests") / f"{run_id}.json"
+    run_manifest_file = output_root / run_manifest_path
+    run_manifest_file.parent.mkdir(parents=True, exist_ok=True)
+    run_manifest_bytes = (json.dumps(run_manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+    if run_manifest_file.is_file():
+        if run_manifest_file.read_bytes() != run_manifest_bytes:
+            raise ValueError(f"Run manifest already exists with different contents: {run_manifest_file}")
+    else:
+        temporary = run_manifest_file.with_suffix(".tmp")
+        temporary.write_bytes(run_manifest_bytes)
+        os.replace(temporary, run_manifest_file)
+
     manifest = {
         "kind": "m2-handoff-tables-1.0",
         "schema_version": "m2-published-tables-2.0",
@@ -1416,7 +1443,8 @@ def export_parquet_tables(
         "snapshot_id": snapshot_id,
         "code_revision": code_revision,
         "run_status": run_status,
-        "run_manifest_sha256": run_manifest_sha256,
+        "run_manifest_path": run_manifest_path.as_posix(),
+        "run_manifest_sha256": _compute_file_sha256(run_manifest_file),
         "export_mode": export_mode,
         "publications_expected": len(prepared_papers) if prepared_papers else len(completed_ids),
         "publications_considered": len(completed_ids),

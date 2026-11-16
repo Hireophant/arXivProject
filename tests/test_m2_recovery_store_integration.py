@@ -9,6 +9,7 @@ Tests:
 from __future__ import annotations
 
 import json
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -82,6 +83,16 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             cid = "2602-00001"
             raw_pub = raw_root / cid
             raw_pub.mkdir(parents=True)
+            (raw_root / "preparation.json").write_text(json.dumps({
+                "run_id": "m1-fixture", "snapshot_id": "snapshot-fixture",
+            }), encoding="utf-8")
+            (raw_root / "manifest.json").write_text(json.dumps({
+                "run_id": "m1-fixture",
+                "papers": {"2602.00001": {
+                    "record": {"metadata": {"arxiv_id": "2602.00001"}},
+                    "references": {"status": "success"},
+                }},
+            }), encoding="utf-8")
 
             (raw_pub / "metadata.json").write_text(
                 json.dumps({
@@ -96,6 +107,8 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             )
             (raw_pub / "reference_result.json").write_text(
                 json.dumps({
+                    "arxiv_id": "2602.00001",
+                    "status": "success",
                     "references": {
                         "2501-00002": {
                             "title": "Prior Study",
@@ -112,14 +125,6 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             proc_pub.mkdir(parents=True)
             (proc_pub / "_SUCCESS").touch()
             (proc_pub / "_EXPORT_READY").touch()
-            (proc_pub / "stats.json").write_text(
-                json.dumps({
-                    "export_ready": True,
-                    "parser_schema_version": PARSER_SCHEMA_VERSION,
-                    "version_status": {"1": "parsed"},
-                }),
-                encoding="utf-8",
-            )
             (proc_pub / "elements.jsonl").write_text(
                 json.dumps({
                     "element_id": "elem_001",
@@ -134,7 +139,7 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
                     "arxiv_id": "2602.00001",
                     "version": 1,
                     "element_id": "elem_001",
-                    "parent_id": "doc_root",
+                    "parent_id": "2602.00001#root-v1",
                 }) + "\n",
                 encoding="utf-8",
             )
@@ -152,6 +157,19 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
                 }) + "\n",
                 encoding="utf-8",
             )
+            artifacts = {
+                name: {"bytes": (proc_pub / f"{name}.jsonl").stat().st_size,
+                       "sha256": hashlib.sha256((proc_pub / f"{name}.jsonl").read_bytes()).hexdigest()}
+                for name in ("elements", "hierarchy", "bibtex")
+            }
+            (proc_pub / "stats.json").write_text(json.dumps({
+                "export_ready": True,
+                "parser_schema_version": PARSER_SCHEMA_VERSION,
+                "version_status": {"1": "parsed"},
+                "elements_after_dedup": 1,
+                "hierarchy_edges": 1,
+                "artifacts": artifacts,
+            }), encoding="utf-8")
 
             dest = export_parquet_tables(
                 output_root=processed_root,
@@ -169,7 +187,11 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             self.assertIn("snapshot_id", manifest)
             self.assertIn("code_revision", manifest)
             self.assertIn("run_status", manifest)
-            self.assertIn("run_manifest_sha256", manifest)
+            self.assertEqual(manifest["snapshot_id"], "snapshot-fixture")
+            run_manifest = processed_root / manifest["run_manifest_path"]
+            first_bytes = run_manifest.read_bytes()
+            self.assertEqual(manifest["run_manifest_sha256"], hashlib.sha256(first_bytes).hexdigest())
+            self.assertEqual(json.loads(first_bytes)["run_id"], manifest["run_id"])
             self.assertIn("rows", manifest)
             self.assertIn("files", manifest)
             self.assertEqual(len(manifest["files"]), 5)
@@ -197,6 +219,29 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             self.assertEqual(manifest["tables"]["elements"]["rows"], 1)
             self.assertEqual(manifest["tables"]["hierarchy"]["rows"], 1)
             self.assertEqual(manifest["tables"]["bibtex"]["rows"], 1)
+            export_parquet_tables(processed_root, input_root=raw_root, run_id="second-run")
+            self.assertEqual(run_manifest.read_bytes(), first_bytes)
+
+            ref_file = raw_pub / "reference_result.json"
+            wrong = json.loads(ref_file.read_text(encoding="utf-8"))
+            wrong["arxiv_id"] = "2602.99999"
+            ref_file.write_text(json.dumps(wrong), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reference receipt disagrees"):
+                export_parquet_tables(processed_root, input_root=raw_root)
+
+    @unittest.skipUnless(HAS_PYARROW, "pyarrow required for parquet export test")
+    def test_handoff_requires_paired_prepared_manifests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            raw.mkdir()
+            (raw / "preparation.json").write_text(json.dumps({
+                "schema_version": "m2-input-1.0", "run_id": "m1", "snapshot_id": "snapshot",
+            }), encoding="utf-8")
+            out = root / "out"
+            out.mkdir()
+            with self.assertRaisesRegex(ValueError, "requires both"):
+                export_parquet_tables(out, input_root=raw)
 
     def test_archive_safety_bounds_and_rejection(self) -> None:
         """Verify archive_members rejects path traversal, symlinks, and oversized files."""
