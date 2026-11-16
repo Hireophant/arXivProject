@@ -164,6 +164,16 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             self.assertTrue(manifest_file.is_file())
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
 
+            self.assertEqual(manifest.get("kind"), "m2-handoff-tables-1.0")
+            self.assertIn("files", manifest)
+            self.assertEqual(len(manifest["files"]), 5)
+            for f_info in manifest["files"]:
+                self.assertIn("path", f_info)
+                self.assertIn("rows", f_info)
+                self.assertIn("bytes", f_info)
+                self.assertIn("sha256", f_info)
+                self.assertEqual(len(f_info["sha256"]), 64)
+
             expected_tables = {"papers", "references", "elements", "hierarchy", "bibtex"}
             self.assertEqual(set(manifest["tables"].keys()), expected_tables)
 
@@ -362,6 +372,252 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             # 3. Check raw disk immutability: no .bbl was written into raw directory
             raw_v1_files = {p.name for p in v1.iterdir()}
             self.assertEqual(raw_v1_files, {"main.tex"}, "Raw sources must NEVER be mutated")
+
+    def test_supplement_bbl_is_not_used_for_main_compilation_root(self) -> None:
+        """Verify RecoveryStore.bibliographies strictly matches the main root .bbl and rejects supplement .bbl."""
+        import io, tarfile, hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            out = root / "out"
+            bundle = root / "recovery_bundle"
+
+            aid = "2602.08888"
+            paper = raw / aid
+            v1 = paper / "sources" / "v1"
+            v1.mkdir(parents=True)
+
+            # main.tex has root and cites both MainRef and SuppRef
+            tex_content = (
+                r"\documentclass{article}\begin{document}"
+                r"Main citation \cite{MainKey}, supplement citation \cite{SuppKey}."
+                r"\end{document}"
+            )
+            (v1 / "main.tex").write_text(tex_content, encoding="utf-8")
+            tex_sha = hashlib.sha256(tex_content.encode("utf-8")).hexdigest()
+
+            # M1 receipt
+            receipt_data = {
+                "arxiv_id": aid,
+                "version": 1,
+                "files_sha256": {"main.tex": tex_sha},
+                "result": {"source_paths": {}},
+            }
+            (paper / "sources" / ".v1.receipt.json").write_text(
+                json.dumps(receipt_data), encoding="utf-8"
+            )
+            (paper / "metadata.json").write_text(
+                json.dumps({
+                    "arxiv_id": aid,
+                    "versions": [{"version": "v1", "source_status": "ok"}],
+                }),
+                encoding="utf-8",
+            )
+
+            # Recovery bundle with BOTH main.bbl (has MainKey) and supp.bbl (has SuppKey)
+            bundle.mkdir(parents=True)
+            bbl_dir = bundle / "bibliographies"
+            bbl_dir.mkdir(parents=True)
+
+            main_bbl_content = (
+                r"\begin{thebibliography}{1}"
+                r"\bibitem{MainKey} Main Author, Main Paper, 2026."
+                r"\end{thebibliography}"
+            )
+            supp_bbl_content = (
+                r"\begin{thebibliography}{1}"
+                r"\bibitem{SuppKey} Supp Author, Supp Info, 2026."
+                r"\end{thebibliography}"
+            )
+            main_bbl_file = bbl_dir / f"{aid}v1_main.bbl"
+            main_bbl_file.write_bytes(main_bbl_content.encode("utf-8"))
+            main_bbl_sha = hashlib.sha256(main_bbl_content.encode("utf-8")).hexdigest()
+
+            supp_bbl_file = bbl_dir / f"{aid}v1_supp.bbl"
+            supp_bbl_file.write_bytes(supp_bbl_content.encode("utf-8"))
+            supp_bbl_sha = hashlib.sha256(supp_bbl_content.encode("utf-8")).hexdigest()
+
+            arch_dir = bundle / "archives"
+            arch_dir.mkdir(parents=True)
+            arch_buf = io.BytesIO()
+            with tarfile.open(fileobj=arch_buf, mode="w") as tf:
+                info_tex = tarfile.TarInfo(name="main.tex")
+                info_tex.size = len(tex_content.encode("utf-8"))
+                tf.addfile(info_tex, io.BytesIO(tex_content.encode("utf-8")))
+
+                info_mbbl = tarfile.TarInfo(name="main.bbl")
+                info_mbbl.size = len(main_bbl_content.encode("utf-8"))
+                tf.addfile(info_mbbl, io.BytesIO(main_bbl_content.encode("utf-8")))
+
+                info_sbbl = tarfile.TarInfo(name="supp.bbl")
+                info_sbbl.size = len(supp_bbl_content.encode("utf-8"))
+                tf.addfile(info_sbbl, io.BytesIO(supp_bbl_content.encode("utf-8")))
+
+            arch_bytes = arch_buf.getvalue()
+            arch_file = arch_dir / f"{aid}v1.source"
+            arch_file.write_bytes(arch_bytes)
+            arch_sha = hashlib.sha256(arch_bytes).hexdigest()
+
+            expected_fp = hashlib.sha256(
+                json.dumps(dict(status="success", files={"main.tex": tex_sha}),
+                           ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
+            ).hexdigest()
+
+            manifest_content = {
+                "kind": "m2-bibliography-recovery-1.0",
+                "entries": {
+                    f"{aid}v1": {
+                        "source_url": f"https://export.arxiv.org/src/{aid}v1",
+                        "source_fingerprint": expected_fp,
+                        "source_hashes": {"main.tex": tex_sha},
+                        "archive": f"archives/{aid}v1.source",
+                        "archive_sha256": arch_sha,
+                        "known_files": ["main.bbl", "main.tex", "supp.bbl"],
+                        "artifacts": [
+                            {
+                                "path": f"bibliographies/{aid}v1_main.bbl",
+                                "member": "main.bbl",
+                                "sha256": main_bbl_sha,
+                                "role": "bibliography",
+                            },
+                            {
+                                "path": f"bibliographies/{aid}v1_supp.bbl",
+                                "member": "supp.bbl",
+                                "sha256": supp_bbl_sha,
+                                "role": "bibliography",
+                            },
+                        ],
+                    }
+                },
+            }
+            manifest_path = bundle / "manifest.json"
+            manifest_path.write_bytes(
+                json.dumps(manifest_content, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode("utf-8")
+            )
+
+            res = process_paper(str(paper), str(out), force=True, recovery_manifest=str(manifest_path))
+
+            # MainKey was resolved via main.bbl, but SuppKey from supp.bbl was NOT loaded
+            self.assertEqual(res["bibtex_entries_after_dedup"], 1)
+            self.assertEqual(res["unresolved_citation_keys"], 1)
+            # Therefore export_ready must be False because SuppKey remains unresolved!
+            self.assertFalse(res["export_ready"], "SuppKey must not be resolved by supplement .bbl")
+
+    def test_cache_invalidation_when_recovery_manifest_changes(self) -> None:
+        """Verify cache is invalidated and paper is reprocessed if recovery manifest digest changes."""
+        import io, tarfile, hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            out = root / "out"
+            bundle1 = root / "bundle1"
+            bundle2 = root / "bundle2"
+
+            aid = "2602.07777"
+            paper = raw / aid
+            v1 = paper / "sources" / "v1"
+            v1.mkdir(parents=True)
+
+            tex_content = r"\documentclass{article}\begin{document}Ref \cite{K1}.\end{document}"
+            (v1 / "main.tex").write_text(tex_content, encoding="utf-8")
+            tex_sha = hashlib.sha256(tex_content.encode("utf-8")).hexdigest()
+
+            (paper / "sources" / ".v1.receipt.json").write_text(
+                json.dumps({"arxiv_id": aid, "version": 1, "files_sha256": {"main.tex": tex_sha}, "result": {"source_paths": {}}}),
+                encoding="utf-8",
+            )
+            (paper / "metadata.json").write_text(
+                json.dumps({"arxiv_id": aid, "versions": [{"version": "v1", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+
+            def make_bundle(bdir: Path, comment: str) -> Path:
+                bdir.mkdir(parents=True)
+                bbl_dir = bdir / "bibliographies"
+                bbl_dir.mkdir(parents=True)
+                bbl_c = f"% {comment}\n\\begin{{thebibliography}}{{1}}\n\\bibitem{{K1}} Auth, 2026.\n\\end{{thebibliography}}"
+                bbl_bytes = bbl_c.encode("utf-8")
+                (bbl_dir / f"{aid}v1.bbl").write_bytes(bbl_bytes)
+                bbl_sha = hashlib.sha256(bbl_bytes).hexdigest()
+
+                arch_dir = bdir / "archives"
+                arch_dir.mkdir(parents=True)
+                arch_buf = io.BytesIO()
+                with tarfile.open(fileobj=arch_buf, mode="w") as tf:
+                    info_tex = tarfile.TarInfo(name="main.tex")
+                    info_tex.size = len(tex_content.encode("utf-8"))
+                    tf.addfile(info_tex, io.BytesIO(tex_content.encode("utf-8")))
+                    info_bbl = tarfile.TarInfo(name="main.bbl")
+                    info_bbl.size = len(bbl_bytes)
+                    tf.addfile(info_bbl, io.BytesIO(bbl_bytes))
+                ab = arch_buf.getvalue()
+                (arch_dir / f"{aid}v1.source").write_bytes(ab)
+                arch_sha = hashlib.sha256(ab).hexdigest()
+                fp = hashlib.sha256(
+                    json.dumps(dict(status="success", files={"main.tex": tex_sha}), ensure_ascii=False, sort_keys=True).encode("utf-8")
+                ).hexdigest()
+
+                m_data = {
+                    "kind": "m2-bibliography-recovery-1.0",
+                    "comment": comment,
+                    "entries": {
+                        f"{aid}v1": {
+                            "source_url": f"https://export.arxiv.org/src/{aid}v1",
+                            "source_fingerprint": fp,
+                            "source_hashes": {"main.tex": tex_sha},
+                            "archive": f"archives/{aid}v1.source",
+                            "archive_sha256": arch_sha,
+                            "known_files": ["main.bbl", "main.tex"],
+                            "artifacts": [{"path": f"bibliographies/{aid}v1.bbl", "member": "main.bbl", "sha256": bbl_sha, "role": "bibliography"}],
+                        }
+                    },
+                }
+                m_path = bdir / "manifest.json"
+                m_path.write_bytes(json.dumps(m_data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode("utf-8"))
+                return m_path
+
+            m1 = make_bundle(bundle1, "bundle_v1")
+            m2 = make_bundle(bundle2, "bundle_v2")
+
+            # 1. Run with bundle 1
+            r1 = process_paper(str(paper), str(out), recovery_manifest=str(m1))
+            self.assertEqual(r1["status"], "ok")
+            self.assertTrue(r1["export_ready"])
+
+            # 2. Re-run untouched with same bundle 1 -> skipped
+            r2 = process_paper(str(paper), str(out), recovery_manifest=str(m1))
+            self.assertEqual(r2["status"], "skipped")
+
+            # 3. Re-run with changed bundle 2 -> NOT skipped (reprocessed!)
+            r3 = process_paper(str(paper), str(out), recovery_manifest=str(m2))
+            self.assertEqual(r3["status"], "ok")
+
+            # 4. Re-run with NO recovery manifest -> NOT skipped (reprocessed!)
+            r4 = process_paper(str(paper), str(out), recovery_manifest=None)
+            self.assertEqual(r4["status"], "ok")
+            self.assertFalse(r4["export_ready"])
+
+    def test_recovery_manifest_failure_raises_visibly(self) -> None:
+        """Verify missing or invalid recovery manifest raises visibly instead of silently falling back."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            out = root / "out"
+            aid = "2602.05555"
+            paper = raw / aid
+            (paper / "v1").mkdir(parents=True)
+            (paper / "v1" / "main.tex").write_text(r"\documentclass{article}\begin{document}test\end{document}", encoding="utf-8")
+            (paper / "metadata.json").write_text(json.dumps({"arxiv_id": aid}), encoding="utf-8")
+
+            # Missing manifest file
+            with self.assertRaises(FileNotFoundError):
+                process_paper(str(paper), str(out), recovery_manifest=str(root / "nonexistent_manifest.json"))
+
+            # Malformed manifest file
+            corrupt = root / "corrupt_manifest.json"
+            corrupt.write_text("not json", encoding="utf-8")
+            with self.assertRaises(Exception):
+                process_paper(str(paper), str(out), recovery_manifest=str(corrupt))
 
 
 if __name__ == "__main__":

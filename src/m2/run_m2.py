@@ -685,14 +685,14 @@ def process_paper(
             from ..parsing.recovery import load_recovery
         except ImportError:
             from parsing.recovery import load_recovery
-        try:
-            manifest_p = Path(recovery_manifest)
-            if manifest_p.is_dir():
-                manifest_p = manifest_p / "manifest.json"
-            if manifest_p.is_file():
-                recovery_store = load_recovery(manifest_p)
-        except Exception as exc:
-            logger.debug("Failed to load recovery store: %s", exc)
+        manifest_p = Path(recovery_manifest).resolve()
+        if manifest_p.is_dir():
+            manifest_p = manifest_p / "manifest.json"
+        if not manifest_p.is_file():
+            raise FileNotFoundError(f"Recovery manifest not found: {manifest_p}")
+        recovery_store = load_recovery(manifest_p)
+        if recovery_store is None:
+            raise RuntimeError(f"Failed to load recovery store from {manifest_p}")
 
     if (publication_dir / "_SUCCESS").is_file() and not force:
         previous: dict[str, Any] | None = None
@@ -717,18 +717,21 @@ def process_paper(
             recorded_export = bool(previous.get("export_ready", False))
             marker_consistent = (disk_export_marker == recorded_export)
 
+            # Bind cache explicitly to the active recovery manifest digest
+            current_recovery_digest = recovery_store.digest if recovery_store else None
+            cached_recovery_digest = previous.get("recovery_manifest_digest")
+            recovery_digest_ok = (cached_recovery_digest == current_recovery_digest)
+
             artifacts_valid, artifact_err = _validate_publication_artifacts(publication_dir, previous)
 
-            if recovery_manifest and not recorded_export:
-                # Do not skip unready publications when recovery manifest is provided
-                pass
-            elif (
+            if (
                 artifacts_exist
                 and artifacts_valid
                 and schema_ok
                 and fingerprint_ok
                 and versions_ok
                 and marker_consistent
+                and recovery_digest_ok
             ):
                 unresolved = previous.get("unresolved_citation_keys") or {}
                 unresolved_nocite = previous.get("unresolved_nocite_keys") or {}
@@ -842,8 +845,8 @@ def process_paper(
                     source_fp = hashlib.sha256(
                         json.dumps(dict(status="success", files=f_hashes), ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
                     ).hexdigest()
-                except Exception:
-                    source_fp = None
+                except Exception as exc:
+                    raise ValueError(f"Failed to read receipt for {arxiv_id} v{version}: {exc}")
 
             from types import SimpleNamespace
             v_ref = SimpleNamespace(
@@ -852,22 +855,11 @@ def process_paper(
                 source_fingerprint=source_fp,
                 source_status="tex",
             )
-            try:
-                rec_list = recovery_store.bibliographies(v_ref, root=None, allow_root=True)
-                if not rec_list:
-                    entry = recovery_store.entry_for(v_ref)
-                    if entry:
-                        found_artifacts = []
-                        for art in entry.get("artifacts", []):
-                            if art.get("role", "bibliography") == "bibliography":
-                                art_path = recovery_store.path.parent / art["path"]
-                                if art_path.is_file():
-                                    found_artifacts.append((art["member"], art_path.read_text(encoding="utf-8", errors="replace")))
-                        rec_bbls = found_artifacts if found_artifacts else None
-                else:
-                    rec_bbls = [(m, t) for m, t, _ in rec_list]
-            except Exception as exc:
-                logger.debug("Recovery query error for %s v%d: %s", arxiv_id, version, exc)
+            # Only match the exact compilation root bibliography; NEVER take supplement .bbl
+            root_file = getattr(gathered.get(version), "root", None)
+            rec_list = recovery_store.bibliographies(v_ref, root=root_file, allow_root=True)
+            if rec_list:
+                rec_bbls = [(m, t) for m, t, _ in rec_list]
 
         entries_by_version[version] = bib_module.extract(
             version_dirs[version],
@@ -1005,6 +997,7 @@ def process_paper(
         {
             "parser_schema_version": PARSER_SCHEMA_VERSION,
             "source_fingerprint": source_fingerprint,
+            "recovery_manifest_digest": recovery_store.digest if recovery_store else None,
             "version_status": {str(k): v for k, v in version_status.items()},
             "export_ready": export_ready,
             "validation_errors": val_errors,
@@ -1064,6 +1057,27 @@ def _write_paper_stats_jsonl(output_root: Path, arxiv_ids: list[str]) -> int:
             records += 1
     os.replace(temporary, destination)
     return records
+
+
+def _verify_handoff_tables(dest: Path, manifest: dict[str, Any]) -> None:
+    import pyarrow.parquet as pq
+    files = manifest.get("files") or []
+    expected_paths = {f["path"] for f in files}
+    actual_paths = {p.relative_to(dest).as_posix() for p in dest.rglob("*.parquet")}
+    if expected_paths != actual_paths or len(expected_paths) != len(files):
+        raise ValueError(f"Handoff parquet inventory mismatch: expected {expected_paths}, got {actual_paths}")
+    for file_info in files:
+        fpath = dest / file_info["path"]
+        if not fpath.is_file():
+            raise FileNotFoundError(f"Missing parquet file from manifest: {fpath}")
+        if fpath.stat().st_size != file_info["bytes"]:
+            raise ValueError(f"Parquet file size mismatch for {fpath}: expected {file_info['bytes']}, got {fpath.stat().st_size}")
+        computed_sha = _compute_file_sha256(fpath)
+        if computed_sha != file_info["sha256"]:
+            raise ValueError(f"Parquet checksum mismatch for {fpath}: expected {file_info['sha256']}, got {computed_sha}")
+        pf = pq.ParquetFile(fpath)
+        if pf.metadata.num_rows != file_info["rows"]:
+            raise ValueError(f"Parquet row count verification mismatch for {fpath}: expected {file_info['rows']}, got {pf.metadata.num_rows}")
 
 
 def export_parquet_tables(
@@ -1183,6 +1197,7 @@ def export_parquet_tables(
     }
 
     total_rows: dict[str, int] = dict.fromkeys(schemas, 0)
+    files_inventory: list[dict[str, Any]] = []
 
     for table_name, schema in schemas.items():
         table_dir = dest / table_name
@@ -1191,10 +1206,21 @@ def export_parquet_tables(
         for old_part in table_dir.glob("*.parquet"):
             old_part.unlink()
 
+        use_dict = {"elements": ["kind"], "bibtex": ["entry_type"]}.get(table_name, False)
+
         if not target_ids:
             empty_dict = {field.name: [] for field in schema}
             table = pa.Table.from_pydict(empty_dict, schema=schema)
-            pq.write_table(table, table_dir / "part-00000.parquet")
+            part_file = table_dir / "part-00000.parquet"
+            pq.write_table(table, part_file, compression="zstd", use_dictionary=use_dict)
+            if pq.ParquetFile(part_file).metadata.num_rows != 0:
+                raise ValueError(f"Parquet row count mismatch: {part_file}")
+            files_inventory.append({
+                "path": part_file.relative_to(dest).as_posix(),
+                "rows": 0,
+                "bytes": part_file.stat().st_size,
+                "sha256": _compute_file_sha256(part_file),
+            })
             continue
 
         for shard_idx, start in enumerate(range(0, len(target_ids), shard_size)):
@@ -1206,71 +1232,99 @@ def export_parquet_tables(
                         paper_dir = input_root / cid
                         if not paper_dir.is_dir():
                             paper_dir = input_root / cid.replace(".", "-")
+                        if not paper_dir.is_dir():
+                            raise FileNotFoundError(f"Missing input directory for export-ready paper {cid}")
                         meta_file = paper_dir / "metadata.json"
-                        if meta_file.is_file():
-                            try:
-                                meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                                rows.append({
-                                    "arxiv_id": str(meta.get("arxiv_id") or cid).replace("-", "."),
-                                    "title": meta.get("title") or "",
-                                    "authors": meta.get("authors") or [],
-                                    "submission_date": meta.get("submission_date") or "",
-                                    "revised_dates": meta.get("revised_dates") or [],
-                                    "venue": meta.get("venue") or "",
-                                })
-                            except Exception:
-                                pass
+                        if not meta_file.is_file():
+                            raise FileNotFoundError(f"Missing metadata.json for export-ready paper {cid}")
+                        try:
+                            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                        except Exception as exc:
+                            raise ValueError(f"Failed to read metadata.json for {cid}: {exc}")
+                        rows.append({
+                            "arxiv_id": str(meta.get("arxiv_id") or cid).replace("-", "."),
+                            "title": meta.get("title") or "",
+                            "authors": meta.get("authors") or [],
+                            "submission_date": meta.get("submission_date") or "",
+                            "revised_dates": meta.get("revised_dates") or [],
+                            "venue": meta.get("venue") or "",
+                        })
                 elif table_name == "references":
                     if input_root:
                         paper_dir = input_root / cid
                         if not paper_dir.is_dir():
                             paper_dir = input_root / cid.replace(".", "-")
+                        if not paper_dir.is_dir():
+                            raise FileNotFoundError(f"Missing input directory for export-ready paper {cid}")
                         meta_file = paper_dir / "metadata.json"
-                        aid = cid.replace("-", ".")
-                        if meta_file.is_file():
-                            try:
-                                meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                                aid = str(meta.get("arxiv_id") or cid).replace("-", ".")
-                            except Exception:
-                                pass
+                        if not meta_file.is_file():
+                            raise FileNotFoundError(f"Missing metadata.json for export-ready paper {cid}")
+                        try:
+                            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                        except Exception as exc:
+                            raise ValueError(f"Failed to read metadata.json for {cid}: {exc}")
+                        aid = str(meta.get("arxiv_id") or cid).replace("-", ".")
+
                         ref_file = paper_dir / "reference_result.json"
                         if not ref_file.is_file():
                             ref_file = paper_dir / "references.json"
                         if ref_file.is_file():
                             try:
                                 ref_data = json.loads(ref_file.read_text(encoding="utf-8"))
-                                for ref_key, item in sorted((ref_data.get("references") or {}).items()):
-                                    ref_aid = ref_key if "/" in ref_key else ref_key.replace("-", ".")
-                                    rows.append({
-                                        "arxiv_id": aid,
-                                        "ref_arxiv_id": ref_aid,
-                                        "ref_title": item.get("title") or "",
-                                        "ref_authors": item.get("authors") or [],
-                                        "ref_submission_date": item.get("submission_date") or "",
-                                        "ref_s2_id": item.get("semantic_scholar_id") or "",
-                                    })
-                            except Exception:
-                                pass
+                            except Exception as exc:
+                                raise ValueError(f"Failed to read reference data for {cid}: {exc}")
+                            for ref_key, item in sorted((ref_data.get("references") or {}).items()):
+                                ref_aid = ref_key if "/" in ref_key else ref_key.replace("-", ".")
+                                rows.append({
+                                    "arxiv_id": aid,
+                                    "ref_arxiv_id": ref_aid,
+                                    "ref_title": item.get("title") or "",
+                                    "ref_authors": item.get("authors") or [],
+                                    "ref_submission_date": item.get("submission_date") or "",
+                                    "ref_s2_id": item.get("semantic_scholar_id") or "",
+                                })
                 else:
                     jsonl_file = output_root / cid / f"{table_name}.jsonl"
-                    if jsonl_file.is_file():
-                        with jsonl_file.open("r", encoding="utf-8") as f:
-                            for line in f:
-                                if line.strip():
+                    if not jsonl_file.is_file():
+                        raise FileNotFoundError(f"Missing {table_name}.jsonl for export-ready paper {cid}")
+                    with jsonl_file.open("r", encoding="utf-8") as f:
+                        for line_idx, line in enumerate(f):
+                            if line.strip():
+                                try:
                                     rows.append(json.loads(line))
+                                except Exception as exc:
+                                    raise ValueError(f"Corrupted line {line_idx} in {jsonl_file}: {exc}")
 
             part_file = table_dir / f"part-{shard_idx:05d}.parquet"
             if rows:
                 pydict = {field.name: [r.get(field.name) for r in rows] for field in schema}
                 table = pa.Table.from_pydict(pydict, schema=schema)
-                pq.write_table(table, part_file)
+                pq.write_table(table, part_file, compression="zstd", use_dictionary=use_dict)
+                actual_num_rows = pq.ParquetFile(part_file).metadata.num_rows
+                if actual_num_rows != len(rows):
+                    raise ValueError(f"Parquet row count mismatch in {part_file}: expected {len(rows)}, got {actual_num_rows}")
                 total_rows[table_name] += len(rows)
+                files_inventory.append({
+                    "path": part_file.relative_to(dest).as_posix(),
+                    "rows": len(rows),
+                    "bytes": part_file.stat().st_size,
+                    "sha256": _compute_file_sha256(part_file),
+                })
             else:
                 empty_dict = {field.name: [] for field in schema}
                 table = pa.Table.from_pydict(empty_dict, schema=schema)
-                pq.write_table(table, part_file)
+                pq.write_table(table, part_file, compression="zstd", use_dictionary=use_dict)
+                if pq.ParquetFile(part_file).metadata.num_rows != 0:
+                    raise ValueError(f"Parquet row count mismatch in {part_file}")
+                files_inventory.append({
+                    "path": part_file.relative_to(dest).as_posix(),
+                    "rows": 0,
+                    "bytes": part_file.stat().st_size,
+                    "sha256": _compute_file_sha256(part_file),
+                })
 
     manifest = {
+        "kind": "m2-handoff-tables-1.0",
         "schema_version": "m2-published-tables-2.0",
         "export_mode": export_mode,
         "publications_considered": len(completed_ids),
@@ -1281,8 +1335,10 @@ def export_parquet_tables(
         "publications_excluded": len(excluded),
         "excluded_publications": excluded,
         "tables": {name: {"rows": total_rows[name]} for name in schemas},
+        "files": files_inventory,
     }
     (dest / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    _verify_handoff_tables(dest, manifest)
     return dest
 
 
@@ -1314,6 +1370,7 @@ def run(args: argparse.Namespace) -> int:
     versions_requested = sum(len(load_version_specs(paper)[1]) for paper in papers)
 
     recovery_manifest_str: str | None = None
+    recovery_manifest_digest: str | None = None
     if getattr(args, "recovery", None):
         rec_path = Path(args.recovery).resolve()
         if rec_path.is_dir():
@@ -1321,6 +1378,14 @@ def run(args: argparse.Namespace) -> int:
         if not rec_path.is_file():
             raise FileNotFoundError(f"Recovery manifest not found: {rec_path}")
         recovery_manifest_str = str(rec_path)
+        try:
+            from ..parsing.recovery import load_recovery
+        except ImportError:
+            from parsing.recovery import load_recovery
+        rec_store = load_recovery(rec_path)
+        if rec_store is None:
+            raise RuntimeError(f"Failed to load recovery store from {rec_path}")
+        recovery_manifest_digest = rec_store.digest
 
     started = time.perf_counter()
     memory = MemorySampler()
@@ -1433,6 +1498,8 @@ def run(args: argparse.Namespace) -> int:
         "peak_ram_mb": memory.peak_mb,
         "avg_ram_mb": memory.average_mb,
         "workers": workers,
+        "recovery_manifest": recovery_manifest_str,
+        "recovery_manifest_digest": recovery_manifest_digest,
         "papers_freshly_processed": len(freshly_processed),
         "papers_skipped": len(skipped),
         "receipt_file": f"benchmark_receipt_{run_id}.json",
@@ -1564,6 +1631,8 @@ def run(args: argparse.Namespace) -> int:
             "force": args.force,
             "parquet": args.parquet,
             "export_mode": export_mode,
+            "recovery_manifest": recovery_manifest_str,
+            "recovery_manifest_digest": recovery_manifest_digest,
         },
         "metrics": {
             "wall_time_s": parse_wall_time_s,
@@ -1590,6 +1659,8 @@ def run(args: argparse.Namespace) -> int:
         "run_id": run_id,
         "run_scope": run_scope,
         "complete_corpus_run": complete_corpus_run,
+        "recovery_manifest": recovery_manifest_str,
+        "recovery_manifest_digest": recovery_manifest_digest,
         "parser_schema_version": PARSER_SCHEMA_VERSION,
         "papers_requested": len(papers),
         "total_corpus_papers": total_corpus_papers,

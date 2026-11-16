@@ -7,6 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+try:
+    import pyarrow
+    HAS_PYARROW = True
+except ImportError:
+    HAS_PYARROW = False
+
 from src.m2.run_m2 import (
     discover_papers,
     export_parquet_tables,
@@ -143,11 +149,12 @@ class PreparationSupportTests(unittest.TestCase):
         self.assertEqual(lines[0]["citation_key"], "ref1")
 
         # Test Parquet export
-        dest_parquet = export_parquet_tables(self.out)
-        self.assertTrue((dest_parquet / "manifest.json").is_file())
-        self.assertTrue((dest_parquet / "elements/part-00000.parquet").is_file())
-        self.assertTrue((dest_parquet / "hierarchy/part-00000.parquet").is_file())
-        self.assertTrue((dest_parquet / "bibtex/part-00000.parquet").is_file())
+        if HAS_PYARROW:
+            dest_parquet = export_parquet_tables(self.out)
+            self.assertTrue((dest_parquet / "manifest.json").is_file())
+            self.assertTrue((dest_parquet / "elements/part-00000.parquet").is_file())
+            self.assertTrue((dest_parquet / "hierarchy/part-00000.parquet").is_file())
+            self.assertTrue((dest_parquet / "bibtex/part-00000.parquet").is_file())
 
     def test_empty_version_recorded_correctly(self) -> None:
         pdir = self._create_prepared_paper(

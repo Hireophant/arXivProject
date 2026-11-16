@@ -17,6 +17,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+try:
+    import pyarrow
+    HAS_PYARROW = True
+except ImportError:
+    HAS_PYARROW = False
+
 from src.m2.bib import extract, parse_ams_bib, parse_bibitems
 from src.m2.gather import TEX_SUFFIXES, flatten
 from src.m2.hierarchy import _extract_document_body, build_tree
@@ -326,7 +332,7 @@ class TestBenchmarkEvidence(unittest.TestCase):
                 limit=1,
                 workers=1,
                 force=False,
-                parquet=True,
+                parquet=HAS_PYARROW,
                 export_mode="handoff",
                 archive=None,
                 inventory=False,
@@ -540,6 +546,7 @@ class TestQualityGateAndDiagnosticsCompleteness(unittest.TestCase):
 
 
 class TestParquetExportGateAndSharding(unittest.TestCase):
+    @unittest.skipUnless(HAS_PYARROW, "pyarrow required for parquet export test")
     def test_handoff_mode_excludes_unready_publication(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -578,6 +585,7 @@ class TestParquetExportGateAndSharding(unittest.TestCase):
             self.assertEqual(manifest_w["publications_included"], 1)
             self.assertTrue(manifest_w["tables"]["elements"]["rows"] > 0)
 
+    @unittest.skipUnless(HAS_PYARROW, "pyarrow required for parquet export test")
     def test_reexport_unlinks_stale_shards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -675,12 +683,13 @@ class TestReviewV2AuditFixes(unittest.TestCase):
 
             # Case B: Delete elements.jsonl and call export directly
             elem_file.unlink()
-            dest = export_parquet_tables(out, export_mode="handoff")
-            manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["publications_included"], 0)
-            self.assertEqual(manifest["publications_excluded"], 1)
-            self.assertIn("corrupted_artifact:missing_artifact:elements.jsonl", manifest["excluded_publications"][0]["reason"])
-            self.assertEqual(manifest["tables"]["hierarchy"]["rows"], 0)
+            if HAS_PYARROW:
+                dest = export_parquet_tables(out, export_mode="handoff")
+                manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["publications_included"], 0)
+                self.assertEqual(manifest["publications_excluded"], 1)
+                self.assertIn("corrupted_artifact:missing_artifact:elements.jsonl", manifest["excluded_publications"][0]["reason"])
+                self.assertEqual(manifest["tables"]["hierarchy"]["rows"], 0)
 
     def test_preamble_group_local_macro_restores_outer_definition(self) -> None:
         tex = (
@@ -742,7 +751,7 @@ class TestReviewV2AuditFixes(unittest.TestCase):
                 workers=1,
                 limit=None,
                 force=False,
-                parquet=True,
+                parquet=HAS_PYARROW,
                 export_mode="handoff",
                 archive=None,
                 inventory=False,
@@ -801,7 +810,7 @@ class TestReviewV2AuditFixes(unittest.TestCase):
                 workers=1,
                 limit=None,
                 force=False,
-                parquet=True,
+                parquet=HAS_PYARROW,
                 export_mode="handoff",
                 archive=None,
                 inventory=False,
@@ -840,18 +849,19 @@ class TestReviewV2AuditFixes(unittest.TestCase):
             # Corrupt 1 char keeping size exactly identical
             corrupt = orig.replace("Sentence alpha.", "Sentence betaa.")
             self.assertEqual(len(orig), len(corrupt))
-            elem_file.write_text(corrupt, encoding="utf-8")
+            elem_file.write_bytes(corrupt.encode("utf-8"))
 
             st = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
             val_ok, val_err = _validate_publication_artifacts(pub_dir, st)
             self.assertFalse(val_ok)
             self.assertEqual(val_err, "hash_mismatch:elements")
 
-            dest = export_parquet_tables(out, export_mode="handoff")
-            manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["publications_included"], 0)
-            self.assertEqual(manifest["publications_excluded"], 1)
-            self.assertIn("hash_mismatch:elements", manifest["excluded_publications"][0]["reason"])
+            if HAS_PYARROW:
+                dest = export_parquet_tables(out, export_mode="handoff")
+                manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["publications_included"], 0)
+                self.assertEqual(manifest["publications_excluded"], 1)
+                self.assertIn("hash_mismatch:elements", manifest["excluded_publications"][0]["reason"])
 
             # Resume must rebuild
             r2 = process_paper(str(p), str(out))
@@ -887,17 +897,18 @@ class TestReviewV2AuditFixes(unittest.TestCase):
             # Corrupt 1 char within content while keeping size exactly identical
             corrupt = orig[:10] + ("X" if orig[10] != "X" else "Y") + orig[11:]
             self.assertEqual(len(orig), len(corrupt))
-            hier_file.write_text(corrupt, encoding="utf-8")
+            hier_file.write_bytes(corrupt.encode("utf-8"))
 
             st = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
             val_ok, val_err = _validate_publication_artifacts(pub_dir, st)
             self.assertFalse(val_ok)
             self.assertEqual(val_err, "hash_mismatch:hierarchy")
 
-            dest = export_parquet_tables(out, export_mode="handoff")
-            manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["publications_included"], 0)
-            self.assertIn("hash_mismatch:hierarchy", manifest["excluded_publications"][0]["reason"])
+            if HAS_PYARROW:
+                dest = export_parquet_tables(out, export_mode="handoff")
+                manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["publications_included"], 0)
+                self.assertIn("hash_mismatch:hierarchy", manifest["excluded_publications"][0]["reason"])
 
             # Resume must rebuild
             r2 = process_paper(str(p), str(out))
@@ -937,17 +948,18 @@ class TestReviewV2AuditFixes(unittest.TestCase):
             # Corrupt KeyA -> KeyZ keeping size identical
             corrupt = orig.replace("KeyA", "KeyZ")
             self.assertEqual(len(orig), len(corrupt))
-            bib_file.write_text(corrupt, encoding="utf-8")
+            bib_file.write_bytes(corrupt.encode("utf-8"))
 
             st = json.loads((pub_dir / "stats.json").read_text(encoding="utf-8"))
             val_ok, val_err = _validate_publication_artifacts(pub_dir, st)
             self.assertFalse(val_ok)
             self.assertEqual(val_err, "hash_mismatch:bibtex")
 
-            dest = export_parquet_tables(out, export_mode="handoff")
-            manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["publications_included"], 0)
-            self.assertIn("hash_mismatch:bibtex", manifest["excluded_publications"][0]["reason"])
+            if HAS_PYARROW:
+                dest = export_parquet_tables(out, export_mode="handoff")
+                manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["publications_included"], 0)
+                self.assertIn("hash_mismatch:bibtex", manifest["excluded_publications"][0]["reason"])
 
             # Resume rebuilds
             r2 = process_paper(str(p), str(out))
@@ -986,10 +998,11 @@ class TestReviewV2AuditFixes(unittest.TestCase):
             self.assertFalse(val_ok)
             self.assertEqual(val_err, "missing_artifact_hash:elements")
 
-            dest = export_parquet_tables(out, export_mode="handoff")
-            manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["publications_included"], 0)
-            self.assertIn("missing_artifact_hash:elements", manifest["excluded_publications"][0]["reason"])
+            if HAS_PYARROW:
+                dest = export_parquet_tables(out, export_mode="handoff")
+                manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["publications_included"], 0)
+                self.assertIn("missing_artifact_hash:elements", manifest["excluded_publications"][0]["reason"])
 
             # Resume must rebuild and restore hash
             r2 = process_paper(str(p), str(out))
