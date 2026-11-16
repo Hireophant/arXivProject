@@ -56,11 +56,17 @@ _INCLUDEONLY_RE = re.compile(r"\\includeonly\s*\{(?P<names>[^{}]*)\}")
 
 _MAIN_NAME_RE = re.compile(r"^(main|ms|paper|manuscript|arxiv|article|root)|main", re.IGNORECASE)
 _SECONDARY_NAME_RE = re.compile(
-    r"supp|(^|[_\-\s])si($|[_\-\s])|appendi|response|rebuttal|reply|letter|cover|checklist"
+    r"supp?|(^|[_\-\s])si($|[_\-\s])|appendi|elsdoc|response|rebuttal|reply|letter|cover|checklist"
     r"|summary|poster|slide|abstract|highlight|graphical|standalone|tikz|figure|table"
-    r"|review|diff|old|backup|copy|template|sample|example|instruction|readme",
+    r"|review|diff|old|backup|copy|save|template|sample|example|instruction|readme",
     re.IGNORECASE,
 )
+_SECONDARY_PATH_PART_RE = re.compile(r"^(?:_(?:minted|build|cache)|doc|docs)(?:[-_].*)?$", re.IGNORECASE)
+_COMMAND_DECLARATION_RE = re.compile(
+    r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?\s*"
+)
+_ENV_DECLARATION_RE = re.compile(r"\\(?:newenvironment|renewenvironment)\*?\s*")
+_DEF_DECLARATION_RE = re.compile(r"\\(?:g|x|e)?def\s*\\[A-Za-z@]+")
 
 
 @dataclass(slots=True)
@@ -170,7 +176,12 @@ def strip_comments(text: str) -> str:
             output.append(line + "\n")
             continue
         if cut >= 0:
-            output.append(line[:cut])
+            prefix = line[:cut]
+            output.append(prefix)
+            # TeX already tokenized a control word before seeing `%`; avoid
+            # merging it with letters on the next line after flattening.
+            if re.search(r"\\[A-Za-z@]+$", prefix):
+                output.append(" ")
             joining = True
         else:
             output.append(line + "\n")
@@ -263,6 +274,171 @@ def _read_balanced_group(text: str, start: int) -> tuple[str, int] | None:
     return None
 
 
+def _in_verbatim(text: str, index: int) -> bool:
+    """Whether ``index`` is inside an environment TeX reads literally."""
+
+    cursor = 0
+    while True:
+        begin = _VERBATIM_BEGIN_RE.search(text, cursor)
+        if begin is None or begin.start() > index:
+            return False
+        end = re.compile(r"\\end\s*\{" + re.escape(begin.group(1)) + r"\}").search(text, begin.end())
+        if end is None or index < end.end():
+            return True
+        cursor = end.end()
+
+
+@dataclass(slots=True)
+class _Declaration:
+    kind: str
+    name: str
+    header_span: tuple[int, int]
+    body_spans: list[tuple[int, int]]
+
+
+def _read_bracket_group(text: str, start: int) -> int:
+    idx = start
+    while idx < len(text) and text[idx].isspace():
+        idx += 1
+    if idx >= len(text) or text[idx] != "[":
+        return start
+    depth = 0
+    while idx < len(text):
+        ch = text[idx]
+        if ch == "\\":
+            idx += 2
+            continue
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return idx + 1
+        idx += 1
+    return len(text)
+
+
+def _in_comment(text: str, index: int) -> bool:
+    line_start = text.rfind("\n", 0, index) + 1
+    prefix = text[line_start:index]
+    idx = 0
+    while idx < len(prefix):
+        ch = prefix[idx]
+        if ch == "\\":
+            idx += 2
+            continue
+        if ch == "%":
+            return True
+        idx += 1
+    return False
+
+
+def _iter_declarations(text: str) -> list[_Declaration]:
+    declarations: list[_Declaration] = []
+    for match in (*_COMMAND_DECLARATION_RE.finditer(text), *_ENV_DECLARATION_RE.finditer(text)):
+        is_environment = bool(_ENV_DECLARATION_RE.match(text, match.start()))
+        cursor = match.end()
+        while cursor < len(text) and text[cursor].isspace():
+            cursor += 1
+        if cursor >= len(text):
+            continue
+        if text[cursor] == "{":
+            name_group = _read_balanced_group(text, cursor)
+            if name_group is None:
+                continue
+            declared_name = name_group[0].strip().lstrip("\\")
+            cursor = name_group[1]
+        elif text[cursor] == "\\":
+            name_match = re.match(r"\\[A-Za-z@]+", text[cursor:])
+            if not name_match:
+                continue
+            declared_name = name_match.group(0)[1:]
+            cursor += len(name_match.group(0))
+        else:
+            continue
+
+        while True:
+            while cursor < len(text) and text[cursor].isspace():
+                cursor += 1
+            if cursor >= len(text) or text[cursor] != "[":
+                break
+            cursor = _read_bracket_group(text, cursor)
+
+        header_span = (match.start(), cursor)
+        body_spans: list[tuple[int, int]] = []
+        for _ in range(2 if is_environment else 1):
+            while cursor < len(text) and text[cursor].isspace():
+                cursor += 1
+            body = _read_balanced_group(text, cursor)
+            if body is None:
+                break
+            body_spans.append((cursor, body[1]))
+            cursor = body[1]
+
+        if body_spans and declared_name:
+            declarations.append(
+                _Declaration(
+                    kind="environment" if is_environment else "command",
+                    name=declared_name,
+                    header_span=header_span,
+                    body_spans=body_spans,
+                )
+            )
+
+    for match in _DEF_DECLARATION_RE.finditer(text):
+        declared_name = match.group(0).split("\\")[-1].split("#")[0].strip()
+        brace = text.find("{", match.end())
+        if brace >= 0 and declared_name:
+            body = _read_balanced_group(text, brace)
+            if body is not None:
+                declarations.append(
+                    _Declaration(
+                        kind="command",
+                        name=declared_name,
+                        header_span=(match.start(), brace),
+                        body_spans=[(brace, body[1])],
+                    )
+                )
+
+    return declarations
+
+
+def _declaration_at(text: str, index: int) -> _Declaration | None:
+    """Return the command/environment whose definition body contains index."""
+    for decl in _iter_declarations(text):
+        for start, end in decl.body_spans:
+            if start <= index < end:
+                return decl
+    return None
+
+
+def _in_macro_declaration(text: str, index: int) -> bool:
+    return _declaration_at(text, index) is not None
+
+
+def _declared_include_is_invoked(text: str, index: int) -> bool:
+    declaration = _declaration_at(text, index)
+    if declaration is None or not declaration.name:
+        return False
+    pattern = (
+        re.compile(r"\\begin\s*\{" + re.escape(declaration.name) + r"\}")
+        if declaration.kind == "environment"
+        else re.compile(r"\\" + re.escape(declaration.name) + r"(?![A-Za-z@])")
+    )
+    for match in pattern.finditer(text):
+        m_start = match.start()
+        if declaration.header_span[0] <= m_start < declaration.header_span[1]:
+            continue
+        if _in_verbatim(text, m_start):
+            continue
+        if _in_comment(text, m_start):
+            continue
+        if _in_macro_declaration(text, m_start):
+            continue
+        return True
+    return False
+
+
 def _relative(path: Path, base: Path) -> str:
     try:
         return path.relative_to(base).as_posix()
@@ -341,6 +517,9 @@ class _Flattener:
             m = pattern.search(text, pos)
             if not m:
                 break
+            if _in_verbatim(text, m.start()) or _in_macro_declaration(text, m.start()):
+                pos = m.end()
+                continue
             g1 = _read_balanced_group(text, m.end())
             if not g1:
                 pos = m.end()
@@ -380,7 +559,8 @@ class _Flattener:
                     replacement = false_b
 
             text = text[:m.start()] + replacement + text[p3:]
-            pos = m.start() + len(replacement)
+            # A selected branch can itself contain a static conditional.
+            pos = m.start()
 
         return text
 
@@ -412,6 +592,16 @@ class _Flattener:
                     bases = [import_dir / directory, root_dir / directory]
             else:
                 name = match.group("name") or match.group("bare")
+                # A formal macro parameter is not a file path. Keep an
+                # uncalled declaration intact; an active dynamic include stays
+                # a critical missing dependency rather than being ignored.
+                if re.search(r"#[1-9]", name):
+                    if _in_macro_declaration(text, match.start()):
+                        if _declared_include_is_invoked(text, match.start()):
+                            self.missing.append(name.strip())
+                        return match.group(0)
+                    self.missing.append(name.strip())
+                    return ""
                 # LaTeX resolves \input against the root directory; some authors
                 # assume the including file's directory instead, so try both.
                 bases = [import_dir, root_dir, path.parent]
@@ -521,6 +711,17 @@ def _is_auxiliary_candidate(
     return False
 
 
+def _is_named_secondary(path: Path, version_dir: Path) -> bool:
+    """Recognize a standalone supplement/template only beside a better root."""
+
+    if _SECONDARY_NAME_RE.search(path.stem):
+        return True
+    try:
+        return any(_SECONDARY_PATH_PART_RE.match(part) for part in path.relative_to(version_dir).parts[:-1])
+    except ValueError:
+        return False
+
+
 def _choose_root(
     version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
 ) -> tuple[Path | None, list[Path], list[str]]:
@@ -585,7 +786,11 @@ def _choose_root(
                 version_dir,
             )
         ]
-        active = main_candidates if main_candidates else independent
+        # A standalone SI/template may deliberately contain \documentclass,
+        # but it is auxiliary when an independent non-secondary manuscript is
+        # present. Do not use this filename rule when it would remove every root.
+        non_secondary = [p for p in main_candidates if not _is_named_secondary(p, version_dir)]
+        active = non_secondary or main_candidates or independent
 
         # R268-05: Group identical compilation paths (same expanded SHA256 and bib scope)
         grouped_reps: dict[tuple[str, tuple], Path] = {}

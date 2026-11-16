@@ -305,8 +305,8 @@ def _bibtexparser_loads(text: str) -> list[dict[str, str]]:
     return _PARSER.parse(text).entries
 
 
-_AT_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
-_ANY_ENTRY_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}]*)")
+_AT_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])")
+_ANY_ENTRY_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}]*)")
 _BRACE_RE = re.compile(r"[{}]")
 _QUOTE_RE = re.compile(r'[{}"]')
 _KEY_RE = re.compile(r"\s*([^,\s{}]*)\s*")
@@ -467,7 +467,7 @@ def _parse_entry(
 _NEXT_ENTRY_RE = re.compile(r"\n[ \t]*@")
 
 
-_ENTRY_HEAD_RE = re.compile(r"@\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}=]+)?")
+_ENTRY_HEAD_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}=]+)?")
 _SCAN_RE_BRACE = re.compile(r"[{}\"%]")
 _SCAN_RE_PAREN = re.compile(r"[{}()\"%]")
 _QUOTE_SCAN_RE = re.compile(r"[\"{}]")
@@ -804,9 +804,20 @@ def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[s
         except _BibSyntaxError:
             following = _NEXT_ENTRY_RE.search(text, at.end())
             position = following.start() + 1 if following else len(text)
-            if malformed is not None:
-                malformed.append(text[at.start() : position])
-            continue
+            chunk = text[at.start() : position]
+            record = None
+            for closer in ("\n}", "\n)"):
+                try:
+                    m_at = _AT_RE.search(chunk)
+                    if m_at:
+                        r, _ = _parse_entry(chunk.rstrip() + closer, m_at, strings)
+                        if r is not None:
+                            record = r
+                            break
+                except _BibSyntaxError:
+                    pass
+            if record is None and malformed is not None:
+                malformed.append(chunk)
         if record is not None:
             entries.append(record)
 
@@ -864,7 +875,11 @@ def _bib_record_to_entry(record: dict[str, str], arxiv_id: str | None) -> Entry:
 
 def _resolve_bib_files(version_dir: Path, text: str) -> list[Path]:
     all_bibs = sorted(path for path in version_dir.rglob("*") if path.suffix.lower() == ".bib" and path.is_file())
-    if not all_bibs:
+    sibling_bibs: list[Path] = []
+    if not all_bibs and version_dir.parent.is_dir():
+        sibling_bibs = sorted(path for path in version_dir.parent.rglob("*") if path.suffix.lower() == ".bib" and path.is_file())
+    available_bibs = all_bibs or sibling_bibs
+    if not available_bibs:
         return []
     named: list[str] = []
     for match in _BIBLIOGRAPHY_RE.finditer(text):
@@ -876,11 +891,11 @@ def _resolve_bib_files(version_dir: Path, text: str) -> list[Path]:
         if candidate.is_file():
             resolved.append(candidate)
             continue
-        matches = [path for path in all_bibs if path.name.lower() == Path(name).name.lower()]
+        matches = [path for path in available_bibs if path.name.lower() == Path(name).name.lower()]
         resolved.extend(matches[:1])
     # The named file is missing (often only a .bbl was shipped): fall back to
     # every .bib present. Entries are still filtered to the cited keys.
-    return list(dict.fromkeys(resolved)) or all_bibs
+    return list(dict.fromkeys(resolved)) or all_bibs or sibling_bibs
 
 
 # ---------------------------------------------------------------------------
@@ -1589,6 +1604,13 @@ def is_bibtex_compatible_backend(text: str) -> bool:
             if cls in ("revtex4-2", "revtex4-1", "revtex4"):
                 return True
 
+    # Classic LaTeX may omit \bibliographystyle when its class supplies the
+    # style. With no active biblatex package, \bibliography still invokes the
+    # BibTeX path and permits a unique case-insensitive key match.
+    for m in re.finditer(r"\\bibliography\s*\{[^{}]+\}", text):
+        if _is_active(m.start(), m.end()):
+            return True
+
     return False
 
 
@@ -1654,13 +1676,15 @@ def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
     return raw_bib
 
 
-def extract(version_dir: str | Path, text: str) -> list[Entry]:
+def extract(version_dir: str | Path, text: str, extra_citation_keys: set[str] | None = None) -> list[Entry]:
     """Return the bibliography of one version.
 
     ``text`` is the flattened compilation text from ``gather.flatten``. Entries
     from ``.bib`` files are restricted to keys that the text cites (unless it
     uses ``\\nocite{*}``) because shared ``.bib`` files often contain hundreds
-    of unrelated entries.
+    of unrelated entries. ``extra_citation_keys`` is an explicit publication
+    scope supplied by the caller for an exact key present in another version;
+    it never enables fuzzy matching or whole-library fallback.
     """
 
     version_dir = Path(version_dir)
@@ -1677,6 +1701,8 @@ def extract(version_dir: str | Path, text: str) -> list[Entry]:
 
     if _BIBLIOGRAPHY_RE.search(text):
         cited = set(cite_keys(text))
+        if extra_citation_keys:
+            cited.update(extra_citation_keys)
         keep_all = bool(_NOCITE_ALL_RE.search(text))
         bib_files = _resolve_bib_files(version_dir, text)
         is_bibtex = is_bibtex_compatible_backend(text)
@@ -1897,7 +1923,11 @@ def _merge_group(members: list[tuple[int, Entry]], key: str) -> dict[str, Any]:
     }
 
 
-def dedup(entries_by_version: dict[Any, list[Entry]]) -> tuple[list[dict[str, Any]], dict[int, dict[str, str]]]:
+def dedup(
+    entries_by_version: dict[Any, list[Entry]], *, return_conflicts: bool = False
+) -> tuple[list[dict[str, Any]], dict[int, dict[str, str]]] | tuple[
+    list[dict[str, Any]], dict[int, dict[str, str]], list[dict[str, Any]]
+]:
     """Merge duplicate references within and across versions.
 
     Two entries describe the same work when they share a DOI or an arXiv ID,
@@ -1909,7 +1939,10 @@ def dedup(entries_by_version: dict[Any, list[Entry]]) -> tuple[list[dict[str, An
     preferring values from more recent versions.
 
     Returns the unified rows (columns of the ``bibtex`` table) and
-    ``{version: {old_key: chosen_key}}`` for every version.
+    ``{version: {old_key: chosen_key}}`` for every version. With
+    ``return_conflicts=True``, also returns duplicate same-version keys that
+    could not be safely unified; callers must gate these because a citation key
+    cannot distinguish the two records.
     """
 
     flat: list[tuple[int, Entry]] = []
@@ -1920,7 +1953,7 @@ def dedup(entries_by_version: dict[Any, list[Entry]]) -> tuple[list[dict[str, An
         int(str(version).lower().removeprefix("v")): {} for version in entries_by_version
     }
     if not flat:
-        return [], rename_maps
+        return ([], rename_maps, []) if return_conflicts else ([], rename_maps)
 
     groups = _Groups([entry for _, entry in flat])
     first_by_version_key: dict[tuple[int, str], int] = {}
@@ -1930,10 +1963,10 @@ def dedup(entries_by_version: dict[Any, list[Entry]]) -> tuple[list[dict[str, An
     by_key: dict[str, list[int]] = defaultdict(list)
 
     for index, (version, entry) in enumerate(flat):
-        # 1. The same key inside one version is one entry (e.g. two .bib files).
+        # 1. The same key is not proof that two entries are one reference.
         previous = first_by_version_key.setdefault((version, entry.citation_key), index)
         if previous != index:
-            groups.union(previous, index, force=True)
+            groups.union(previous, index, strict_titles=True)
     for index, (version, entry) in enumerate(flat):
         # 2. Persistent identifiers.
         if entry.doi:
@@ -1979,13 +2012,24 @@ def dedup(entries_by_version: dict[Any, list[Entry]]) -> tuple[list[dict[str, An
         taken.add(key)
         chosen[root] = key
 
+    ambiguous_same_version_keys = {
+        (version, entry.citation_key)
+        for index, (version, entry) in enumerate(flat)
+        if first_by_version_key[(version, entry.citation_key)] != index
+        and groups.find(first_by_version_key[(version, entry.citation_key)]) != groups.find(index)
+    }
+    conflicts = [
+        {"version": version, "citation_key": key, "reason": "same_version_key_conflict"}
+        for version, key in sorted(ambiguous_same_version_keys)
+    ]
+
     unified: list[dict[str, Any]] = []
     for root, indices in ordered_groups:
         key = chosen[root]
         for index in indices:
             version, entry = flat[index]
-            if entry.citation_key != key:
+            if entry.citation_key != key and (version, entry.citation_key) not in ambiguous_same_version_keys:
                 rename_maps.setdefault(version, {})[entry.citation_key] = key
         unified.append(_merge_group([flat[index] for index in indices], key))
     unified.sort(key=lambda row: row["citation_key"])
-    return unified, rename_maps
+    return (unified, rename_maps, conflicts) if return_conflicts else (unified, rename_maps)

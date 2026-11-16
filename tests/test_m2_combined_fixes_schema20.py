@@ -17,7 +17,7 @@ class TestB1BiberCrossrefCaseSensitivity(unittest.TestCase):
     """B1 / S19-01: Biber must not inherit metadata from wrong-case crossref."""
 
     def test_biber_wrong_case_crossref_not_inherited(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             bib_content = (
                 "@article{Parent,title={Parent},journal={Parent Journal},year={2020}}\n"
@@ -44,7 +44,7 @@ class TestB1BiberCrossrefCaseSensitivity(unittest.TestCase):
             )
 
     def test_biber_exact_case_crossref_inherited(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             bib_content = (
                 "@article{Parent,title={Parent},journal={Parent Journal},year={2020}}\n"
@@ -65,7 +65,7 @@ class TestB1BiberCrossrefCaseSensitivity(unittest.TestCase):
 
     def test_bibtex_case_alias_crossref_preserved(self) -> None:
         # S18-01 protection: in BibTeX mode with case aliasing, child still inherits
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             bib_content = (
                 "@article{Parent,title={Parent Title},journal={Inherited Journal},year={2020}}\n"
@@ -104,7 +104,7 @@ class TestB2DeclarationInsideLiteral(unittest.TestCase):
         self.assertEqual(len(keys), 2)
 
     def test_process_paper_with_verbatim_literal_is_export_ready(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             prep_dir = root / "prep" / "lit-probe"
             vdir = prep_dir / "sources" / "v1"
@@ -137,7 +137,7 @@ class TestB4ConditionalInclude(unittest.TestCase):
     """B4 / 2606-16662: IfFileExists should evaluate fallback branch when file is absent."""
 
     def test_neutral_oracle_if_file_exists_absent(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             prep_dir = root / "prep" / "cond-probe"
             vdir = prep_dir / "sources" / "v1"
@@ -166,7 +166,7 @@ class TestB4ConditionalInclude(unittest.TestCase):
         pdir = RAW_DIR / "2606-16662"
         if not pdir.is_dir():
             self.skipTest("2606-16662 not available in restaged-raw")
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             res = process_paper(str(pdir), td, force=True)
             self.assertTrue(res["export_ready"], "2606-16662 should be export_ready")
             st = json.loads((Path(td) / "2606-16662" / "stats.json").read_text())
@@ -176,7 +176,7 @@ class TestB4ConditionalInclude(unittest.TestCase):
 
     def test_unconditional_missing_include_still_fails(self) -> None:
         # Negative test: real missing file outside conditional still marks missing_files
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             prep_dir = root / "prep" / "uncond-probe"
             vdir = prep_dir / "sources" / "v1"
@@ -204,7 +204,7 @@ class TestB3SelectorPerformanceAndCorrectness(unittest.TestCase):
         pdir = RAW_DIR / "2606-15815"
         if not pdir.is_dir():
             self.skipTest("2606-15815 not available in restaged-raw")
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             res = process_paper(str(pdir), td, force=True)
             self.assertIn(res["status"], ("ok", "partial"))
             bib_file = Path(td) / "2606-15815" / "bibtex.jsonl"
@@ -228,7 +228,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
         if not schema17_dir.is_dir():
             self.skipTest("Schema 17 cache directory not present")
 
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "out"
             out_dir.mkdir()
             pub_dir = out_dir / "2606-15736"
@@ -244,7 +244,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
             self.assertEqual(res1["status"], "ok", "Schema 17 cache must be rebuilt under Schema 20")
             rebuilt_stats = json.loads(stats_file.read_text(encoding="utf-8"))
             self.assertEqual(rebuilt_stats.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
-            self.assertEqual(PARSER_SCHEMA_VERSION, 20)
+            self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 21)
 
             # Check artifacts present
             for art in ["elements.jsonl", "hierarchy.jsonl", "bibtex.jsonl"]:
@@ -265,7 +265,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
         if not schema18_dir.is_dir():
             self.skipTest("Schema 18 cache directory not present")
 
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "out"
             out_dir.mkdir()
             pub_dir = out_dir / "2606-15736"
@@ -281,7 +281,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
             self.assertEqual(res1["status"], "ok", "Schema 18 cache must be rebuilt under Schema 20")
             rebuilt_stats = json.loads(stats_file.read_text(encoding="utf-8"))
             self.assertEqual(rebuilt_stats.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
-            self.assertEqual(PARSER_SCHEMA_VERSION, 20)
+            self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 21)
 
             # 2. Subsequent run without modifications: skips
             res2 = process_paper(str(paper_raw), str(out_dir), force=False)
@@ -301,7 +301,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
         if not schema19_dir.is_dir():
             self.skipTest("Schema 19 cache directory not present")
 
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "out"
             out_dir.mkdir()
             pub_dir = out_dir / "2606-15736"
@@ -317,7 +317,7 @@ class TestCacheMigrationSchemas171819To20(unittest.TestCase):
             self.assertEqual(res1["status"], "ok", "Schema 19 cache must be rebuilt under Schema 20")
             rebuilt_stats = json.loads(stats_file.read_text(encoding="utf-8"))
             self.assertEqual(rebuilt_stats.get("parser_schema_version"), PARSER_SCHEMA_VERSION)
-            self.assertEqual(PARSER_SCHEMA_VERSION, 20)
+            self.assertGreaterEqual(PARSER_SCHEMA_VERSION, 21)
 
             # 2. Subsequent run without modifications: skips
             res2 = process_paper(str(paper_raw), str(out_dir), force=False)

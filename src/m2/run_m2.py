@@ -29,7 +29,7 @@ from .hierarchy import build_tree
 from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
-PARSER_SCHEMA_VERSION = 20
+PARSER_SCHEMA_VERSION = 21
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -710,6 +710,7 @@ def process_paper(
                 and marker_consistent
             ):
                 unresolved = previous.get("unresolved_citation_keys") or {}
+                unresolved_nocite = previous.get("unresolved_nocite_keys") or {}
                 v_status = {str(k): v for k, v in (previous.get("version_status") or {}).items()}
                 return {
                     "arxiv_id": arxiv_id,
@@ -735,6 +736,7 @@ def process_paper(
                         if isinstance(unresolved, dict)
                         else int(unresolved)
                     ),
+                    "unresolved_nocite_keys": sum(len(keys) for keys in unresolved_nocite.values()),
                 }
             else:
                 (publication_dir / "_SUCCESS").unlink(missing_ok=True)
@@ -749,6 +751,8 @@ def process_paper(
     gather_module, normalize_module, bib_module, macros_module = _load_tv2_modules()
     gathered: dict[int, Any] = {}
     entries_by_version: dict[int, Any] = {}
+    raw_bib_texts: dict[int, str] = {}
+    version_dirs: dict[int, Path] = {}
     version_status: dict[int, str] = {}
     gather_stats: dict[str, Any] = {}
 
@@ -796,10 +800,27 @@ def process_paper(
             result.text = adapt_harvmac_text(result.text)
 
         gathered[version] = result
-        entries_by_version[version] = bib_module.extract(version_dir, raw_for_bib)
+        raw_bib_texts[version] = raw_for_bib
+        version_dirs[version] = version_dir
         version_status[version] = "gathered"
 
-    unified_entries, rename_maps = bib_module.dedup(entries_by_version)
+    publication_cite_keys = {
+        key for text in raw_bib_texts.values() for key in normalize_module.cite_keys(text)
+    }
+    for version, text in raw_bib_texts.items():
+        entries_by_version[version] = bib_module.extract(
+            version_dirs[version], text, extra_citation_keys=publication_cite_keys
+        )
+
+    unified_entries, rename_maps, bibtex_conflicts = bib_module.dedup(
+        entries_by_version, return_conflicts=True
+    )
+    conflicted_keys_by_version: dict[int, set[str]] = {}
+    for item in bibtex_conflicts:
+        v = item.get("version")
+        k = item.get("citation_key")
+        if v is not None and k is not None:
+            conflicted_keys_by_version.setdefault(v, set()).add(k)
     if isinstance(unified_entries, dict):
         unified_entries = list(unified_entries.values())
 
@@ -814,6 +835,8 @@ def process_paper(
     }
     cite_keys = getattr(normalize_module, "cite_keys", None)
     unresolved_citation_keys: dict[str, list[str]] = {}
+    unresolved_nocite_keys: dict[str, list[str]] = {}
+    nocite_keys = getattr(normalize_module, "nocite_keys", None)
     store = PublicationStore(arxiv_id)
 
     for spec in specs:
@@ -823,6 +846,16 @@ def process_paper(
             continue
         result = gathered[version]
         tree = build_tree(result.text, normalize_module.split_sentences)
+        if callable(nocite_keys):
+            requested = {
+                key
+                for node, _ in tree.walk()
+                if not getattr(node, "is_literal", False)
+                for key in nocite_keys(node.content)
+            }
+            missing_nocite = sorted(requested - unified_keys)
+            if missing_nocite:
+                unresolved_nocite_keys[f"v{version}"] = missing_nocite
         _normalize_tree(tree, normalize_module, _rename_map_for_version(rename_maps, version))
 
         semantic_count = sum(
@@ -847,6 +880,7 @@ def process_paper(
             }
             continue
 
+        cited: set[str] = set()
         missing: list[str] = []
         if callable(cite_keys):
             cited = {
@@ -874,7 +908,8 @@ def process_paper(
         }
 
         has_correctness_issues = _has_correctness_issues(getattr(result, "diagnostics", []))
-        if missing or has_correctness_issues:
+        has_cited_conflicts = bool(cited.intersection(conflicted_keys_by_version.get(version, set())))
+        if missing or has_correctness_issues or has_cited_conflicts:
             version_status[version] = "partial"
         else:
             version_status[version] = "parsed"
@@ -918,7 +953,9 @@ def process_paper(
             "bibtex_entries_before_dedup": entries_before_dedup,
             "bibtex_entries_after_dedup": len(bibtex_rows),
             "bibtex_source_counts_before_dedup": bibtex_source_counts,
+            "bibtex_conflicts": bibtex_conflicts,
             "unresolved_citation_keys": unresolved_citation_keys,
+            "unresolved_nocite_keys": unresolved_nocite_keys,
         },
     )
     return {
@@ -939,6 +976,7 @@ def process_paper(
         "unresolved_citation_keys": sum(
             len(keys) for keys in unresolved_citation_keys.values()
         ),
+        "unresolved_nocite_keys": sum(len(keys) for keys in unresolved_nocite_keys.values()),
     }
 
 
@@ -1438,6 +1476,9 @@ def run(args: argparse.Namespace) -> int:
         ),
         "unresolved_citation_keys": sum(
             row.get("unresolved_citation_keys", 0) for row in completed
+        ),
+        "unresolved_nocite_keys": sum(
+            row.get("unresolved_nocite_keys", 0) for row in completed
         ),
         "paper_stats_file": "paper_stats.jsonl",
         "paper_stats_records": paper_stats_records,

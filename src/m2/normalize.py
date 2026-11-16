@@ -412,6 +412,7 @@ FORMATTING_SWITCHES = (
 # Commands removed together with their arguments: (name, optional args, mandatory args).
 REMOVED_WITH_ARGUMENTS = (
     ("label", 0, 1), ("vspace", 0, 1), ("hspace", 0, 1), ("addvspace", 0, 1),
+    ("nocite", 0, 1),
     ("setlength", 0, 2), ("addtolength", 0, 2), ("cmidrule", 1, 1),
     ("cline", 0, 1), ("specialrule", 0, 3), ("rowcolor", 1, 1), ("cellcolor", 1, 1),
     ("arrayrulecolor", 1, 1), ("captionsetup", 1, 1), ("fontsize", 0, 2),
@@ -637,6 +638,7 @@ _CITE_RE = re.compile(
     r"(?P<groups>(?:\s*\{[^{}]*\})+)"
 )
 _CITE_GROUP_RE = re.compile(r"(\s*)\{([^{}]*)\}")
+_NOCITE_RE = re.compile(r"\\nocite(?![A-Za-z@])\s*\{([^{}]*)\}")
 _NOT_CITE_COMMANDS = {
     "citestyle",
     "citeindextrue",
@@ -713,6 +715,22 @@ def cite_keys(text: str) -> list[str]:
                         continue
                     keys.append(k)
     return keys
+
+
+def nocite_keys(text: str) -> list[str]:
+    """Keys requested only for the bibliography, without a printed citation."""
+    if "\\nocite" not in text:
+        return []
+    from .hierarchy import find_code_spans
+
+    spans = find_code_spans(text)
+    return [
+        key.strip()
+        for match in _NOCITE_RE.finditer(text)
+        if not any(start <= match.start() < end for start, end in spans)
+        for key in match.group(1).split(",")
+        if key.strip() and key.strip() != "*"
+    ]
 
 
 def rename_cites(text: str, rename_map: dict[str, str]) -> str:

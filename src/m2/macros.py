@@ -58,9 +58,10 @@ INNER_MATH_ENVIRONMENTS = {
 _DECL_RE = re.compile(
     r"\\(?P<decl>newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?\s*"
     r"(?:\{\s*\\(?P<cname>[A-Za-z@]+)\s*\}|\\(?P<bname>[A-Za-z@]+))"
-    r"|\\def\s*\\(?P<defname>[A-Za-z@]+)(?:#1\s*\\(?P<delcloser>[A-Za-z@]+))?"
+    r"|\\def\s*\\(?P<defname>[A-Za-z@]+)(?:\s*(?P<defarg>#1)(?:\s*\\(?P<delcloser>[A-Za-z@]+))?)?"
 )
 _CMD_RE = re.compile(r"\\(?P<name>[A-Za-z@]+)")
+_EXPLICIT_ENV_RE = re.compile(r"\\(?P<action>begin|end)\s*\{(?P<env>[A-Za-z*]+)\}")
 _QUICK_CANDIDATE_RE = re.compile(
     r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|def)\b"
 )
@@ -156,7 +157,7 @@ def _parse_env_pair(body: str, nargs: int = 0) -> tuple[Any, ...] | None:
                 )
                 valid_suffix = not suffix or (
                     bool(re.fullmatch(r"(?:\\[a-zA-Z]+\s*)+", suffix))
-                    and any(s in suffix for s in ("displaystyle", "textstyle"))
+                    and any(s in suffix for s in ("displaystyle", "textstyle", "nonumber", "notag"))
                 )
                 if valid_prefix and valid_suffix:
                     return "opener", outer, inner
@@ -253,7 +254,7 @@ def _find_matching_closer(
                 target = m_decl.group("cname") or m_decl.group("bname") or m_decl.group("defname")
                 cmd = m_decl.group("decl") or "def"
                 cursor = _skip_space(text, m_decl.end())
-                nargs = 0
+                nargs = 1 if m_decl.group("defarg") else 0
                 while cursor < length and text[cursor] == "[":
                     opt = _read_balanced(text, cursor, "[", "]")
                     if not opt:
@@ -399,6 +400,7 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
     pos = 0
     length = len(text)
     in_doc = False
+    explicit_math_stack: list[str] = []
 
     while pos < length:
         # Check if current pos is an already planned closer matching an earlier opener
@@ -471,7 +473,7 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                 target = decl_target
                 del_closer = decl_del_closer
                 cursor = _skip_space(text, decl_head_end)
-                nargs = 0
+                nargs = 1 if m_decl and m_decl.group("defarg") else 0
                 while cursor < length and text[cursor] == "[":
                     opt = _read_balanced(text, cursor, "[", "]")
                     if not opt:
@@ -558,6 +560,19 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                     scopes.pop()
                 pieces.append("\\endgroup")
                 pos += 9
+                continue
+
+            # A direct math opener may be closed by a declared alias (and vice
+            # versa). Track only explicit active environments, not declarations.
+            explicit_env = _EXPLICIT_ENV_RE.match(text, pos)
+            if in_doc and explicit_env and explicit_env.group("env").lower() in MATH_ENVIRONMENTS:
+                env = explicit_env.group("env").lower()
+                if explicit_env.group("action") == "begin":
+                    explicit_math_stack.append(env)
+                elif explicit_math_stack and explicit_math_stack[-1] == env:
+                    explicit_math_stack.pop()
+                pieces.append(explicit_env.group(0))
+                pos = explicit_env.end()
                 continue
 
             # Command call
@@ -699,6 +714,12 @@ def expand_equation_macros(text: str) -> tuple[str, list[str]]:
                         pos = m_cmd.end()
                         continue
                     elif dtype == "closer":
+                        _, outer, inner = defn
+                        if inner is None and explicit_math_stack and explicit_math_stack[-1] == outer.lower():
+                            explicit_math_stack.pop()
+                            pieces.append(f"\\end{{{outer}}}")
+                            pos = m_cmd.end()
+                            continue
                         diagnostics.append(f"unmatched_math_closer: \\{cname}")
 
                 if cname in _CITE_COMMAND_NAMES:
