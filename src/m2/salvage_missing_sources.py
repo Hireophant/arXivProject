@@ -1,23 +1,44 @@
-"""Targeted salvage utility to recover missing .bbl and .bib files from arXiv.
+"""Targeted salvage utility to recover verified bibliography supplements for arXiv.
 
-This script does NOT modify Milestone 1 core code or crawl artifacts.
-It specifically inspects papers that are not export-ready due to missing
-bibliography files, fetches their source archives from arXiv respecting
-arXiv's 3-second polite rate limit, and extracts .bbl and valid .bib files
-into the corresponding version directories.
+This script never modifies the prepared M1 input snapshot or M1 receipts.
+It identifies unready publications missing bibliography, fetches their original
+source archives from arXiv respecting arXiv's >=3.2-second rate limit, verifies
+the manuscript bytes against M1 receipts, and builds an offline recovery bundle
+with an immutable manifest.json conforming to m2-bibliography-recovery-1.0.
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
 import io
 import json
 import logging
+import os
+import re
+import shutil
 import sys
-import tarfile
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+
+try:
+    from ..parsing.recovery import (
+        archive_members,
+        build_recovery_manifest,
+        load_recovery,
+        verify_manuscript,
+    )
+    from ..parsing.inputs import load_publications
+except ImportError:
+    from parsing.recovery import (
+        archive_members,
+        build_recovery_manifest,
+        load_recovery,
+        verify_manuscript,
+    )
+    from parsing.inputs import load_publications
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,223 +47,340 @@ logging.basicConfig(
 )
 logger = logging.getLogger("salvage_sources")
 
-ARXIV_SRC_URL = "https://export.arxiv.org/src/{arxiv_id}v{version}"
+ARXIV_SRC_URL = "https://export.arxiv.org/src/{key}"
 USER_AGENT = "arXivResearchSalvageBot/1.0 (academic research; mailto:research@arxiv.local)"
-RATE_LIMIT_DELAY = 3.0  # Polite arXiv rate limit in seconds
+RATE_LIMIT_DELAY = 3.2  # Polite arXiv rate limit in seconds
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024  # 128 MB max archive size
+MAX_MEMBER_BYTES = 32 * 1024 * 1024  # 32 MB max single member size
 
 
 def find_missing_bib_papers(
     staged_root: Path,
-    stats_jsonl: Path,
+    stats_jsonl: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Identify papers that are not export-ready and have 0 bib entries."""
-    candidates = []
-    if not stats_jsonl.is_file():
-        logger.error("stats_jsonl not found: %s", stats_jsonl)
-        return []
+    """Identify papers that are not export-ready and lack bibliography entries."""
+    staged_root = Path(staged_root).resolve()
+    candidates: list[dict[str, Any]] = []
 
-    for line in stats_jsonl.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            stat = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+    if stats_jsonl and Path(stats_jsonl).is_file():
+        logger.info("Scanning candidates from stats file: %s", stats_jsonl)
+        for line in Path(stats_jsonl).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                stat = json.loads(line)
+            except json.JSONDecodeError:
+                continue
 
-        if not stat.get("export_ready") and stat.get("bibtex_entries_after_dedup", 0) == 0:
-            arxiv_id = stat.get("arxiv_id")
-            if arxiv_id:
+            if not stat.get("export_ready") and stat.get("bibtex_entries_after_dedup", 0) == 0:
+                arxiv_id = stat.get("arxiv_id")
+                if arxiv_id:
+                    candidates.append({
+                        "arxiv_id": str(arxiv_id),
+                        "versions": [int(k) for k in (stat.get("version_status") or {}).keys()],
+                        "unresolved_cites": sum(
+                            len(v) for v in (stat.get("unresolved_citation_keys") or {}).values()
+                        ),
+                    })
+        return candidates
+
+    logger.info("Scanning candidates directly from corpus: %s", staged_root)
+    pubs = []
+    try:
+        pubs = load_publications(staged_root)
+    except Exception:
+        pubs = []
+
+    if pubs:
+        for pub in pubs:
+            missing_versions = []
+            for ver in pub.versions:
+                if ver.source_status != "tex" or not ver.source_dir:
+                    continue
+                has_bbl_or_bib = any(
+                    p.suffix.lower() in (".bbl", ".bib") for p in ver.source_dir.rglob("*") if p.is_file()
+                )
+                if not has_bbl_or_bib:
+                    missing_versions.append(ver.version)
+            if missing_versions:
+                candidates.append({
+                    "arxiv_id": pub.arxiv_id,
+                    "versions": missing_versions,
+                    "unresolved_cites": 0,
+                })
+    else:
+        for paper_dir in sorted(staged_root.iterdir()):
+            if not paper_dir.is_dir() or paper_dir.name.startswith("."):
+                continue
+            meta_file = paper_dir / "metadata.json"
+            arxiv_id = paper_dir.name
+            if meta_file.is_file():
+                try:
+                    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                    arxiv_id = str(meta.get("arxiv_id") or arxiv_id)
+                except Exception:
+                    pass
+            missing_versions = []
+            sources_dir = paper_dir / "sources"
+            scan_root = sources_dir if sources_dir.is_dir() else paper_dir
+            for vdir in sorted(scan_root.glob("v*")):
+                if vdir.is_dir():
+                    try:
+                        vnum = int(vdir.name[1:])
+                    except ValueError:
+                        continue
+                    has_bbl_or_bib = any(
+                        p.suffix.lower() in (".bbl", ".bib") for p in vdir.rglob("*") if p.is_file()
+                    )
+                    if not has_bbl_or_bib:
+                        missing_versions.append(vnum)
+            if missing_versions:
                 candidates.append({
                     "arxiv_id": arxiv_id,
-                    "versions": [int(k) for k in (stat.get("version_status") or {}).keys()],
-                    "unresolved_cites": sum(len(v) for v in (stat.get("unresolved_citation_keys") or {}).values()),
+                    "versions": missing_versions,
+                    "unresolved_cites": 0,
                 })
     return candidates
 
 
-def fetch_and_extract_bbl(
+def fetch_version_archive(
     arxiv_id: str,
     version: int,
-    target_version_dir: Path,
-) -> list[str]:
-    """Fetch source archive for one version and extract .bbl or missed .bib files.
+    raw_root: Path,
+    cache_dir: Path,
+    max_archive_bytes: int = MAX_ARCHIVE_BYTES,
+) -> dict[str, Any]:
+    """Fetch and verify one original arXiv source archive.
     
-    Includes retry with exponential backoff for HTTP 429/503/temporary network hiccups.
+    Verifies downloaded archive against M1 receipts before saving to cache.
+    Never modifies raw_root or staged inputs.
     """
+    raw_root = Path(raw_root).resolve()
+    cache_dir = Path(cache_dir).resolve()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
     dotted_id = arxiv_id.replace("-", ".")
-    url = ARXIV_SRC_URL.format(arxiv_id=dotted_id, version=version)
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    key = f"{dotted_id}v{version}"
+    target = cache_dir / f"{key}.source"
+
+    # Find M1 receipt
+    norm_id = dotted_id
+    receipt_file = raw_root / norm_id / "sources" / f".v{version}.receipt.json"
+    if not receipt_file.is_file():
+        receipt_file = raw_root / norm_id.replace(".", "-") / "sources" / f".v{version}.receipt.json"
+    if not receipt_file.is_file():
+        receipt_file = raw_root / norm_id / f".v{version}.receipt.json"
+    if not receipt_file.is_file():
+        receipt_file = raw_root / norm_id.replace(".", "-") / f".v{version}.receipt.json"
+
+    if not receipt_file.is_file():
+        return {"key": key, "status": "receipt_not_found", "error": f"Receipt missing: {receipt_file}"}
+
+    try:
+        receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+        source_hashes = receipt["files_sha256"]
+        source_paths = receipt.get("result", {}).get("source_paths")
+        fingerprint = hashlib.sha256(
+            json.dumps(dict(status="success", files=source_hashes),
+                       ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
+        ).hexdigest()
+    except Exception as exc:
+        return {"key": key, "status": "invalid_receipt", "error": str(exc)}
+
+    # If already cached and valid, reuse
+    if target.is_file():
+        try:
+            cached_data = target.read_bytes()
+            members = archive_members(cached_data)
+            verify_manuscript(members, source_hashes, fingerprint, source_paths)
+            return {"key": key, "status": "verified_cached", "bytes": len(cached_data)}
+        except Exception as exc:
+            logger.warning("[%s] Cached archive failed verification: %s. Re-fetching...", key, exc)
+            target.unlink(missing_ok=True)
+
+    url = ARXIV_SRC_URL.format(key=key)
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept-Encoding": "identity",
+        },
+    )
 
     data: bytes | None = None
     for attempt in range(1, 4):
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                data = resp.read()
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                content_length = resp.headers.get("Content-Length")
+                if content_length and int(content_length) > max_archive_bytes:
+                    return {"key": key, "status": "archive_too_large", "bytes": int(content_length)}
+
+                chunks = []
+                total = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_archive_bytes:
+                        return {"key": key, "status": "archive_too_large", "bytes": total}
+                    chunks.append(chunk)
+                data = b"".join(chunks)
                 break
         except urllib.error.HTTPError as exc:
             if exc.code in (429, 503):
                 wait = 15 * attempt
-                logger.warning("[%s v%d] Rate limit / server busy (%d). Backing off %ds...", arxiv_id, version, exc.code, wait)
+                logger.warning("[%s] HTTP %d. Backing off %ds...", key, exc.code, wait)
                 time.sleep(wait)
             elif exc.code == 404:
-                logger.info("[%s v%d] Source not found on arXiv (HTTP 404).", arxiv_id, version)
-                return []
+                return {"key": key, "status": "not_found_404", "error": "HTTP 404 on arXiv"}
             else:
-                logger.warning("[%s v%d] HTTP %d: %s", arxiv_id, version, exc.code, exc.reason)
-                return []
+                return {"key": key, "status": f"http_error_{exc.code}", "error": str(exc)}
         except Exception as exc:
             if attempt < 3:
                 time.sleep(5 * attempt)
             else:
-                logger.warning("[%s v%d] Network error after retries: %s", arxiv_id, version, exc)
-                return []
+                return {"key": key, "status": "network_error", "error": str(exc)}
 
     if not data:
-        return []
+        return {"key": key, "status": "empty_download", "error": "No data received"}
 
-    recovered_files = []
     try:
-        with tarfile.open(fileobj=io.BytesIO(data)) as tf:
-            for member in tf.getmembers():
-                if not member.isreg():
-                    continue
-                lower_name = member.name.lower()
-                suffix = Path(lower_name).suffix
-                if suffix in (".bbl", ".bib"):
-                    # Preserve relative path structure inside version directory
-                    safe_rel = Path(member.name)
-                    # Avoid absolute or path-traversal names
-                    safe_parts = [p for p in safe_rel.parts if p not in ("..", "/", "\\") and not p.startswith(".")]
-                    if not safe_parts:
-                        safe_parts = [safe_rel.name]
-                    dest = target_version_dir.joinpath(*safe_parts)
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-
-                    if not dest.exists():
-                        f = tf.extractfile(member)
-                        if f is not None:
-                            content = f.read()
-                            dest.write_bytes(content)
-                            recovered_files.append(str(dest.relative_to(target_version_dir)))
-                            logger.info(
-                                "[%s v%d] Recovered %s (%d bytes)",
-                                arxiv_id,
-                                version,
-                                dest.name,
-                                len(content),
-                            )
+        members = archive_members(data)
+        verify_manuscript(members, source_hashes, fingerprint, source_paths)
     except Exception as exc:
-        logger.debug("[%s v%d] Not a tar archive or extract error: %s", arxiv_id, version, exc)
+        return {"key": key, "status": "verification_failed", "error": str(exc)}
 
-    return recovered_files
+    # Write verified archive safely
+    part_target = target.with_suffix(".part")
+    part_target.write_bytes(data)
+    part_target.replace(target)
+    return {"key": key, "status": "verified", "bytes": len(data)}
 
 
 def run_salvage(
-    staged_root: Path,
-    stats_jsonl: Path,
-    output_dir: Path | None = None,
+    raw_root: Path,
+    output_bundle: Path,
+    cache_dir: Path | None = None,
+    stats_jsonl: Path | None = None,
     limit: int | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Execute salvage process for unready papers missing bibliography."""
-    candidates = find_missing_bib_papers(staged_root, stats_jsonl)
-    logger.info("Found %d papers missing bibliography", len(candidates))
-    if limit is not None and limit > 0:
-        candidates = candidates[:limit]
-        logger.info("Limiting salvage run to %d papers", limit)
+    """Execute verified bibliography salvage and generate offline recovery bundle."""
+    raw_root = Path(raw_root).resolve()
+    output_bundle = Path(output_bundle).resolve()
+    if cache_dir is None:
+        cache_dir = output_bundle.parent / "source_cache"
+    cache_dir = Path(cache_dir).resolve()
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
-    checkpoint_file = staged_root.parent / "salvage_bbl_checkpoint.json"
-    done_ids: set[str] = set()
+    candidates = find_missing_bib_papers(raw_root, stats_jsonl)
+    logger.info("Found %d candidate papers missing bibliography", len(candidates))
+
+    checkpoint_file = cache_dir / "salvage_checkpoint.json"
+    checkpoint: dict[str, str] = {}
     if checkpoint_file.is_file():
         try:
-            done_ids = set(json.loads(checkpoint_file.read_text(encoding="utf-8")))
+            checkpoint = json.loads(checkpoint_file.read_text(encoding="utf-8"))
         except Exception:
-            pass
+            checkpoint = {}
 
-    recovered_count = 0
+    completed_versions = 0
+    attempted_versions = 0
     results: list[dict[str, Any]] = []
 
     for idx, cand in enumerate(candidates, 1):
         arxiv_id = cand["arxiv_id"]
-        if arxiv_id in done_ids:
-            logger.info("[%d/%d] Skipping %s (already in checkpoint)", idx, len(candidates), arxiv_id)
-            continue
-
-        paper_dir = staged_root / arxiv_id
-        if not paper_dir.is_dir():
-            logger.warning("[%d/%d] Directory not found for %s", idx, len(candidates), arxiv_id)
-            continue
-
-        paper_recovered = 0
         for version in cand["versions"]:
-            vdir = paper_dir / f"v{version}"
-            if not vdir.is_dir():
-                vdir = paper_dir / "sources" / f"v{version}"
-            if not vdir.is_dir():
+            key = f"{arxiv_id.replace('-', '.')}v{version}"
+            prev_status = checkpoint.get(key)
+            if prev_status in ("verified", "verified_cached"):
+                logger.debug("[%s] Already verified in checkpoint", key)
+                continue
+            if prev_status == "not_found_404":
+                logger.debug("[%s] Previous attempt was 404, skipping", key)
                 continue
 
-            has_bib = any(p.suffix.lower() in (".bbl", ".bib") for p in vdir.rglob("*") if p.is_file())
-            if has_bib:
-                continue
+            if limit is not None and attempted_versions >= limit:
+                logger.info("Reached limit of %d versions. Stopping fetch loop.", limit)
+                break
 
             if dry_run:
-                logger.info("[DRY RUN] Would fetch arXiv source for %s v%d", arxiv_id, version)
+                logger.info("[DRY RUN] Would fetch and verify %s", key)
+                attempted_versions += 1
                 continue
 
-            files = fetch_and_extract_bbl(arxiv_id, version, vdir)
-            if files:
-                paper_recovered += len(files)
+            logger.info("[%d/%d] Fetching %s...", idx, len(candidates), key)
+            attempted_versions += 1
+            res = fetch_version_archive(arxiv_id, version, raw_root, cache_dir)
+            checkpoint[key] = res["status"]
+            checkpoint_file.write_text(json.dumps(checkpoint, indent=2, sort_keys=True), encoding="utf-8")
+            results.append(res)
+
+            if res["status"] in ("verified", "verified_cached"):
+                completed_versions += 1
+                logger.info("--> %s: %s (%d bytes)", key, res["status"], res.get("bytes", 0))
+            else:
+                logger.warning("--> %s: %s (%s)", key, res["status"], res.get("error", ""))
+
             time.sleep(RATE_LIMIT_DELAY)
 
-        if paper_recovered > 0:
-            recovered_count += 1
-            logger.info("--> %s: Recovered %d files", arxiv_id, paper_recovered)
+        if limit is not None and attempted_versions >= limit:
+            break
 
-        done_ids.add(arxiv_id)
-        if not dry_run:
-            checkpoint_file.write_text(json.dumps(sorted(done_ids)), encoding="utf-8")
+    # Build or update offline recovery manifest
+    manifest_path: Path | None = None
+    if not dry_run and any(cache_dir.glob("*.source")):
+        logger.info("Building offline recovery bundle at: %s", output_bundle)
+        temp_bundle = output_bundle.parent / f".tmp_{output_bundle.name}_{int(time.time())}"
+        try:
+            manifest_path = build_recovery_manifest(raw_root, cache_dir, temp_bundle)
+            if output_bundle.exists():
+                shutil.rmtree(output_bundle)
+            temp_bundle.rename(output_bundle)
+            manifest_path = output_bundle / "manifest.json"
+            logger.info("Verified recovery manifest created: %s", manifest_path)
+        except Exception as exc:
+            logger.error("Failed building recovery manifest: %s", exc)
+            if temp_bundle.exists():
+                shutil.rmtree(temp_bundle, ignore_errors=True)
 
-        results.append({"arxiv_id": arxiv_id, "recovered": paper_recovered})
-
-    logger.info("Salvage completed. Recovered bibliography for %d/%d papers", recovered_count, len(candidates))
-    return {
-        "total_candidates": len(candidates),
-        "papers_with_recovered_files": recovered_count,
-        "results": results,
+    summary = {
+        "candidate_papers": len(candidates),
+        "versions_attempted": attempted_versions,
+        "versions_verified": completed_versions,
+        "cache_dir": str(cache_dir),
+        "output_bundle": str(output_bundle),
+        "manifest_path": str(manifest_path) if manifest_path else None,
     }
+    return summary
 
 
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description="Salvage missing .bbl/.bib files from arXiv.")
-    parser.add_argument(
-        "--staged-dir",
-        type=Path,
-        default=Path("data/milestone2-dev/nguyen/staged_raw_full"),
-        help="Path to staged raw directory",
-    )
-    parser.add_argument(
-        "--stats-file",
-        type=Path,
-        default=Path("data/milestone2-dev/nguyen/test_tmp/schema21_full_salvage_final_20261116/paper_stats.jsonl"),
-        help="Path to paper_stats.jsonl",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=Path("data/milestone2-dev/nguyen/test_tmp/schema21_full_salvage_final_20261116"),
-        help="Path to parser output directory",
-    )
-    parser.add_argument("--limit", type=int, default=None, help="Limit number of papers to process")
-    parser.add_argument("--dry-run", action="store_true", help="Dry run without downloading or writing files")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--raw", "--staged-dir", dest="raw_dir", required=True, type=Path,
+                        help="Path to prepared raw corpus root")
+    parser.add_argument("--output", "--output-bundle", dest="output_bundle", required=True, type=Path,
+                        help="Path to output recovery bundle directory")
+    parser.add_argument("--cache", "--cache-dir", dest="cache_dir", type=Path, default=None,
+                        help="Path to cache directory for .source archives")
+    parser.add_argument("--stats-file", type=Path, default=None,
+                        help="Path to paper_stats.jsonl to filter candidates")
+    parser.add_argument("--limit", type=int, default=None, help="Limit number of versions to fetch")
+    parser.add_argument("--dry-run", action="store_true", help="Dry run without downloading")
     args = parser.parse_args()
 
-    run_salvage(
-        staged_root=args.staged_dir,
+    summary = run_salvage(
+        raw_root=args.raw_dir,
+        output_bundle=args.output_bundle,
+        cache_dir=args.cache_dir,
         stats_jsonl=args.stats_file,
-        output_dir=args.output_dir,
         limit=args.limit,
         dry_run=args.dry_run,
     )
+    print(json.dumps(summary, indent=2))
+    return 0
 
+
+if __name__ == "__main__":
+    raise SystemExit(main())

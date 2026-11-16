@@ -1676,7 +1676,12 @@ def resolve_bibtex_case_aliases(raw_bib: str, cited_keys: set[str]) -> str:
     return raw_bib
 
 
-def extract(version_dir: str | Path, text: str, extra_citation_keys: set[str] | None = None) -> list[Entry]:
+def extract(
+    version_dir: str | Path,
+    text: str,
+    extra_citation_keys: set[str] | None = None,
+    recovery_bbls: list[tuple[str, str]] | None = None,
+) -> list[Entry]:
     """Return the bibliography of one version.
 
     ``text`` is the flattened compilation text from ``gather.flatten``. Entries
@@ -1817,6 +1822,19 @@ def extract(version_dir: str | Path, text: str, extra_citation_keys: set[str] | 
                     if entry.citation_key not in seen:
                         entries.append(entry)
                         seen.add(entry.citation_key)
+            if recovery_bbls:
+                for member_name, bbl_text in recovery_bbls:
+                    for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                        if entry.citation_key not in seen:
+                            entries.append(entry)
+                            seen.add(entry.citation_key)
+        elif recovery_bbls and (cited - seen):
+            # If cited keys are missing from resolved .bib files, check recovery .bbl
+            for member_name, bbl_text in recovery_bbls:
+                for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                    if entry.citation_key in (cited - seen) and entry.citation_key not in seen:
+                        entries.append(entry)
+                        seen.add(entry.citation_key)
     elif not entries:
         # No explicit bibliography command, but .bbl may be shipped
         for path in sorted(version_dir.rglob("*.bbl")):
@@ -1825,6 +1843,12 @@ def extract(version_dir: str | Path, text: str, extra_citation_keys: set[str] | 
                 if entry.citation_key not in seen:
                     entries.append(entry)
                     seen.add(entry.citation_key)
+        if recovery_bbls:
+            for member_name, bbl_text in recovery_bbls:
+                for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                    if entry.citation_key not in seen:
+                        entries.append(entry)
+                        seen.add(entry.citation_key)
     return entries
 
 

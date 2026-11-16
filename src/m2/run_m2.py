@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import importlib
 import json
+import logging
 import os
 import platform
 import re
@@ -30,6 +31,7 @@ from .models import Node
 from .store import PublicationStore, normalize_arxiv_id
 
 PARSER_SCHEMA_VERSION = 21
+logger = logging.getLogger("m2")
 BIBTEX_COLUMNS = (
     "arxiv_id",
     "citation_key",
@@ -668,6 +670,7 @@ def process_paper(
     paper_dir_text: str,
     output_root_text: str,
     force: bool = False,
+    recovery_manifest: str | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     paper_dir = Path(paper_dir_text)
@@ -675,6 +678,21 @@ def process_paper(
     arxiv_id, specs = load_version_specs(paper_dir)
     publication_dir = output_root / arxiv_id
     source_fingerprint = _compute_source_fingerprint(paper_dir, specs)
+
+    recovery_store = None
+    if recovery_manifest:
+        try:
+            from ..parsing.recovery import load_recovery
+        except ImportError:
+            from parsing.recovery import load_recovery
+        try:
+            manifest_p = Path(recovery_manifest)
+            if manifest_p.is_dir():
+                manifest_p = manifest_p / "manifest.json"
+            if manifest_p.is_file():
+                recovery_store = load_recovery(manifest_p)
+        except Exception as exc:
+            logger.debug("Failed to load recovery store: %s", exc)
 
     if (publication_dir / "_SUCCESS").is_file() and not force:
         previous: dict[str, Any] | None = None
@@ -701,7 +719,10 @@ def process_paper(
 
             artifacts_valid, artifact_err = _validate_publication_artifacts(publication_dir, previous)
 
-            if (
+            if recovery_manifest and not recorded_export:
+                # Do not skip unready publications when recovery manifest is provided
+                pass
+            elif (
                 artifacts_exist
                 and artifacts_valid
                 and schema_ok
@@ -808,8 +829,51 @@ def process_paper(
         key for text in raw_bib_texts.values() for key in normalize_module.cite_keys(text)
     }
     for version, text in raw_bib_texts.items():
+        rec_bbls: list[tuple[str, str]] | None = None
+        if recovery_store is not None:
+            v_receipt_file = paper_dir / "sources" / f".v{version}.receipt.json"
+            if not v_receipt_file.is_file():
+                v_receipt_file = paper_dir / f".v{version}.receipt.json"
+            source_fp = None
+            if v_receipt_file.is_file():
+                try:
+                    r_data = json.loads(v_receipt_file.read_text(encoding="utf-8"))
+                    f_hashes = r_data.get("files_sha256", {})
+                    source_fp = hashlib.sha256(
+                        json.dumps(dict(status="success", files=f_hashes), ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
+                    ).hexdigest()
+                except Exception:
+                    source_fp = None
+
+            from types import SimpleNamespace
+            v_ref = SimpleNamespace(
+                arxiv_id=arxiv_id.replace("-", "."),
+                version=version,
+                source_fingerprint=source_fp,
+                source_status="tex",
+            )
+            try:
+                rec_list = recovery_store.bibliographies(v_ref, root=None, allow_root=True)
+                if not rec_list:
+                    entry = recovery_store.entry_for(v_ref)
+                    if entry:
+                        found_artifacts = []
+                        for art in entry.get("artifacts", []):
+                            if art.get("role", "bibliography") == "bibliography":
+                                art_path = recovery_store.path.parent / art["path"]
+                                if art_path.is_file():
+                                    found_artifacts.append((art["member"], art_path.read_text(encoding="utf-8", errors="replace")))
+                        rec_bbls = found_artifacts if found_artifacts else None
+                else:
+                    rec_bbls = [(m, t) for m, t, _ in rec_list]
+            except Exception as exc:
+                logger.debug("Recovery query error for %s v%d: %s", arxiv_id, version, exc)
+
         entries_by_version[version] = bib_module.extract(
-            version_dirs[version], text, extra_citation_keys=publication_cite_keys
+            version_dirs[version],
+            text,
+            extra_citation_keys=publication_cite_keys,
+            recovery_bbls=rec_bbls,
         )
 
     unified_entries, rename_maps, bibtex_conflicts = bib_module.dedup(
@@ -1077,6 +1141,22 @@ def export_parquet_tables(
     element_id_field = pa.field("element_id", string, nullable=False)
 
     schemas = {
+        "papers": pa.schema([
+            arxiv_id_field,
+            ("title", string),
+            ("authors", strings),
+            ("submission_date", string),
+            ("revised_dates", strings),
+            ("venue", string),
+        ]),
+        "references": pa.schema([
+            arxiv_id_field,
+            pa.field("ref_arxiv_id", string, nullable=False),
+            ("ref_title", string),
+            ("ref_authors", strings),
+            ("ref_submission_date", string),
+            ("ref_s2_id", string),
+        ]),
         "elements": pa.schema([
             element_id_field,
             arxiv_id_field,
@@ -1121,13 +1201,63 @@ def export_parquet_tables(
             shard_ids = target_ids[start:start + shard_size]
             rows: list[dict[str, Any]] = []
             for cid in shard_ids:
-                jsonl_file = output_root / cid / f"{table_name}.jsonl"
-                if not jsonl_file.is_file():
-                    continue
-                with jsonl_file.open("r", encoding="utf-8") as f:
-                    for line in f:
-                        if line.strip():
-                            rows.append(json.loads(line))
+                if table_name == "papers":
+                    if input_root:
+                        paper_dir = input_root / cid
+                        if not paper_dir.is_dir():
+                            paper_dir = input_root / cid.replace(".", "-")
+                        meta_file = paper_dir / "metadata.json"
+                        if meta_file.is_file():
+                            try:
+                                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                                rows.append({
+                                    "arxiv_id": str(meta.get("arxiv_id") or cid).replace("-", "."),
+                                    "title": meta.get("title") or "",
+                                    "authors": meta.get("authors") or [],
+                                    "submission_date": meta.get("submission_date") or "",
+                                    "revised_dates": meta.get("revised_dates") or [],
+                                    "venue": meta.get("venue") or "",
+                                })
+                            except Exception:
+                                pass
+                elif table_name == "references":
+                    if input_root:
+                        paper_dir = input_root / cid
+                        if not paper_dir.is_dir():
+                            paper_dir = input_root / cid.replace(".", "-")
+                        meta_file = paper_dir / "metadata.json"
+                        aid = cid.replace("-", ".")
+                        if meta_file.is_file():
+                            try:
+                                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                                aid = str(meta.get("arxiv_id") or cid).replace("-", ".")
+                            except Exception:
+                                pass
+                        ref_file = paper_dir / "reference_result.json"
+                        if not ref_file.is_file():
+                            ref_file = paper_dir / "references.json"
+                        if ref_file.is_file():
+                            try:
+                                ref_data = json.loads(ref_file.read_text(encoding="utf-8"))
+                                for ref_key, item in sorted((ref_data.get("references") or {}).items()):
+                                    ref_aid = ref_key if "/" in ref_key else ref_key.replace("-", ".")
+                                    rows.append({
+                                        "arxiv_id": aid,
+                                        "ref_arxiv_id": ref_aid,
+                                        "ref_title": item.get("title") or "",
+                                        "ref_authors": item.get("authors") or [],
+                                        "ref_submission_date": item.get("submission_date") or "",
+                                        "ref_s2_id": item.get("semantic_scholar_id") or "",
+                                    })
+                            except Exception:
+                                pass
+                else:
+                    jsonl_file = output_root / cid / f"{table_name}.jsonl"
+                    if jsonl_file.is_file():
+                        with jsonl_file.open("r", encoding="utf-8") as f:
+                            for line in f:
+                                if line.strip():
+                                    rows.append(json.loads(line))
 
             part_file = table_dir / f"part-{shard_idx:05d}.parquet"
             if rows:
@@ -1183,6 +1313,15 @@ def run(args: argparse.Namespace) -> int:
     papers = all_papers[: args.limit] if args.limit is not None else all_papers
     versions_requested = sum(len(load_version_specs(paper)[1]) for paper in papers)
 
+    recovery_manifest_str: str | None = None
+    if getattr(args, "recovery", None):
+        rec_path = Path(args.recovery).resolve()
+        if rec_path.is_dir():
+            rec_path = rec_path / "manifest.json"
+        if not rec_path.is_file():
+            raise FileNotFoundError(f"Recovery manifest not found: {rec_path}")
+        recovery_manifest_str = str(rec_path)
+
     started = time.perf_counter()
     memory = MemorySampler()
     memory.start()
@@ -1194,7 +1333,12 @@ def run(args: argparse.Namespace) -> int:
         if workers == 1:
             for index, paper in enumerate(papers, start=1):
                 try:
-                    result = process_paper(str(paper), str(output_root), args.force)
+                    result = process_paper(
+                        str(paper),
+                        str(output_root),
+                        args.force,
+                        recovery_manifest=recovery_manifest_str,
+                    )
                     results.append(result)
                     print(f"[{index}/{len(papers)}] {result['arxiv_id']}: {result['status']}")
                 except Exception as error:
@@ -1208,7 +1352,13 @@ def run(args: argparse.Namespace) -> int:
         else:
             with ProcessPoolExecutor(max_workers=workers) as executor:
                 futures = {
-                    executor.submit(process_paper, str(paper), str(output_root), args.force): paper
+                    executor.submit(
+                        process_paper,
+                        str(paper),
+                        str(output_root),
+                        args.force,
+                        recovery_manifest_str,
+                    ): paper
                     for paper in papers
                 }
                 for index, future in enumerate(as_completed(futures), start=1):
@@ -1563,7 +1713,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--parquet",
         action="store_true",
-        help="Export Parquet tables (elements, hierarchy, bibtex) after parsing",
+        help="Export Parquet tables (papers, references, elements, hierarchy, bibtex) after parsing",
+    )
+    parser.add_argument(
+        "--recovery",
+        type=Path,
+        default=None,
+        help="Path to verified recovery bundle directory or manifest.json",
     )
     parser.add_argument(
         "--export-mode",
