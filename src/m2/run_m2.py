@@ -722,6 +722,30 @@ def process_paper(
             cached_recovery_digest = previous.get("recovery_manifest_digest")
             recovery_digest_ok = (cached_recovery_digest == current_recovery_digest)
 
+            # Deep-verify that underlying recovery bundle files on disk have not been deleted or tampered with
+            recovery_files_ok = True
+            if recovery_store is not None and cached_recovery_digest is not None:
+                for spec in specs:
+                    v_num = _version_number(spec["version"])
+                    aid_dot = arxiv_id.replace("-", ".")
+                    entry = recovery_store.entries.get(f"{aid_dot}v{v_num}") or recovery_store.entries.get(f"{arxiv_id}v{v_num}")
+                    if entry:
+                        arch_rel = entry.get("archive")
+                        if arch_rel:
+                            arch_file = recovery_store.path.parent / arch_rel
+                            if not arch_file.is_file() or _compute_file_sha256(arch_file) != entry.get("archive_sha256"):
+                                recovery_files_ok = False
+                                break
+                        for art in entry.get("artifacts", []):
+                            art_rel = art.get("path")
+                            if art_rel:
+                                art_file = recovery_store.path.parent / art_rel
+                                if not art_file.is_file() or _compute_file_sha256(art_file) != art.get("sha256"):
+                                    recovery_files_ok = False
+                                    break
+                    if not recovery_files_ok:
+                        break
+
             artifacts_valid, artifact_err = _validate_publication_artifacts(publication_dir, previous)
 
             if (
@@ -732,6 +756,7 @@ def process_paper(
                 and versions_ok
                 and marker_consistent
                 and recovery_digest_ok
+                and recovery_files_ok
             ):
                 unresolved = previous.get("unresolved_citation_keys") or {}
                 unresolved_nocite = previous.get("unresolved_nocite_keys") or {}
@@ -1086,6 +1111,8 @@ def export_parquet_tables(
     destination: Path | None = None,
     shard_size: int = 50,
     export_mode: str = "handoff",
+    run_id: str | None = None,
+    snapshot_id: str | None = None,
 ) -> Path:
     """Publish verified Parquet tables from completed M2 runs.
 
@@ -1096,6 +1123,8 @@ def export_parquet_tables(
         shard_size: Number of publications per Parquet shard.
         export_mode: 'handoff' (default, verified export-ready only for M3) or
                      'working' (all completed publications, for audit review).
+        run_id: Optional M2 run ID (auto-detected from output_root / 'm2_stats.json' if omitted).
+        snapshot_id: Optional snapshot ID (auto-detected from input_root / 'manifest.json' or 'preparation.json').
     """
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -1103,6 +1132,48 @@ def export_parquet_tables(
     output_root = output_root.resolve()
     dest = (destination or (output_root / "tables")).resolve()
     dest.mkdir(parents=True, exist_ok=True)
+
+    prepared_papers: dict[str, Any] = {}
+    if input_root:
+        for fname in ("preparation.json", "manifest.json"):
+            prep_file = input_root / fname
+            if prep_file.is_file():
+                try:
+                    p_data = json.loads(prep_file.read_text(encoding="utf-8"))
+                    if not snapshot_id and p_data.get("snapshot_id"):
+                        snapshot_id = p_data.get("snapshot_id")
+                    if not prepared_papers and isinstance(p_data.get("papers"), dict):
+                        prepared_papers = p_data.get("papers")
+                except Exception:
+                    pass
+
+    if not run_id:
+        stats_f = output_root / "m2_stats.json"
+        if stats_f.is_file():
+            try:
+                run_id = json.loads(stats_f.read_text(encoding="utf-8")).get("run_id")
+            except Exception:
+                pass
+        if not run_id:
+            run_id = f"m2-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
+
+    if not snapshot_id:
+        stats_f = output_root / "m2_stats.json"
+        if stats_f.is_file():
+            try:
+                snapshot_id = json.loads(stats_f.read_text(encoding="utf-8")).get("snapshot_id")
+            except Exception:
+                pass
+        if not snapshot_id:
+            snapshot_id = "snapshot-unknown"
+
+    code_revision = _get_git_info().get("commit") or "unknown"
+    run_status = "success"
+    stats_f = output_root / "m2_stats.json"
+    if stats_f.is_file():
+        run_manifest_sha256 = _compute_file_sha256(stats_f)
+    else:
+        run_manifest_sha256 = hashlib.sha256(b"{}").hexdigest()
 
     completed_ids = sorted([
         p.name for p in output_root.iterdir()
@@ -1241,6 +1312,14 @@ def export_parquet_tables(
                             meta = json.loads(meta_file.read_text(encoding="utf-8"))
                         except Exception as exc:
                             raise ValueError(f"Failed to read metadata.json for {cid}: {exc}")
+
+                        prep_paper = prepared_papers.get(cid) or prepared_papers.get(cid.replace("-", ".")) or prepared_papers.get(cid.replace(".", "-"))
+                        if prep_paper:
+                            prep_meta = prep_paper.get("record", {}).get("metadata") or prep_paper.get("metadata") or {}
+                            if prep_meta and prep_meta.get("arxiv_id"):
+                                if str(prep_meta["arxiv_id"]).replace("-", ".") != str(meta.get("arxiv_id") or cid).replace("-", "."):
+                                    raise ValueError(f"Prepared metadata disagrees with M2 record for {cid}")
+
                         rows.append({
                             "arxiv_id": str(meta.get("arxiv_id") or cid).replace("-", "."),
                             "title": meta.get("title") or "",
@@ -1273,6 +1352,13 @@ def export_parquet_tables(
                                 ref_data = json.loads(ref_file.read_text(encoding="utf-8"))
                             except Exception as exc:
                                 raise ValueError(f"Failed to read reference data for {cid}: {exc}")
+
+                            prep_paper = prepared_papers.get(cid) or prepared_papers.get(cid.replace("-", ".")) or prepared_papers.get(cid.replace(".", "-"))
+                            if prep_paper and isinstance(prep_paper.get("references"), dict):
+                                expected_status = prep_paper["references"].get("status")
+                                if expected_status and ref_data.get("status") and ref_data.get("status") != expected_status:
+                                    raise ValueError(f"M1 reference receipt disagrees with prepared manifest for {cid}")
+
                             for ref_key, item in sorted((ref_data.get("references") or {}).items()):
                                 ref_aid = ref_key if "/" in ref_key else ref_key.replace("-", ".")
                                 rows.append({
@@ -1326,14 +1412,23 @@ def export_parquet_tables(
     manifest = {
         "kind": "m2-handoff-tables-1.0",
         "schema_version": "m2-published-tables-2.0",
+        "run_id": run_id,
+        "snapshot_id": snapshot_id,
+        "code_revision": code_revision,
+        "run_status": run_status,
+        "run_manifest_sha256": run_manifest_sha256,
         "export_mode": export_mode,
+        "publications_expected": len(prepared_papers) if prepared_papers else len(completed_ids),
         "publications_considered": len(completed_ids),
+        "publications_processed": len(completed_ids),
         "publications_included": len(target_ids),
         "publications_export_ready": sum(
             1 for cid in completed_ids if (output_root / cid / "_EXPORT_READY").is_file()
         ),
         "publications_excluded": len(excluded),
         "excluded_publications": excluded,
+        "excluded": excluded,
+        "rows": total_rows,
         "tables": {name: {"rows": total_rows[name]} for name in schemas},
         "files": files_inventory,
     }
@@ -1461,7 +1556,7 @@ def run(args: argparse.Namespace) -> int:
         export_started = time.perf_counter()
         try:
             parquet_dest = export_parquet_tables(
-                output_root, input_root=input_root, export_mode=export_mode
+                output_root, input_root=input_root, export_mode=export_mode, run_id=run_id
             )
             print(f"Parquet tables exported ({export_mode} mode) to: {parquet_dest}")
         except Exception as p_err:

@@ -165,6 +165,12 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
 
             self.assertEqual(manifest.get("kind"), "m2-handoff-tables-1.0")
+            self.assertIn("run_id", manifest)
+            self.assertIn("snapshot_id", manifest)
+            self.assertIn("code_revision", manifest)
+            self.assertIn("run_status", manifest)
+            self.assertIn("run_manifest_sha256", manifest)
+            self.assertIn("rows", manifest)
             self.assertIn("files", manifest)
             self.assertEqual(len(manifest["files"]), 5)
             for f_info in manifest["files"]:
@@ -176,6 +182,7 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
 
             expected_tables = {"papers", "references", "elements", "hierarchy", "bibtex"}
             self.assertEqual(set(manifest["tables"].keys()), expected_tables)
+            self.assertEqual(set(manifest["rows"].keys()), expected_tables)
 
             for table_name in expected_tables:
                 table_dir = dest / table_name
@@ -618,6 +625,97 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             corrupt.write_text("not json", encoding="utf-8")
             with self.assertRaises(Exception):
                 process_paper(str(paper), str(out), recovery_manifest=str(corrupt))
+
+    def test_cache_invalidation_when_recovery_bbl_tampered_or_deleted(self) -> None:
+        """Verify cache refuses to skip if underlying recovery .bbl was tampered or deleted."""
+        import io, tarfile, hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            out = root / "out"
+            bundle = root / "bundle"
+
+            aid = "2602.06666"
+            paper = raw / aid
+            v1 = paper / "sources" / "v1"
+            v1.mkdir(parents=True)
+
+            tex_content = r"\documentclass{article}\begin{document}Ref \cite{K1}.\end{document}"
+            (v1 / "main.tex").write_text(tex_content, encoding="utf-8")
+            tex_sha = hashlib.sha256(tex_content.encode("utf-8")).hexdigest()
+
+            (paper / "sources" / ".v1.receipt.json").write_text(
+                json.dumps({"arxiv_id": aid, "version": 1, "files_sha256": {"main.tex": tex_sha}, "result": {"source_paths": {}}}),
+                encoding="utf-8",
+            )
+            (paper / "metadata.json").write_text(
+                json.dumps({"arxiv_id": aid, "versions": [{"version": "v1", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+
+            bundle.mkdir(parents=True)
+            bbl_dir = bundle / "bibliographies"
+            bbl_dir.mkdir(parents=True)
+            bbl_content = r"\begin{thebibliography}{1}\bibitem{K1} Auth, 2026.\end{thebibliography}"
+            bbl_file = bbl_dir / f"{aid}v1.bbl"
+            bbl_file.write_bytes(bbl_content.encode("utf-8"))
+            bbl_sha = hashlib.sha256(bbl_content.encode("utf-8")).hexdigest()
+
+            arch_dir = bundle / "archives"
+            arch_dir.mkdir(parents=True)
+            arch_buf = io.BytesIO()
+            with tarfile.open(fileobj=arch_buf, mode="w") as tf:
+                info_tex = tarfile.TarInfo(name="main.tex")
+                info_tex.size = len(tex_content.encode("utf-8"))
+                tf.addfile(info_tex, io.BytesIO(tex_content.encode("utf-8")))
+                info_bbl = tarfile.TarInfo(name="main.bbl")
+                info_bbl.size = len(bbl_content.encode("utf-8"))
+                tf.addfile(info_bbl, io.BytesIO(bbl_content.encode("utf-8")))
+            ab = arch_buf.getvalue()
+            (arch_dir / f"{aid}v1.source").write_bytes(ab)
+            arch_sha = hashlib.sha256(ab).hexdigest()
+            fp = hashlib.sha256(
+                json.dumps(dict(status="success", files={"main.tex": tex_sha}), ensure_ascii=False, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+
+            m_data = {
+                "kind": "m2-bibliography-recovery-1.0",
+                "entries": {
+                    f"{aid}v1": {
+                        "source_url": f"https://export.arxiv.org/src/{aid}v1",
+                        "source_fingerprint": fp,
+                        "source_hashes": {"main.tex": tex_sha},
+                        "archive": f"archives/{aid}v1.source",
+                        "archive_sha256": arch_sha,
+                        "known_files": ["main.bbl", "main.tex"],
+                        "artifacts": [{"path": f"bibliographies/{aid}v1.bbl", "member": "main.bbl", "sha256": bbl_sha, "role": "bibliography"}],
+                    }
+                },
+            }
+            m_path = bundle / "manifest.json"
+            m_path.write_bytes(json.dumps(m_data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode("utf-8"))
+
+            # 1. Run with valid recovery bundle -> ok, export_ready
+            r1 = process_paper(str(paper), str(out), recovery_manifest=str(m_path))
+            self.assertEqual(r1["status"], "ok")
+            self.assertTrue(r1["export_ready"])
+
+            # 2. Re-run untouched -> skipped
+            r2 = process_paper(str(paper), str(out), recovery_manifest=str(m_path))
+            self.assertEqual(r2["status"], "skipped")
+
+            # 3. Deliberately tamper with the .bbl file on disk (manifest.json remains UNCHANGED!)
+            bbl_file.write_bytes(b"% tampered content\n")
+
+            # 4. Re-run -> cache MUST be invalidated (recovery_files_ok fails), runner does NOT skip!
+            # Since .bbl checksum no longer matches manifest artifact sha256, recovery query raises!
+            with self.assertRaises(ValueError):
+                process_paper(str(paper), str(out), recovery_manifest=str(m_path))
+
+            # 5. Delete the .bbl file entirely -> cache invalidated, raises!
+            bbl_file.unlink()
+            with self.assertRaises(Exception):
+                process_paper(str(paper), str(out), recovery_manifest=str(m_path))
 
 
 if __name__ == "__main__":
