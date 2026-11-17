@@ -130,6 +130,7 @@ class RunConfig:
     model: ModelConfig = field(default_factory=ModelConfig)
     contract_version: str = CONTRACT_VERSION
     random_state: int = 42
+    allow_pilot: bool | None = None
 
 
 @dataclass
