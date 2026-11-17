@@ -26,8 +26,10 @@ from typing import BinaryIO
 from .contracts import ParseConfig, ParsedPublication, ParseRunResult, PublicationInput
 from . import contracts as c
 from .serialization import (_canonical, _hydrate, _loads, _owned_destination, _write_json,
-                            read_publication, read_review_decisions, write_publication, _retry_sharing_violation)
+                            read_publication, read_review_decisions, write_publication, _retry_sharing_violation,
+                            StorageValidationError)
 from .validation import finalize_publication
+from .recovery import load_recovery, _CURRENT as _RECOVERY
 
 _REVIEW: ContextVar[tuple | None] = ContextVar('m2_review',default=None)
 _BACKUP: ContextVar[_BackgroundBackup | None] = ContextVar('m2_backup',default=None)
@@ -42,6 +44,8 @@ def _code_hash() -> str:
         for path in sorted((source_root/package).glob('*.py')):
             digest.update(path.relative_to(source_root).as_posix().encode('utf-8'))
             digest.update(b'\0'); digest.update(path.read_bytes()); digest.update(b'\0')
+    path=source_root/'source_paths.py'
+    digest.update(b'source_paths.py\0');digest.update(path.read_bytes());digest.update(b'\0')
     return digest.hexdigest()
 
 
@@ -149,6 +153,12 @@ def _empty_metrics() -> c.MetricsSummary:
 
 
 def _assert_run_inputs(root: Path, config: ParseConfig, review_sha: str | None, code_sha: str) -> None:
+    recovery=_RECOVERY.get()
+    if recovery is not None:
+        try:recovery.assert_current()
+        except ValueError:
+            _atomic_json(root/'cache-invalid.json',{'reason':'Recovery manifest changed during run'})
+            raise
     current_review = _hash(config.reference_review_path) if config.reference_review_path is not None else None
     if current_review != review_sha or _code_hash() != code_sha:
         _atomic_json(root/'cache-invalid.json',{'reason':'Code/review changed during run; do not resume these checkpoints'})
@@ -217,10 +227,13 @@ def process_publication(publication: PublicationInput, config: ParseConfig) -> P
         decisions = cached_review[2].get(publication.arxiv_id,[])
     else:
         decisions = [d for d in read_review_decisions(config.reference_review_path,snapshot_id=publication.snapshot_id) if d.arxiv_id == publication.arxiv_id]
+    recovery=load_recovery(config.bibliography_recovery_path)
     trees, extractions, macro_contexts = [], [], {}
     for version in sorted(publication.versions,key=lambda v:v.version):
         try:
-            gathered = _stage('gather',lambda:gather_version(version))
+            recovered=recovery.entry_for(version) if recovery is not None and version.source_status=='tex' else None
+            override=recovered.get('root_override') if recovered else None
+            gathered = _stage('gather',lambda:gather_version(version,root_override=override,recovery=recovery) if recovery else gather_version(version))
             macro_context = declarations(gathered.latex)
             tree = _stage('tree',lambda:parse_version(gathered,macro_context=macro_context))
             macro_contexts[version.version] = macro_context
@@ -234,7 +247,7 @@ def process_publication(publication: PublicationInput, config: ParseConfig) -> P
             extraction = c.BibliographyExtraction(arxiv_id=publication.arxiv_id,version=version.version,occurrences=[],diagnostics=[diagnostic])
         else:
             try:
-                extraction = _stage('bibliography',lambda:extract_entries(gathered,tree))
+                extraction = _stage('bibliography',lambda:extract_entries(gathered,tree,recovery=recovery) if recovery else extract_entries(gathered,tree))
                 if extraction.arxiv_id != publication.arxiv_id or extraction.version != version.version: raise ValueError('Bibliography returned wrong version identity')
             except NotImplementedError: raise
             except Exception as exc:
@@ -256,12 +269,17 @@ def checkpoint_signature(publication: PublicationInput, config: ParseConfig) -> 
     Giữ raw review bytes hash và verified decisions provenance để tái lập.
     """
     if not config.code_revision.strip() or config.code_revision == 'unrecorded': raise ValueError('Record actual code revision')
+    recovery=load_recovery(config.bibliography_recovery_path)
+    if recovery:
+        for version in publication.versions:
+            if version.source_status=='tex':recovery.entry_for(version)
     payload = {'contract':c.CONTRACT_VERSION,'schema':c.OUTPUT_SCHEMA_VERSION,'arxiv_id':publication.arxiv_id,
         'snapshot_id':publication.snapshot_id,'preparation_run_id':publication.preparation_run_id,
         'sources':[{'version':v.version,'status':v.source_status,'fingerprint':v.source_fingerprint,
                     'diagnostics':[asdict(d) for d in v.diagnostics]} for v in sorted(publication.versions,key=lambda v:v.version)],
         'normalization_version':config.normalization_version,'strict':config.strict,
         'sample_interval_seconds':config.ram_sample_interval_seconds,
+        'bibliography_recovery_sha256':recovery.digest if recovery else None,
         'code_revision':config.code_revision,'code_sha256':_CODE.get() or _code_hash(),'review_sha256':_review_hash(config)}
     return hashlib.sha256(_canonical(payload).encode('utf-8')).hexdigest()
 
@@ -320,7 +338,7 @@ def run(corpus_root: Path, output_root: Path, config: ParseConfig, *, resume: bo
         normalization_version=config.normalization_version,strict=config.strict,review_sha256=None,status='in_progress',publications=[])
     manifest_path,metrics_path = root/'manifest.json',root/'metrics/run_summary.json'
     diagnostics, summary, seen, io_failed = [],_empty_metrics(),set(),False
-    review_token,code_token = None,None
+    review_token,code_token,recovery_token = None,None,None
     backup = _BACKUP.get()
     def runtime_issue(code: str, message: str, arxiv_id: str = '') -> None:
         issue=c.Diagnostic(arxiv_id=arxiv_id,code=code,severity='error',message=message)
@@ -350,6 +368,10 @@ def run(corpus_root: Path, output_root: Path, config: ParseConfig, *, resume: bo
         review_index = {}
         for decision in decisions: review_index.setdefault(decision.arxiv_id,[]).append(decision)
         review_token = _REVIEW.set((config.reference_review_path,review_sha,review_index,manifest.snapshot_id))
+        recovery=load_recovery(config.bibliography_recovery_path)
+        recovery_token=_RECOVERY.set(recovery)
+        if recovery:
+            _atomic_json(root/'profile/recovery.json',{'sha256':recovery.digest,'manifest':_loads(recovery.path.read_text('utf-8'))})
         code_sha = _code_hash()
         code_token = _CODE.set(code_sha)
         if len({p.arxiv_id for p in publications}) != len(publications):
@@ -410,9 +432,12 @@ def run(corpus_root: Path, output_root: Path, config: ParseConfig, *, resume: bo
                 if parsed.export_ready or not config.strict: record.published_path = record.working_path
                 record.output_sha256 = {p.relative_to(root).as_posix():_hash(p) for p in files}
             except (OSError,ValueError,TypeError) as exc:
-                io_failed = True
+                invalid_output = isinstance(exc,StorageValidationError)
+                if not invalid_output: io_failed = True
                 record.working_path,record.published_path,record.export_ready,record.output_sha256 = None,None,False,{}
-                parsed.diagnostics.append(c.Diagnostic(arxiv_id=publication.arxiv_id,code='OUTPUT_WRITE_FAILED',severity='error',message=str(exc)))
+                parsed.diagnostics.append(c.Diagnostic(arxiv_id=publication.arxiv_id,
+                    code='OUTPUT_VALIDATION_FAILED' if invalid_output else 'OUTPUT_WRITE_FAILED',
+                    severity='error',message=str(exc)))
                 parsed = finalize_publication(parsed)
             profile.append({'stage':'export_readback','wall_seconds':time.perf_counter()-export_started})
             # Audit is a fatal boundary if it cannot be persisted.
@@ -488,6 +513,7 @@ def run(corpus_root: Path, output_root: Path, config: ParseConfig, *, resume: bo
     finally:
         if review_token is not None: _REVIEW.reset(review_token)
         if code_token is not None: _CODE.reset(code_token)
+        if recovery_token is not None: _RECOVERY.reset(recovery_token)
         _release_writer(writer)
 
 

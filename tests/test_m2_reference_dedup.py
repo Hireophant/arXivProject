@@ -55,6 +55,68 @@ class ReferenceDedupTests(unittest.TestCase):
         result = unify_entries(PAPER, extracts(a, b))
         self.assertEqual(len(result.entries), 1)
 
+    def test_identical_initials_merge_but_truncated_author_lists_wait(self):
+        a = occurrence(1, 'a', authors=['H. P. Almeida', 'C. Nascimento'], complete=False)
+        b = occurrence(2, 'b', authors=['H. P. Almeida', 'C. Nascimento'], complete=False)
+        merged = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(merged.entries), 1)
+        self.assertNotIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in merged.diagnostics])
+
+        a = occurrence(1, 'a', authors=['H. P. Almeida', 'et al.'], complete=False)
+        b = occurrence(2, 'b', authors=['H. P. Almeida', 'et al.'], complete=False)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in pending.diagnostics])
+
+        a = occurrence(1, 'a', authors=['H. P. Almeida'], complete=False)
+        b = occurrence(2, 'b', authors=['Henrique Paulo Almeida'], complete=True)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn('REFERENCE_IDENTITY_REVIEW', [d.code for d in pending.diagnostics])
+
+        a = occurrence(1, 'a', authors=['Unknown Author'], complete=False)
+        b = occurrence(2, 'b', authors=['Unknown Author'], complete=False)
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+
+    def test_byte_identical_reference_across_versions_merges_without_parsed_authors(self):
+        a = occurrence(1, "same", authors=[], complete=False)
+        b = occurrence(2, "same", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        merged = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(merged.entries), 1)
+        self.assertNotIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in merged.diagnostics])
+
+        b.raw += " different source"
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in pending.diagnostics])
+
+        a.raw = b.raw = r'\bibitem{same} A. Author et al., "A study", 2020.'
+        pending = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(pending.entries), 2)
+
+    def test_identical_raw_respects_explicit_keep_separate_review(self):
+        a = occurrence(1, "same", authors=[], complete=False)
+        b = occurrence(2, "same", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        review = IdentityDecision(
+            decision_id="keep-raw", arxiv_id=PAPER,
+            occurrence_ids=[a.occurrence_id, b.occurrence_id],
+            source_fingerprints={o.occurrence_id: o.source_fingerprint for o in (a, b)},
+            outcome="keep_separate", rule="human", evidence="Checked distinct contexts",
+            reviewer="Nguyen", input_snapshot_id="snapshot", code_revision="rev")
+        result = unify_entries(PAPER, extracts(a, b), review_decisions=[review])
+        self.assertEqual(len(result.entries), 2)
+
+    def test_identical_raw_does_not_override_conflicting_doi(self):
+        a = occurrence(1, "same", doi="10.1/x", authors=[], complete=False)
+        b = occurrence(2, "same", doi="10.1/y", authors=[], complete=False)
+        a.raw = b.raw = r'\bibitem{same} A. Author, "A study", 2020.'
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+        self.assertEqual({entry.doi for entry in result.entries}, {"10.1/x", "10.1/y"})
+
     def test_three_versions_keep_year_when_last_has_only_doi(self):
         a = occurrence(1, "old", year=2020, title="A study")
         b = occurrence(2, "new", doi="https://doi.org/10.1/x", year=2020, title="A study")
@@ -149,6 +211,62 @@ class ReferenceDedupTests(unittest.TestCase):
         self.assertEqual(len(cited), 1)
         self.assertEqual({row.version for row in publication.hierarchy
                           if row.element_id == cited[0].element_id}, {1, 2})
+
+    def test_truncated_author_list_waits_for_review(self):
+        a = occurrence(1, "a", title="Substantial Paper Title For Deduplication", year=2024,
+                       authors=["First Author", "Second Author", "others"], complete=False)
+        b = occurrence(2, "b", title="Substantial Paper Title For Deduplication", year=2024,
+                       authors=["First Author", "Second Author", "Third Author", "Fourth Author"], complete=True)
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in result.diagnostics])
+
+    def test_accent_variation_in_author_names_stays_separate_without_doi(self):
+        a = occurrence(1, "a", title="Another Substantial Paper Title For Testing", year=2025,
+                       authors=["Alvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
+        b = occurrence(2, "b", title="Another Substantial Paper Title For Testing", year=2025,
+                       authors=["Álvaro Arroyo", "Enrique Queipo-de-Llano"], complete=True)
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+        self.assertEqual(len(result.diagnostics), 0)
+
+    def test_transitive_doi_conflict_never_merges_across_distinct_dois(self):
+        a = occurrence(1, "a", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi="10.1000/182")
+        b = occurrence(2, "b", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi=None)
+        c = occurrence(3, "c", title="Identical Long Title For Deduplication", year=2020,
+                       authors=["Author One", "Author Two"], doi="10.1000/183")
+        result = unify_entries(PAPER, extracts(a, b, c))
+        self.assertEqual(len(result.entries), 3)
+        self.assertIn("REFERENCE_IDENTITY_REVIEW", [d.code for d in result.diagnostics])
+        dois = {e.doi for e in result.entries if e.doi}
+        self.assertEqual(dois, {"10.1000/182", "10.1000/183"})
+
+    def test_different_first_names_with_same_initial_never_auto_merge(self):
+        a = occurrence(1, "a", title="Identical Title Different Authors", year=2020,
+                       authors=["John Smith"])
+        b = occurrence(2, "b", title="Identical Title Different Authors", year=2020,
+                       authors=["Jane Smith"])
+        result = unify_entries(PAPER, extracts(a, b))
+        self.assertEqual(len(result.entries), 2)
+
+    def test_ambiguous_case_insensitive_citation_key_stays_unresolved(self):
+        a = occurrence(1, "Foo", title="Title One", year=2021, authors=["Author One"])
+        b = occurrence(1, "foo", title="Title Two", year=2022, authors=["Author Two"])
+        b.occurrence_id += "-second"
+        ext = BibliographyExtraction(arxiv_id=PAPER, version=1, occurrences=[a, b])
+        bibliography = unify_entries(PAPER, [ext])
+        text = r"See \cite{FOO}."
+        rewritten = rewrite_citations(text, version=1, bibliography=bibliography)
+        self.assertEqual(rewritten, r"See \cite{FOO}.")
+
+    def test_case_insensitive_citation_rewrite(self):
+        a = occurrence(1, "Podell2023SDXL", title="SDXL Paper", year=2023, authors=["Dustin Podell"])
+        bibliography = unify_entries(PAPER, extracts(a))
+        text = r"See \cite{podell2023sdxl}."
+        rewritten = rewrite_citations(text, version=1, bibliography=bibliography)
+        self.assertEqual(rewritten, r"See \cite{Podell2023SDXL}.")
 
 
 if __name__ == "__main__":

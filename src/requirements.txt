@@ -13,4 +13,5 @@ jinja2==3.1.6
 matplotlib==3.10.7
 psutil==7.1.0
 pyarrow==22.0.0  # Milestone 2 Parquet handoff.
+bibtexparser>=1.4,<2  # Milestone 2 BibTeX parsing.
 # Jupyter Book ở repository báo cáo riêng: chọn/khóa phiên bản tại repo đó.

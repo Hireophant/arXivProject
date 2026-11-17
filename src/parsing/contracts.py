@@ -28,7 +28,7 @@ from typing import Literal
 
 CONTRACT_VERSION = "m2-contract-1.0"
 OUTPUT_SCHEMA_VERSION = "m2-working-1.0"
-NORMALIZATION_VERSION = "cleanup_v1+math_v1+component_content_v1+identity_v1"
+NORMALIZATION_VERSION = "cleanup_v3+math_v2+component_content_v2+identity_v3+harvmac_v1"
 NodeKind = Literal["document", "heading", "paragraph", "itemize", "item", "sentence", "block_formula", "figure"]
 SourceStatus = Literal["tex", "no_tex", "blocked"]
 VersionStatus = Literal["parsed", "empty_no_tex", "partial", "failed", "blocked_input"]
@@ -52,6 +52,7 @@ class ParseConfig:
     normalization_version: str = NORMALIZATION_VERSION
     strict: bool = True
     reference_review_path: Path | None = None
+    bibliography_recovery_path: Path | None = None  # Verified offline supplement manifest; raw remains immutable.
     # Danh truyền revision thực tế; không dùng placeholder khi xuất run thật.
     code_revision: str = "unrecorded"
     ram_sample_interval_seconds: float = 0.1
@@ -60,7 +61,8 @@ class ParseConfig:
 @dataclass(kw_only=True)
 class SourceSpan:
     """Vị trí nguồn [start,end) zero-based theo Unicode characters sau decode, KHÔNG bytes.
-    path là POSIX relative tới source_dir của version, không tới file include đang gọi.
+    path là POSIX relative tới source archive của version, không tới file include đang gọi.
+    Supplement .bbl/dependency có thể chỉ có trong recovery bundle đã xác minh; diagnostic ghi SHA/provenance.
     Decode bytes UTF-8-SIG strict trước, Latin-1 strict fallback; không normalize newlines.
     flat_start/end cùng quy ước trong GatherResult.latex; cả hai None với .bib ngoài luồng.
     Mỗi lần include lặp có flat range riêng. Newline tổng hợp không giả thành source span.
@@ -91,7 +93,7 @@ class Diagnostic:
     Codes chung: SOURCE_MISSING/SOURCE_INTEGRITY/ROOT_UNRESOLVED/INCLUDE_MISSING/
     INCLUDE_CYCLE/INCLUDE_PATH_FALLBACK/UNSUPPORTED_CONTENT/PARSE_FATAL/INVALID_STRUCTURE/
     BIBLIOGRAPHY_MISSING/BIB_ENTRY_UNPARSED/CITATION_UNRESOLVED/KEY_CONFLICT/
-    REFERENCE_IDENTITY_REVIEW/FIELD_CONFLICT/OUTPUT_WRITE_FAILED.
+    REFERENCE_IDENTITY_REVIEW/FIELD_CONFLICT/OUTPUT_VALIDATION_FAILED/OUTPUT_WRITE_FAILED.
     Mất nội dung/citation/identity pending là error; field vốn thiếu có thể warning.
     """
     code: str
@@ -102,6 +104,11 @@ class Diagnostic:
     path: str | None = None
     offset: int | None = None
     affected_versions: list[int] = field(default_factory=list)
+
+    def identity(self) -> tuple:
+        """Hashable form of the same fields used by diagnostic equality."""
+        return (self.code, self.severity, self.message, self.arxiv_id, self.version,
+                self.path, self.offset, tuple(self.affected_versions))
 
 
 # Một kiểu diagnostic duy nhất giữa các owner; tên cũ vẫn import được.

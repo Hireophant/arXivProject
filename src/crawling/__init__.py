@@ -137,6 +137,7 @@ class DownloadResult(TypedDict):
     attempts: int
     used_cache: bool
     error: str | None
+    source_paths: NotRequired[dict[str,str]]  # physical -> original archive path, only when encoded.
 
 
 class ReferenceMetadata(TypedDict):

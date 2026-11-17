@@ -29,6 +29,10 @@ from pathlib import Path
 import requests
 
 from . import DownloadResult, HttpPolicy, SourceReceipt
+try:
+    from ..source_paths import plan_paths,validate_paths
+except ImportError:
+    from source_paths import plan_paths,validate_paths
 
 
 # Deliberately finite; larger submissions fail explicitly rather than truncate.
@@ -77,14 +81,13 @@ def _result(arxiv_id: str, version: int) -> DownloadResult:
 
 
 def _safe_name(name: str) -> str:
-    # A portable subset also prevents NTFS alternate streams and device names.
+    # Validate paths before applying portable storage for reserved device names.
     if not name or name.startswith("/") or "\\" in name:
         raise _SourceError("Unsafe archive path.")
     parts = [p for p in name.split("/") if p not in ("", ".")]
     for p in parts:
         if (p == ".." or p.endswith((".", " ")) or len(p) > 240
-                or any(ord(c) < 32 or c in ':<>"|?*' for c in p)
-                or re.fullmatch(r"(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])", p.split(".")[0])):
+                or any(ord(c) < 32 or c in ':<>"|?*' for c in p)):
             raise _SourceError("Unsafe archive path.")
     if len(parts) > 32 or len("/".join(parts)) > 2048:
         raise _SourceError("Archive path exceeds limits.")
@@ -159,54 +162,42 @@ def _tar_preflight(path: Path) -> bool:
             stream.seek(end)
 
 
-def _extract_tar(path: Path, output: Path) -> tuple[int, bool]:
-    before, has_tex, count = 0, False, 0
-    seen: dict[str, str] = {}
-    files: set[str] = set()
+def _extract_tar(path: Path, output: Path) -> tuple[int, bool, dict[str,str]]:
+    """Validate the whole archive, materialize only retained text under portable names."""
+    before=0;has_tex=False;files=set();directories=set();selected=[]
     with tarfile.open(path, mode="r:") as archive:
-        for member in archive:
-            count += 1
-            if count > _MAX_MEMBERS or member.issparse():
-                raise _SourceError("Too many members or unsupported sparse tar.")
-            if not (member.isfile() or member.isdir()):
-                raise _SourceError("Archive links and special files are forbidden.")
-            name = _safe_name(member.name)
+        for count,member in enumerate(archive,1):
+            if count>_MAX_MEMBERS or member.issparse():raise _SourceError("Too many members or unsupported sparse tar.")
+            if not (member.isfile() or member.isdir()):raise _SourceError("Archive links and special files are forbidden.")
+            name=_safe_name(member.name)
             if not name:
-                if member.isdir():
-                    continue
+                if member.isdir():continue
                 raise _SourceError("Empty archive filename.")
-            parts = name.split("/")
-            for i in range(1, len(parts) + 1):
-                prefix = "/".join(parts[:i])
-                key = prefix.casefold()
-                if key in seen and seen[key] != prefix:
-                    raise _SourceError("Case-colliding archive paths.")
-                seen[key] = prefix
-            if name in files or any("/".join(parts[:i]) in files for i in range(1, len(parts))):
+            parts=name.split('/')
+            if name in files or any('/'.join(parts[:i]) in files for i in range(1,len(parts))):
                 raise _SourceError("Duplicate or conflicting archive paths.")
-            target = output.joinpath(*parts)
             if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-                continue
-            if target.is_dir():
-                raise _SourceError("Conflicting file and directory paths.")
+                directories.add(name);continue
+            if name in directories:raise _SourceError('Conflicting file and directory paths.')
+            if member.size<0 or member.size>_MAX_FILE_BYTES:raise _SourceError("Tar member exceeds the configured byte limit.")
+            before+=member.size
+            if before>_MAX_EXPANDED_BYTES:raise _SourceError("Expanded source exceeds the configured byte limit.")
             files.add(name)
-            if member.size < 0 or member.size > _MAX_FILE_BYTES:
-                raise _SourceError("Tar member exceeds the configured byte limit.")
-            before += member.size
-            if before > _MAX_EXPANDED_BYTES:
-                raise _SourceError("Expanded source exceeds the configured byte limit.")
-            with archive.extractfile(member) as stream:
-                data = stream.read(member.size + 1)
-            if len(data) != member.size:
-                raise _SourceError("Truncated tar member.")
-            if Path(name).suffix.lower() in {".tex", ".bib"} and _is_text(data):
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
-                has_tex = has_tex or (Path(name).suffix.lower() == ".tex" and _is_tex(data))
-    if not files:
-        raise _SourceError("Empty source archive.")
-    return before, has_tex
+            if Path(name).suffix.lower() in {'.tex','.bib'}:selected.append((member,name))
+        # A later file may otherwise shadow an earlier directory. Case-only
+        # differences are legal logical identities and are encoded if retained.
+        if any(any('/'.join(n.split('/')[:i]) in files for i in range(1,len(n.split('/')))) for n in files):
+            raise _SourceError("Conflicting file and directory paths.")
+        if not files:raise _SourceError('Empty source archive.')
+        mapping=plan_paths([name for member,name in selected]);physical={v:k for k,v in mapping.items()};kept={}
+        for member,name in selected:
+            with archive.extractfile(member) as stream:data=stream.read(member.size+1)
+            if len(data)!=member.size:raise _SourceError("Truncated tar member.")
+            if not _is_text(data):continue
+            relative=physical.get(name,name);target=output/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+            if mapping:kept[relative]=name
+            has_tex|=Path(name).suffix.lower()=='.tex' and _is_tex(data)
+    return before,has_tex,kept
 
 
 def _verified_pdf(data: bytes) -> bool:
@@ -252,7 +243,7 @@ def _docx_size(path: Path) -> int:
         return total
 
 
-def _prepare(source: Path, output: Path, work: Path) -> tuple[str, int, bool]:
+def _prepare(source: Path, output: Path, work: Path) -> tuple[str, int, bool, dict[str,str]]:
     path, prefix = source, ""
     with source.open("rb") as stream:
         magic = stream.read(8)
@@ -263,19 +254,19 @@ def _prepare(source: Path, output: Path, work: Path) -> tuple[str, int, bool]:
     if path.stat().st_size > _MAX_EXPANDED_BYTES:
         raise _SourceError("Expanded source exceeds the configured byte limit.")
     if _tar_preflight(path):
-        before, has_tex = _extract_tar(path, output)
-        return prefix + "tar", before, has_tex
+        before, has_tex, mapping = _extract_tar(path, output)
+        return prefix + "tar", before, has_tex, mapping
     if path.stat().st_size > _MAX_FILE_BYTES:
         raise _SourceError("Single source exceeds the configured byte limit.")
     data = path.read_bytes()
     if data.startswith(b"PK\x03\x04"):
-        return prefix + "docx", _docx_size(path), False
+        return prefix + "docx", _docx_size(path), False, {}
     if _verified_pdf(data):
-        return prefix + "pdf", len(data), False
+        return prefix + "pdf", len(data), False, {}
     if _is_tex(data) and not re.match(rb"\s*(?:<!doctype\s+html|<html)", data, re.I):
         # Single-file transport has no trustworthy member name; use main.tex.
         (output / "main.tex").write_bytes(data)
-        return prefix + "tex", len(data), True
+        return prefix + "tex", len(data), True, {}
     raise _SourceError("Unrecognized or damaged source; absence of TeX is not verified.")
 
 
@@ -364,12 +355,13 @@ def prepare_source(
             work = Path(temp)
             output = work / "output"
             output.mkdir()
-            kind, before, has_tex = _prepare(source, output, work)
+            kind, before, has_tex, mapping = _prepare(source, output, work)
             if not has_tex:
                 shutil.rmtree(output)
                 output.mkdir()
             hashes, after, _ = _inventory(output)
             _publish(output, target, work, version)
+            if has_tex and mapping:result["source_paths"]=mapping
             result.update(status="success" if has_tex else "no_tex",
                           source_bytes_before=before, source_bytes_after=after,
                           file_count=len(hashes),
@@ -393,7 +385,7 @@ def _cached(arxiv_id: str, version: int, target: Path) -> DownloadResult | None:
                 or type(receipt["version"]) is not int or receipt["version"] != version
                 or receipt["source_url"] != f"{_URL}{arxiv_id}v{version}"
                 or receipt["source_kind"] not in _KINDS
-                or set(result) != set(_result(arxiv_id, version))
+                or set(result) not in (set(_result(arxiv_id, version)),set(_result(arxiv_id, version))|{"source_paths"})
                 or result["arxiv_id"] != arxiv_id or type(result["version"]) is not int
                 or result["version"] != version or result["status"] not in {"success", "no_tex"}
                 or result["used_cache"] is not False):
@@ -409,6 +401,7 @@ def _cached(arxiv_id: str, version: int, target: Path) -> DownloadResult | None:
                 or not 0 < result["archive_bytes"] <= _MAX_ARCHIVE_BYTES):
             return None
         hashes, size, has_tex = _inventory(target)
+        validate_paths(result.get("source_paths"),hashes)
         if (hashes != receipt["files_sha256"] or len(hashes) != result["file_count"]
                 or size != result["source_bytes_after"]):
             return None

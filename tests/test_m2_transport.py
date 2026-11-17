@@ -122,7 +122,7 @@ class TransportTests(unittest.TestCase):
         receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
         receipt['remote_verified'] = True
         receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
-        notebook = json.loads(Path('src/notebooks/milestone2.ipynb').read_text(encoding='utf-8'))
+        notebook = json.loads(Path('src/notebooks/milestone2_legacy.ipynb').read_text(encoding='utf-8'))
         scope = {}
         old_path = sys.path[:]
         try:
@@ -154,7 +154,7 @@ class TransportTests(unittest.TestCase):
         receipt.pop('papers_pending')
         receipt['remote_verified'] = True
         receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
-        notebook = json.loads(Path('src/notebooks/milestone2.ipynb').read_text(encoding='utf-8'))
+        notebook = json.loads(Path('src/notebooks/milestone2_legacy.ipynb').read_text(encoding='utf-8'))
         scope, old_path = {}, sys.path[:]
         try:
             with self.assertRaisesRegex(ValueError, 'partial pilot'):
@@ -178,7 +178,7 @@ class TransportTests(unittest.TestCase):
         receipt_path = Path(str(archive) + '.receipt.json')
         receipt = json.loads(receipt_path.read_text(encoding='utf-8')); receipt['remote_verified'] = True
         receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
-        notebook = json.loads(Path('src/notebooks/milestone2.ipynb').read_text(encoding='utf-8'))
+        notebook = json.loads(Path('src/notebooks/milestone2_legacy.ipynb').read_text(encoding='utf-8'))
         scope, old_path = {}, sys.path[:]
         try:
             with redirect_stdout(io.StringIO()):

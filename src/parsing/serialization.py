@@ -90,14 +90,18 @@ def _hydrate(kind: object, value: object) -> object:
     return value
 
 
+class StorageValidationError(ValueError):
+    """The publication violates the working artifact contract before disk I/O."""
+
+
 def _check_storage(publication: ParsedPublication) -> None:
     # Re-evaluate invariants even if an old diagnostic with the same text was supplied.
     problems = validate_publication(replace(publication,diagnostics=[]))
     structural = [d for d in problems if d.code in ('INVALID_SCHEMA','INVALID_STRUCTURE')]
-    if structural: raise ValueError('Invalid publication for storage: '+'; '.join(d.message for d in structural))
+    if structural: raise StorageValidationError('Invalid publication for storage: '+'; '.join(d.message for d in structural))
     final = finalize_publication(publication)
     if publication.export_ready != final.export_ready or publication.version_states != final.version_states:
-        raise ValueError('Finalize publication before storage')
+        raise StorageValidationError('Finalize publication before storage')
 
 
 def _owned_destination(destination: Path) -> Path:

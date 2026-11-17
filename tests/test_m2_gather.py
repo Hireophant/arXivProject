@@ -190,6 +190,84 @@ class TestGather(unittest.TestCase):
         self.assertEqual(res.latex[part_spans[0].flat_start:part_spans[0].flat_end], "Repeated content\n")
         self.assertEqual(res.latex[part_spans[1].flat_start:part_spans[1].flat_end], "Repeated content\n")
 
+    def test_subimport_resolves_relative_to_current_file_and_recurses(self):
+        (self.test_dir / 'chapters' / 'parts').mkdir(parents=True)
+        (self.test_dir / 'main.tex').write_text(
+            r'\documentclass{article}\begin{document}\subimport{chapters}{one}\end{document}',
+            encoding='utf-8',
+        )
+        (self.test_dir / 'one.tex').write_text('Wrong root file', encoding='utf-8')
+        (self.test_dir / 'two.tex').write_text('Wrong root nested file', encoding='utf-8')
+        (self.test_dir / 'chapters' / 'one.tex').write_text(
+            r'Correct chapter.\subimport{parts}{two}', encoding='utf-8',
+        )
+        (self.test_dir / 'chapters' / 'parts' / 'two.tex').write_text(
+            r'Nested body.\input{three}', encoding='utf-8',
+        )
+        (self.test_dir / 'chapters' / 'parts' / 'three.tex').write_text(
+            'Imported input body.', encoding='utf-8',
+        )
+        res = expand_includes(self._make_version(), 'main.tex')
+        self.assertEqual(res.status, 'ready')
+        self.assertIn('Correct chapter.', res.latex)
+        self.assertIn('Nested body.', res.latex)
+        self.assertIn('Imported input body.', res.latex)
+        self.assertNotIn('Wrong root file', res.latex)
+        self.assertNotIn('Wrong root nested file', res.latex)
+        self.assertEqual({f.path for f in res.source_files},
+                         {'main.tex', 'chapters/one.tex', 'chapters/parts/two.tex',
+                          'chapters/parts/three.tex'})
+        self.assertEqual(res.latex[res.source_map[-1].flat_start:res.source_map[-1].flat_end],
+                         r'\end{document}')
+
+    def test_subimport_rejects_path_escape(self):
+        (self.test_dir / 'main.tex').write_text(
+            r'\documentclass{article}\begin{document}\subimport{../../}{outside}\end{document}',
+            encoding='utf-8',
+        )
+        res = expand_includes(self._make_version(), 'main.tex')
+        self.assertEqual(res.status, 'partial')
+        self.assertTrue(any(d.code == 'INCLUDE_MISSING' for d in res.diagnostics))
+
+    def test_subfile_uses_only_child_document_body(self):
+        (self.test_dir / 'sections').mkdir()
+        (self.test_dir / 'main.tex').write_text(
+            r'\documentclass{article}\usepackage{subfiles}\begin{document}'
+            r'Before\subfile{sections/child}After\end{document}', encoding='utf-8',
+        )
+        (self.test_dir / 'sections' / 'child.tex').write_text(
+            r'\documentclass[../main.tex]{subfiles}\usepackage{unused}'
+            r'\begin{document}Child body.\end{document}Ignored tail.', encoding='utf-8',
+        )
+        self.assertEqual(find_root(self.test_dir), 'main.tex')
+        res = gather_version(self._make_version())
+        self.assertEqual(res.status, 'ready')
+        self.assertIn('Before', res.latex)
+        self.assertIn('Child body.', res.latex)
+        self.assertIn('After', res.latex)
+        self.assertNotIn('unused', res.latex)
+        self.assertNotIn('Ignored tail.', res.latex)
+        child_span = next(s for s in res.source_map if s.path == 'sections/child.tex')
+        self.assertEqual(res.latex[child_span.flat_start:child_span.flat_end], 'Child body.')
+
+    def test_import_and_subfileinclude_follow_package_paths(self):
+        (self.test_dir / 'sections').mkdir()
+        (self.test_dir / 'main.tex').write_text(
+            r'\documentclass{article}\begin{document}'
+            r'\import{sections/}{one}\subfileinclude{sections/two}\end{document}',
+            encoding='utf-8',
+        )
+        (self.test_dir / 'sections' / 'one.tex').write_text('Imported.', encoding='utf-8')
+        (self.test_dir / 'sections' / 'two.tex').write_text(
+            r'\documentclass[../main.tex]{subfiles}\begin{document}'
+            r'Subfile body.\end{document}Ignored.', encoding='utf-8',
+        )
+        res = gather_version(self._make_version())
+        self.assertEqual(res.status, 'ready')
+        self.assertIn('Imported.', res.latex)
+        self.assertIn('Subfile body.', res.latex)
+        self.assertNotIn('Ignored.', res.latex)
+
     def test_include_cycle_detected(self):
         (self.test_dir / "main.tex").write_text(
             "\\documentclass{article}\n\\begin{document}\n\\input{a}\n\\end{document}\n",

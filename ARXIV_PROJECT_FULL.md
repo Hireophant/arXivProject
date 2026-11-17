@@ -1,13 +1,9 @@
 # arXiv Project — Toàn bộ đề bài và các milestone
 
 Nguồn: https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/  
-Bản Markdown được lưu ngày 25/10/2026. Đối chiếu với website lần gần nhất ngày 07/11/2026 (giờ Việt Nam).
+Ngày tải và đối chiếu gần nhất: 25/10/2026 (Asia/Bangkok). Các bản trước được tải ngày 11/10/2026 và đối chiếu ngày 17/10/2026.
 
 Tài liệu này gộp các bản Markdown tải trực tiếp từ website môn học: trang tổng quan và cả ba milestone. Giữ nguyên nội dung tiếng Anh, ví dụ code, công thức, bảng, quy định và tiêu chí chấm điểm. Tiêu đề được điều chỉnh cấp để tiện đọc; liên kết MyST và trích dẫn được chuyển sang Markdown. Các trang tài liệu bên ngoài được giữ dưới dạng liên kết tham khảo.
-
-## Đối chiếu ngày 07/11/2026 với bản lưu 25/10/2026
-
-Đã kiểm tra trang tổng quan và cả ba milestone. Không phát hiện thay đổi về yêu cầu, schema, báo cáo, cách nộp hay tiêu chí chấm. Cách ghi tên chỉ số trong phần tổng quan đã được đồng bộ theo nội dung hiển thị trên web (`Mean Reciprocal Rank 5, written MRR@5`). Phần đánh giá chi tiết của M3 vẫn dùng MRR@5.
 
 ## Đối chiếu toàn bộ đề ngày 25/10/2026 với bản lưu 17/10/2026
 
@@ -81,7 +77,7 @@ The project is a **group work**. Each milestone is submitted as a group via Mood
 
 - **[Project Milestone 1 — Data Crawling](#milestone-crawling)**: build the raw corpus, discover the assigned arXiv papers in the range provided by the Lab Instructors, crawl every version of each publication with its full-text LaTeX sources, metadata, and reference metadata, and analyze the scraped corpus.
 - **[Project Milestone 2 — Hierarchical Parsing and Standardization](#milestone-parsing)**: structure the corpus, parse each version into a hierarchical tree, standardize the content, convert `\\bibitem` references into BibTeX, deduplicate across versions, and analyze the processed data.
-- **[Project Milestone 3 — Reference Matching Pipeline](#milestone-matching)**: run the machine learning pipeline, clean, label, engineer features, model, and evaluate a reference-matching system scored with Mean Reciprocal Rank 5, written MRR@5.
+- **[Project Milestone 3 — Reference Matching Pipeline](#milestone-matching)**: run the machine learning pipeline, clean, label, engineer features, model, and evaluate a reference-matching system scored with Mean Reciprocal Rank @5, written MRR@5.
 
 Milestone-specific requirements and submission formats are detailed in each milestone page.
 

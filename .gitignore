@@ -36,6 +36,8 @@ milestone1_demo/
 outputs/
 report_data/
 *.log
+*.zip
+HCMUS_CSC14119_Group8_arXivProject/
 
 # Local reference archives supplied for inspection only.
 /Milestone2-*.zip

@@ -14,3 +14,4 @@ dependencies:
   - matplotlib=3.10.7
   - psutil=7.1.0
   - pyarrow=22.0.0
+  - bibtexparser>=1.4,<2

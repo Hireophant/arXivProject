@@ -81,6 +81,68 @@ See the [notebook usage guide](docs/milestone1/HUONG_DAN_SU_DUNG_NOTEBOOK.md), [
 
 ## Milestone 2 integrated parser
 
+### Running the integrated M2 parser (Group 8 robust engine)
+
+The repository integrates Group 8's complete M2 parsing engine under `src/m2/`, adapted to support both standard directory structures and the prepared corpus format (`preparationM2`, with `sources/v1`, `manifest.json`, `inventory.csv`, etc.).
+
+To run the parser on your prepared dataset:
+```bash
+python -m src.m2.run_m2 \
+  --input /path/to/preparationM2/raw_m1/<DATASET_NAME> \
+  --output /path/to/m2_processed \
+  --workers 4 \
+  --parquet \
+  --archive
+```
+- `--input`: Root folder of the prepared M1 corpus.
+- `--output`: Destination directory for processed results.
+- `--workers`: Number of parallel worker processes (defaults to CPU count - 1).
+- `--parquet`: Export five verified Parquet datasets (`papers`, `references`, `elements`, `hierarchy`, `bibtex`) for Milestone 3.
+- `--archive`: Pack output into `.tar.gz` for Google Drive backup.
+- `--force`: Reprocess already parsed publications.
+- `--inventory`: Quick audit of input papers and versions without parsing.
+
+To run the full suite of M2 unit and integration tests:
+```bash
+python -m unittest tests/test_m2_g8_*.py tests/test_m2_preparation_support.py -v
+```
+
+### Official Colab notebook
+
+Open [milestone2.ipynb](src/notebooks/milestone2.ipynb). Set `DATASET_NAME` to the
+name used in `preparationM2`. The default `PAPERS_THIS_RUN=None` processes the
+whole prepared snapshot; use a number such as `100` for a pilot. The notebook
+checks out `master` on Colab and prints the actual branch and commit. It stages
+the verified prepared ZIP on local disk, runs `src/m2` with `WORKERS` processes,
+and exports all five M3 tables with row counts and SHA-256 checksums.
+
+`ENABLE_BBL_SALVAGE=True` fetches missing bibliography sources from arXiv into
+a separate recovery bundle, verifies them against M1 source receipts, then
+reruns affected publications. It does not alter the prepared raw snapshot.
+Set it to `False` for offline runs. `BIBLIOGRAPHY_RECOVERY_PATH` can point to
+an already verified recovery manifest. With `BACKUP_ENABLED=True`, the notebook
+copies and verifies an output archive on Drive. Its parse/export timings do not
+include all staging, network recovery and Drive transfer time.
+
+Inspect `m2_stats.json`, `paper_stats.jsonl`, the TXT report, and
+`tables/manifest.json` before passing output to M3. `export_ready` counts
+publications whose required versions passed; the remaining publications stay
+in audit output. The prior sequential notebook is preserved at
+[milestone2_legacy.ipynb](src/notebooks/milestone2_legacy.ipynb).
+
+To execute the official notebook cells against a local prepared snapshot without
+Drive or network recovery:
+
+```bash
+python tests/validate_m2_notebook.py --raw <prepared-local-root> --output <new-local-output>
+python -m unittest discover -s tests -p test_m2_official_notebook.py -v
+```
+
+### Archived sequential notebook workflow
+
+The following instructions apply only to `milestone2_legacy.ipynb` and its
+`src/parsing` continuation pipeline. Use the official notebook above for new runs.
+
 The input preparation notebook stays separate: M1 backups → verified raw in
 `preparationM2` → optional transport ZIP/checksum → local Colab parsing.
 `src/preparation/transport.py` implements packaging/staging; the parser notebook
@@ -91,8 +153,8 @@ and verified batch backup. See [contracts.py](src/parsing/contracts.py) for the 
 shared schema and the [assignment](docs/milestone2/PHAN_CONG_MILESTONE_2_4_NGUOI.md)
 for ownership and human acceptance checks.
 
-Open [milestone2.ipynb](src/notebooks/milestone2.ipynb) in the reviewed checkout.
-On Colab, leave `PROJECT_DIR=None` so setup can clone `master` from GitHub into
+Open [milestone2_legacy.ipynb](src/notebooks/milestone2_legacy.ipynb) for this archived workflow.
+On Colab, leave `PROJECT_DIR=None` so setup can clone its configured branch into
 `/content/arXivProject` if needed and install `src/requirements.txt` automatically.
 On a local runtime, install those dependencies yourself and set `PROJECT_DIR` if
 the checkout cannot be found automatically. Set `DATASET_NAME` to the prepared
@@ -198,7 +260,7 @@ same notebook cells on your own **prepared local snapshot**, without owner mocks
 
 ```bash
 python -m unittest discover -s tests -v
-python tests/validate_m2_notebook.py --raw <prepared-local-root> --output <new-local-output>
+python tests/validate_m2_legacy_notebook.py --raw <prepared-local-root> --output <new-local-output>
 ```
 
 This smoke command leaves the source notebook without embedded outputs and stores

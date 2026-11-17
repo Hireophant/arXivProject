@@ -158,10 +158,14 @@ Chuẩn so sánh phải có phiên bản và chỉ phục vụ identity; output 
 |---|---|
 | Cả hai có DOI hợp lệ giống nhau, không có bằng chứng identity trái ngược | Gộp; mâu thuẫn metadata không làm đổi identity được ghi field conflict và xử lý theo C2 |
 | Cả hai có DOI hợp lệ khác nhau | Giữ riêng dù key/title giống; nếu có lý do cho rằng DOI nhập sai thì chờ review, không tự sửa DOI |
-| Ít nhất một bên thiếu DOI; title không rỗng trùng chuẩn hóa, toàn bộ danh sách authors đầy đủ trùng đúng thứ tự, year có ở cả hai và bằng nhau | Gộp nếu không tạo xung đột DOI trong cluster |
+| Ít nhất một bên thiếu DOI; title không rỗng trùng chuẩn hóa, toàn bộ danh sách authors trùng đúng thứ tự và cách viết, year có ở cả hai và bằng nhau | Gộp nếu không có et al./others, không thiếu chứng cứ về danh sách tác giả và không tạo xung đột DOI trong cluster; tên viết tắt chỉ được so khớp với chính cách viết tắt đó |
 | Title/authors trùng nhưng một bên thiếu year, hoặc initials đối chiếu với tên đầy đủ, hoặc chỉ có tác giả đầu + `et al.` | Chưa tự gộp; giữ riêng và tạo candidate cần review |
 | Title trùng nhưng authors/year đã biết mâu thuẫn, không có DOI chung làm bằng chứng mạnh hơn | Giữ riêng; nếu source cho thấy có thể là metadata sai thì chuyển review |
 | Chỉ trùng citation key, chỉ giống title, hoặc title bị thiếu | Không đủ để gộp tự động; cần evidence bổ sung nếu đưa vào review |
+
+Pilot 100 bài cho thấy nhiều version lặp nguyên danh sách tên viết tắt. Cùng title, cùng ordered authors viết tắt y hệt và cùng year được gộp tự động; khác cách viết, danh sách rút gọn hoặc thiếu authors vẫn chờ review. Không suy tên đầy đủ từ chữ viết tắt.
+
+Ngoại lệ có bằng chứng trực tiếp từ source: hai bản ghi BibTeX hoặc lệnh \bibitem có toàn bộ raw entry giống hệt từng byte, cùng key và cùng các field đã trích, title/year có mặt, có thể gộp dù bộ trích chưa đọc được authors. Không áp dụng cho entry chỉ có key, danh sách authors chứa et al./others, DOI đối nghịch hoặc cặp đã được reviewer giữ riêng. Ghi quy tắc và occurrence IDs trong identity decisions.
 
 Không dùng phép nối bắc cầu mù quáng: A có DOI X, B thiếu DOI, C có DOI Y khác X thì B không được làm cầu nối X với Y dù title/authors/year trùng. Kiểm toàn cluster trước mỗi lần merge; cluster chứa nhiều DOI khác nhau phải được tách hoặc review. Sắp candidate theo thứ tự ổn định; khi B phù hợp nhiều cluster đối nghịch thì giữ B riêng chờ review, không chọn cluster gặp trước.
 

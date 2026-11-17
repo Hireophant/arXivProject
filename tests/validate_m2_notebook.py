@@ -1,60 +1,57 @@
-"""Execute actual M2 notebook cells on a selected prepared snapshot.
+"""Smoke test the official M2 notebook on a local prepared snapshot.
 
-Run from the repository root in an environment with src/requirements.txt:
-python tests/validate_m2_notebook.py --raw <prepared-local-root> --output <new-output>
-
-No owner APIs are mocked. Drive and the official benchmark are disabled here.
-Generated artifacts stay in the supplied output directory; source notebook stays clean.
+Run from the repository root with ``--raw <prepared-root> --output <new-output>``.
+The validator runs the real parser and five-table export without Drive or network salvage.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import sys
 from pathlib import Path
 
 
 def execute(raw: Path, output: Path) -> dict:
-    """Run the notebook, verify every stored publication, and return its manifest."""
     repo = Path(__file__).resolve().parents[1]
     raw, output = raw.resolve(), output.resolve()
     if output.exists():
-        raise ValueError('Notebook smoke requires a new output directory')
-    notebook = json.loads((repo/'src/notebooks/milestone2.ipynb').read_text('utf-8'))
-    namespace = {}
-    configured = False
-    for index, cell in enumerate(notebook['cells']):
-        if cell['cell_type'] != 'code':
-            continue
-        exec(compile(''.join(cell['source']), f'<milestone2-cell-{index}>', 'exec'), namespace)
-        if not configured:
-            namespace.update(PROJECT_DIR=repo, RAW_CORPUS_ROOT=raw, OUTPUT_ROOT=output,
-                             STAGE_INPUT=False, RUN_PARSER=True, RUN_BENCHMARK=False,
-                             RESUME=False, BACKUP_ENABLED=False, RESTORE_ARCHIVES=[], PAPERS_THIS_RUN=None)
-            configured = True
-    result = namespace['result']
-    if result is None:
-        raise AssertionError('Notebook did not invoke the parser')
-    manifest = json.loads(result.manifest_path.read_text('utf-8'))
-    stored = 0
-    for record in manifest['publications']:
-        if record['working_path']:
-            publication = namespace['read_publication'](result.manifest_path.parent/record['working_path'])
-            if set(publication.version_states) != set(record['expected_versions']):
-                raise AssertionError('Read-back lost expected versions')
-            if publication.export_ready != record['export_ready']:
-                raise AssertionError('Read-back export flag differs from manifest')
-            stored += 1
-    if not result.metrics_path.is_file():
-        raise AssertionError('Notebook did not write metrics')
-    print(json.dumps({'scope':'local notebook integration; not Colab benchmark or human approval',
-                      'manifest':str(result.manifest_path), 'status':result.status,
-                      'publications_read_back':stored}, ensure_ascii=False))
+        raise ValueError("Notebook smoke requires a new output directory")
+    notebook = json.loads((repo / "src/notebooks/milestone2.ipynb").read_text(encoding="utf-8"))
+    cells = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    namespace = {"display": lambda _: None}
+    old_path = sys.path[:]
+    try:
+        exec(compile(cells[0], "<milestone2-config>", "exec"), namespace)
+        namespace.update(PROJECT_DIR=repo, RAW_CORPUS_ROOT=raw, OUTPUT_ROOT=output,
+                         STAGE_INPUT=False, BACKUP_ENABLED=False, ENABLE_BBL_SALVAGE=False,
+                         WORKERS=1, PAPERS_THIS_RUN=None)
+        for index, cell in enumerate(cells[1:], 1):
+            exec(compile(cell, f"<milestone2-cell-{index}>", "exec"), namespace)
+    finally:
+        sys.path[:] = old_path
+    if namespace.get("exit_code") != 0:
+        raise AssertionError("Notebook parser did not finish successfully")
+    manifest = json.loads((output / "tables/manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("kind") != "m2-handoff-tables-1.0":
+        raise AssertionError("Notebook did not produce the M3 handoff")
+    if set(manifest["rows"]) != {"papers", "references", "elements", "hierarchy", "bibtex"}:
+        raise AssertionError("Notebook did not produce all five tables")
+    run_manifest = output / manifest["run_manifest_path"]
+    if hashlib.sha256(run_manifest.read_bytes()).hexdigest() != manifest["run_manifest_sha256"]:
+        raise AssertionError("Run manifest checksum mismatch")
+    for item in manifest["files"]:
+        part = output / "tables" / item["path"]
+        if hashlib.sha256(part.read_bytes()).hexdigest() != item["sha256"]:
+            raise AssertionError(f"Parquet checksum mismatch: {part}")
+    print(json.dumps({"scope": "local official notebook integration", "manifest": str(output / "tables/manifest.json"),
+                      "papers": manifest["rows"]["papers"]}, ensure_ascii=False))
     return manifest
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--raw', type=Path, required=True)
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument("--raw", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
     execute(arguments.raw, arguments.output)

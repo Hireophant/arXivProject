@@ -81,7 +81,7 @@ class BibliographyTests(unittest.TestCase):
                                 source_spans=[SourceSpan(path="main.tex", start=0, end=len(raw))],
                                 source_fingerprint="f")
         self.assertEqual([o.entry.title for o in result.occurrences],
-                         ["Radical ideals and coherent frames", "Infinite Conformal Symmetry,"])
+                         ["Radical ideals and coherent frames", "Infinite Conformal Symmetry"])
         self.assertEqual(result.occurrences[0].entry.authors, [r"B.\ Banaschewski"])
         self.assertEqual(result.occurrences[0].entry.journal, "Journal of Frames")
 
@@ -115,7 +115,8 @@ class BibliographyTests(unittest.TestCase):
                 source_spans=[SourceSpan(path="main.tex", start=0, end=30)])]
             recovered = extract_entries(gathered, tree)
             self.assertEqual(len(recovered.occurrences), 1)
-            self.assertFalse(any(d.code == "BIBLIOGRAPHY_MISSING" for d in recovered.diagnostics))
+            self.assertTrue(any(d.code == "BIBLIOGRAPHY_MISSING" and d.path == "refs.bib"
+                                for d in recovered.diagnostics))
 
 
 if __name__ == "__main__":
