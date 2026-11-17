@@ -1,0 +1,13 @@
+owner,account_slot,account_alias,assigned_count,assignment_source,drive_folder_url,m1_transport_relative_path,m1_receipt_relative_path,m2_archive_relative_path,m2_stats_relative_path,preparation_snapshot_id,m2_run_id,local_root,status,notes
+Danh,acc01,,,,,,,,,,,,AWAITING_SOURCE,
+Danh,acc02,,,,,,,,,,,,AWAITING_SOURCE,
+Danh,acc03,,,,,,,,,,,,AWAITING_SOURCE,
+Khanh,acc01,,,,,,,,,,,,AWAITING_SOURCE,
+Khanh,acc02,,,,,,,,,,,,AWAITING_SOURCE,
+Khanh,acc03,,,,,,,,,,,,AWAITING_SOURCE,
+Khang,acc01,,,,,,,,,,,,AWAITING_SOURCE,
+Khang,acc02,,,,,,,,,,,,AWAITING_SOURCE,
+Khang,acc03,,,,,,,,,,,,AWAITING_SOURCE,
+Nguyen,acc01,,,,,,,,,,,,AWAITING_SOURCE,
+Nguyen,acc02,,,,,,,,,,,,AWAITING_SOURCE,
+Nguyen,acc03,,,,,,,,,,,,AWAITING_SOURCE,
