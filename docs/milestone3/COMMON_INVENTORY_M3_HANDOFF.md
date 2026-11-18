@@ -1,18 +1,15 @@
-# M3 common inventory handoff
+# Bàn giao kiểm kê M3 cho Khang
 
-Generated 2026-11-19 from the 12 locally staged account packs.
-This summary contains no Drive share URLs or local source paths.
+Khánh đã đối chiếu đủ 12 tài khoản ngày 19/11/2026. Bảng nguồn ghi link thư mục Drive, đường dẫn tương đối tới archive và mã lần chạy cho từng tài khoản. [NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv)
 
-## Overall status
+## Kết quả kiểm kê
 
-- Assigned publications: 20,000; unique arXiv IDs: 20,000.
-- Account packs verified: 12/12.
-- M1 readiness: READY=17,288; READY_EMPTY=2,675; MISSING_M1=37.
-- M2: EXPORT_READY=18,902; EXCLUDED=1,098.
-- M2 exclusion reasons: unresolved_citations=717; partial_version=260; gate_not_passed=110; failed_version=11.
-- Preliminary manual-candidate filter (M1 available, M2 export-ready, at least 20 BibTeX entries): 15,117 publications.
+- Đủ 20.000 bài được giao, không trùng ID. Đã verify 12/12 pack nguồn.
+- M1 có 17.288 bài `READY`, 2.675 bài `READY_EMPTY` và 37 bài `MISSING_M1`.
+- M2 có 18.902 bài `EXPORT_READY` và 1.098 bài `EXCLUDED`, gồm 717 `unresolved_citations`, 260 `partial_version`, 110 `gate_not_passed` và 11 `failed_version`.
+- Có 5 bài gặp cả hai vấn đề. Còn 18.870 bài có M1 đã xác minh và M2 `EXPORT_READY`. Trong số này, 15.117 bài có ít nhất 20 BibTeX entries, đủ để xét sơ bộ cho nhóm gán nhãn tay.
 
-## Per-account counts
+## Số liệu theo tài khoản
 
 | Owner | Account | Assigned | M1 READY | M1 READY_EMPTY | M1 MISSING | M2 export-ready | M2 excluded | Manual-filter eligible |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -29,11 +26,23 @@ This summary contains no Drive share URLs or local source paths.
 | Nguyen | acc02 | 1,667 | 1,485 | 178 | 4 | 1,572 | 95 | 1,331 |
 | Nguyen | acc03 | 1,666 | 1,467 | 197 | 2 | 1,549 | 117 | 1,271 |
 
-## Handoff notes
+## File Khang cần dùng
 
-- The 37 M1 MISSING_M1 publications need follow-up. Keep them distinct from verified-empty reference lists.
-- M2 exclusions are not automatically permanent removals. Review their recorded reason before final eligibility decisions.
-- The manual-filter count is a candidate-pool estimate, not an annotation assignment or a locked selection.
-- Khang can use this summary to coordinate pool and split requirements. The 20,000-row detail inventory is stored locally at `data-M3/workspace/source-inspection/common_inventory.csv` and is Git-ignored because it contains per-publication source data. Transfer it through an approved private team location before Khang locks a selection that needs per-publication counts.
-- The detail inventory has 20,000 rows and 16 columns, all ASCII-only. SHA-256: `95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075`.
-- This handoff is not the unified immutable corpus snapshot, nor a selection/split manifest. The 12 account packs were verified individually; cross-pack schema/key/FK verification remains outstanding.
+Hai gói dữ liệu dưới đây nằm ngoài Git theo hợp đồng dữ liệu của nhóm. [HOP_DONG_DU_LIEU_M3.md](HOP_DONG_DU_LIEU_M3.md)
+
+| Gói | Dùng để làm gì |
+|---|---|
+| `m3-khanh-inventory-20261119.zip` | Đọc `common_inventory.csv` để lọc theo bài và đối chiếu số BibTeX entries, số ứng viên tham chiếu, lỗi M1 và lý do loại M2. |
+| `m3-khanh-handoff-20261119.zip` | Lấy cùng CSV và thư mục `corpus/`, gồm manifest và 5 bảng Parquet chia theo tài khoản. |
+
+CSV có 20.000 dòng dữ liệu, 17 cột và dùng ASCII. SHA-256 của CSV là `95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075`.
+
+Snapshot `30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1` gồm 60 shard Parquet. Đã đối chiếu hash, schema, khóa, quan hệ `hierarchy` → `elements` và số entry/candidate trong CSV. Manifest ghi `REVIEW_REQUIRED` để Khánh và Khang cùng chốt các ngoại lệ trước khi khóa selection chính thức.
+
+SHA-256 của gói corpus là `4fcd41b3dbc5451f07138c1dc9f4e00b818ec2272678c04ef5f751227b858ecc`. Bản tạo trên máy Khánh nằm trong `data-M3/workspace/`.
+
+## Bước tiếp theo của Khang
+
+1. Lọc sơ bộ `m2_status = EXPORT_READY` và `m1_status` thuộc `READY` hoặc `READY_EMPTY`. Với nhóm gán tay, dùng thêm `manual_eligible_min20_entries = 1` để tìm bài cần xem. Riêng `READY_EMPTY` là đã kiểm và có 0 ứng viên arXiv.
+2. Cùng Khánh rà các bài `MISSING_M1` và `EXCLUDED` trong CSV. Ghi quyết định xử lý và xác nhận cùng snapshot trước khi khóa danh sách bài. Giữ nguyên phạm vi kiểm kê 20.000 bài khi tính quota.
+3. Khang tạo selection/split có version, hash và seed. Sau đó Khánh dùng danh sách đã khóa để phân theo 5 bài gán tay mỗi người. [TASK_KHANG_CHOT_M3_20261117.md](TASK_KHANG_CHOT_M3_20261117.md)
