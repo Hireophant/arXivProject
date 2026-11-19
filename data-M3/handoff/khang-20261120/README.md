@@ -1,0 +1,19 @@
+# Bàn giao Khang → Khánh, 20/11/2026
+
+**REVIEW_REQUIRED.** Đầu vào là gói corpus 19/11 của Khánh, snapshot và seed ghi trong [manifest](selection_manifest.json). Khang và Khánh cần duyệt ngoại lệ và xác nhận selection hash trước khi dùng làm split chính thức.
+
+- [publications.csv](publications.csv) có 2.018 bài. Train gồm 12 manual + 1.990 automatic, valid và test mỗi tập 4 manual + 4 automatic. Chia theo bài, trước khi xem điểm.
+- [exceptions.csv](exceptions.csv) liệt kê 1.130 ID khác nhau (37 thiếu M1, 1.098 bị loại ở M2, trùng 5). Đề xuất giữ chúng trong phạm vi 20.000 bài tính quota, chỉ lấy bài M1 READY/READY_EMPTY và M2 EXPORT_READY có ít nhất một entry để chia tập. READY_EMPTY là pool ứng viên rỗng đã xác minh.
+- 20 bài manual có ít nhất 20 entries. Lấy mẫu bằng thứ tự SHA-256 theo seed cố định, giữ đúng 20 keys mỗi bài có metadata để đối chiếu. Toàn bộ candidate của từng bài có trong [annotation_context.jsonl](annotation_context.jsonl). [manual_entries.csv](manual_entries.csv) xác định 400 cặp ID/key.
+- Để tránh các bài pilot đã dùng từ nguồn Danh acc01 lọt vào valid/test, các bài được chọn từ acc này chỉ vào train. Hai bên đối chiếu thêm các pilot chạy riêng chưa xuất hiện trong repo trước khi khóa.
+- [manual_template.csv](manual_template.csv) có 400 dòng PENDING. Sau khi khóa, Khánh phân bài cho người thật. Mỗi người điền bản sao template đã khóa, giữ ID/key, ghi annotator và evidence. MATCH điền ID trong danh sách ứng viên của đúng bài, NO_MATCH hoặc PENDING để ID trống. Không dùng template trống để tính quota.
+
+Tạo lại bản đề xuất từ root repo, với thư mục đích mới:
+
+```powershell
+python -m scripts.prepare_m3_selection data-M3/workspace/khanh-20261119 data-M3/workspace/review-copy
+```
+
+Sau khi Khang và Khánh xác nhận cùng snapshot, ngoại lệ và hash, chạy lại lệnh trên với một thư mục đích mới và thêm `--accepted-draft-hash 6a373ec476f670744fa03fed8a17a3fc041a9fd3ffccfa94e586fc1273e23885`. Manifest mới ghi hash của bản đã khóa và hash bản hai bên đã duyệt. Dùng template, context và manifest từ cùng thư mục đã khóa. Khánh chuẩn bị và audit rules trên development/manual train, xác nhận rule freeze cùng Khang trước khi sinh nhãn held-out.
+
+Sau khi nhận file nhãn, runner hỗ trợ `--selection-dir` trỏ tới thư mục đã khóa, `--manual-file` cho từng CSV/JSONL đã điền, `--automatic-file` cho nhãn tự động, và `--annotation-manifest` trỏ đến manifest đi kèm template. Bản ghép và lineage lưu vào thư mục combined_labels. Nhãn tay, rule freeze, quota và đánh giá chính thức đang chờ các mốc bàn giao kế tiếp.

@@ -128,6 +128,42 @@ class PipelineTests(unittest.TestCase):
         self.assertIn('baseline_validation', metrics)
         self.assertIn('mrr_at_5', metrics['test'])
 
+    def test_import_annotation_files_to_runner(self):
+        import csv
+        from scripts.run_m3_pilot import run_pilot
+
+        labels = [json.loads(line) for line in self.labels_path.read_text().splitlines()]
+        manual = [r for r in labels if r["label_source"] == "manual"]
+        automatic = [r for r in labels if r["label_source"] == "automatic"]
+        keys = [{k: r[k] for k in ("arxiv_id", "citation_key")} for r in manual]
+        snapshot = json.loads((self.input_pack / "manifest.json").read_text())["snapshot_id"]
+        save_selection(self.selection_dir, self.publications, keys, metadata={"snapshot_id": snapshot})
+        manifest = self.selection_dir / "selection_manifest.json"
+        original = manifest.read_bytes()
+        manual_path = self.root / "filled.csv"
+        auto_path = self.root / "rules.jsonl"
+        auto_path.write_text("\n".join(map(json.dumps, automatic)), encoding="utf-8")
+        def save_manual():
+            with manual_path.open("w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=list(manual[0]))
+                writer.writeheader()
+                writer.writerows(manual)
+        save_manual()
+        options = dict(input_pack=self.input_pack, output_root=self.root / "result",
+                       selection_dir=self.selection_dir, staging_dir=self.root / "staged",
+                       manual_files=[manual_path], automatic_file=auto_path, annotation_manifest=manifest)
+        result = run_pilot(**options)
+        self.assertGreater(result["metrics"]["counts"]["training_pairs"], 0)
+        self.assertGreater(result["metrics"]["validation"]["manual"]["labeled_entries"], 0)
+        self.assertEqual(manifest.read_bytes(), original)
+        combined = next((self.root / "combined_labels").glob("*/labels.jsonl"))
+        imported = [json.loads(line) for line in combined.read_text().splitlines()]
+        self.assertCountEqual([r["evidence"] for r in labels], [r["evidence"] for r in imported])
+        next(r for r in manual if r["status"] == "MATCH")["groundtruth_arxiv_id"] = "9999.99999"
+        save_manual()
+        with self.assertRaisesRegex(ValueError, "outside publication candidate pool"):
+            run_pilot(**options)
+
     def test_missing_m1_blocks_pipeline(self):
         # Create pack with MISSING_M1 and select it
         bad_readiness = dict(self.readiness, **{'2606.10003': 'MISSING_M1'})
