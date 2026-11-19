@@ -52,6 +52,15 @@ HCMUS_CSC14119_Group8_arXivProject/
 !/data-M3/khang/
 !/data-M3/danh/
 
+# Share only the reviewed M3 handoff ZIPs and their README.
+!/data-M3/handoff/
+/data-M3/handoff/*
+!/data-M3/handoff/khanh-20261119/
+/data-M3/handoff/khanh-20261119/*
+!/data-M3/handoff/khanh-20261119/README.md
+!/data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip
+!/data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip
+
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
 /HCMUS_CSC14119_Group8_arXivProject/

@@ -28,21 +28,19 @@ Khánh đã đối chiếu đủ 12 tài khoản ngày 19/11/2026. Bảng nguồ
 
 ## File Khang cần dùng
 
-Hai gói dữ liệu dưới đây nằm ngoài Git theo hợp đồng dữ liệu của nhóm. [HOP_DONG_DU_LIEU_M3.md](HOP_DONG_DU_LIEU_M3.md)
+Hai ZIP được chia sẻ cùng nhánh `codex/m3-khanh-handoff` trong repo private. Xem lệnh tải, kiểm hash và giải nén tại README cạnh gói. [Hướng dẫn nhận dữ liệu](../../data-M3/handoff/khanh-20261119/README.md)
 
-| Gói | Dùng để làm gì |
-|---|---|
-| `m3-khanh-inventory-20261119.zip` | Đọc `common_inventory.csv` để lọc theo bài và đối chiếu số BibTeX entries, số ứng viên tham chiếu, lỗi M1 và lý do loại M2. |
-| `m3-khanh-handoff-20261119.zip` | Lấy cùng CSV và thư mục `corpus/`, gồm manifest và 5 bảng Parquet chia theo tài khoản. |
+| Gói | Kích thước (byte) | SHA-256 |
+|---|---:|---|
+| [Kiểm kê](../../data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip) | 180.452 | `7decd0cceab036ae503a5b6c92fd9b74b56448f8e6f382b4cfeaba771aadf2f9` |
+| [Corpus và kiểm kê](../../data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip) (Git LFS) | 1.332.797.173 | `4fcd41b3dbc5451f07138c1dc9f4e00b818ec2272678c04ef5f751227b858ecc` |
 
 CSV có 20.000 dòng dữ liệu, 17 cột và dùng ASCII. SHA-256 của CSV là `95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075`.
 
-Snapshot `30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1` gồm 60 shard Parquet. Đã đối chiếu hash, schema, khóa, quan hệ `hierarchy` → `elements` và số entry/candidate trong CSV. Manifest ghi `REVIEW_REQUIRED` để Khánh và Khang cùng chốt các ngoại lệ trước khi khóa selection chính thức.
-
-SHA-256 của gói corpus là `4fcd41b3dbc5451f07138c1dc9f4e00b818ec2272678c04ef5f751227b858ecc`. Bản tạo trên máy Khánh nằm trong `data-M3/workspace/`.
+Snapshot `30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1` gồm 60 shard Parquet. Đã đối chiếu hash, schema, khóa, quan hệ `hierarchy` → `elements` và số entry/candidate trong CSV. Giải nén gói lớn để dùng thư mục `corpus/` làm input. Manifest giữ trạng thái `REVIEW_REQUIRED` trong khi hai bên duyệt ngoại lệ.
 
 ## Bước tiếp theo của Khang
 
 1. Lọc sơ bộ `m2_status = EXPORT_READY` và `m1_status` thuộc `READY` hoặc `READY_EMPTY`. Với nhóm gán tay, dùng thêm `manual_eligible_min20_entries = 1` để tìm bài cần xem. Riêng `READY_EMPTY` là đã kiểm và có 0 ứng viên arXiv.
 2. Cùng Khánh rà các bài `MISSING_M1` và `EXCLUDED` trong CSV. Ghi quyết định xử lý và xác nhận cùng snapshot trước khi khóa danh sách bài. Giữ nguyên phạm vi kiểm kê 20.000 bài khi tính quota.
-3. Khang tạo selection/split có version, hash và seed. Sau đó Khánh dùng danh sách đã khóa để phân theo 5 bài gán tay mỗi người. [TASK_KHANG_CHOT_M3_20261117.md](TASK_KHANG_CHOT_M3_20261117.md)
+3. Khang chuẩn bị selection/split có version, hash và seed, rồi gửi lại Khánh cùng template gán nhãn. Sau khi hai bên chốt, Khánh dùng danh sách đã khóa để phân 5 bài gán tay mỗi người. [TASK_KHANG_CHOT_M3_20261117.md](TASK_KHANG_CHOT_M3_20261117.md)
