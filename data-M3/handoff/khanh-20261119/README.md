@@ -23,6 +23,18 @@ git lfs install --local
 git lfs pull --include="data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip" --exclude=""
 ```
 
+Nếu lần tải đầu bị đứng, dừng lệnh đang chạy và thử lại qua HTTP/1.1.
+
+```powershell
+$goDebugBefore = $env:GODEBUG
+try {
+    $env:GODEBUG = 'http2client=0'
+    git -c lfs.activitytimeout=15 -c lfs.transfer.maxretries=1 lfs pull --include="data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip" --exclude=""
+} finally {
+    $env:GODEBUG = $goDebugBefore
+}
+```
+
 ## Kiểm tra và giải nén
 
 So sánh kết quả với bảng SHA-256 ở trên trước khi giải nén.
