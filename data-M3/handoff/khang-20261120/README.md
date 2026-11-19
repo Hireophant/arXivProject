@@ -1,6 +1,11 @@
-# Bàn giao Khang → Khánh, 20/11/2026
+﻿# Bàn giao Khang → Khánh, 20/11/2026
 
 **REVIEW_REQUIRED.** Đầu vào là gói corpus 19/11 của Khánh, snapshot và seed ghi trong [manifest](selection_manifest.json). Khang và Khánh cần duyệt ngoại lệ và xác nhận selection hash trước khi dùng làm split chính thức.
+
+**Duyệt ngày 20/11/2026.** Khang đồng ý cách xử lý 1.130 ngoại lệ và bản chia có hash `6a373ec476f670744fa03fed8a17a3fc041a9fd3ffccfa94e586fc1273e23885`. Chờ Khánh đối chiếu các ID dưới đây với những lần pilot nhóm đã xem điểm, rồi xác nhận cùng snapshot và hash trước khi khóa.
+
+- valid: 2602.02122, 2602.02289, 2602.21959, 2606.18012, 2606.18645, 2609.03727, 2609.04354, 2609.05302.
+- test: 2602.00521, 2602.04590, 2606.18172, 2606.18428, 2609.03840, 2609.03906, 2609.05600, 2609.05828.
 
 - [publications.csv](publications.csv) có 2.018 bài. Train gồm 12 manual + 1.990 automatic, valid và test mỗi tập 4 manual + 4 automatic. Chia theo bài, trước khi xem điểm.
 - [exceptions.csv](exceptions.csv) liệt kê 1.130 ID khác nhau (37 thiếu M1, 1.098 bị loại ở M2, trùng 5). Đề xuất giữ chúng trong phạm vi 20.000 bài tính quota, chỉ lấy bài M1 READY/READY_EMPTY và M2 EXPORT_READY có ít nhất một entry để chia tập. READY_EMPTY là pool ứng viên rỗng đã xác minh.
