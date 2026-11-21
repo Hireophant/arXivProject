@@ -1,0 +1,19 @@
+{
+  "approval_scope": "Keep v1; adjudicate exceptions in review; generate automatic validation/test labels.",
+  "approved_on": "2026-11-21",
+  "audit_reviews_sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370",
+  "code_sha256": {
+    "cleaning.py": "c8fa59f8e389f7ebb83e602ab6beaf5b631055cdede432d942ba8553caa13a08",
+    "contracts.py": "cce171d3626a08dc6eae3f55b1bac752aaf4f1090a7f7ea6e09a5c43f10bd9c4",
+    "labelling.py": "1a97ab32854f40dd8c85e54fdeb5bbb34e4473ceb4b7010bd2d0398994032d81",
+    "pipeline.py": "6e6a2cd1e869b9219469331b9d572a944270993a1d305221ba07d4b6878d4737"
+  },
+  "config_sha256": "fd501e97aade941b76b9776ca34de54cd868e06123b20f258c007bb73f6b9b1d",
+  "khang_approval_source": "Joint freeze confirmation relayed by user after Khanh approval",
+  "khanh_approval_commit": "09dee6e0a18f785a4fee1bcdd192d5baa74fe439",
+  "rule_version": "khanh-cascade-m3-v1",
+  "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+  "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+  "status": "FROZEN",
+  "train_runner_sha256": "34f694dccd8289a58a303b039c0fa1398ae23e311ea8b9f30a1a863bb7f0f540"
+}

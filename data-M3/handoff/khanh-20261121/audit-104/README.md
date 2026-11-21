@@ -1,6 +1,6 @@
 # Kết quả audit 104 citation keys trên train
 
-**Khánh đã duyệt giữ `khanh-cascade-m3-v1` ngày 21/11/2026 (3A).** Cả 50 quyết định dứt khoát trong mẫu đều khớp với audit. Theo quyết định 1A và 2A, Khánh chấp nhận hai ID bản nộp trùng có bằng chứng cùng công trình và giữ `astranavworld` ở PENDING. Đang chờ Khang đồng xác nhận freeze trước khi sinh nhãn validation/test.
+**Khánh và Khang đã đồng ý freeze `khanh-cascade-m3-v1`.** Cả 50 quyết định dứt khoát trong mẫu đều khớp với audit. Theo quyết định 1A và 2A, Khánh chấp nhận hai ID bản nộp trùng có bằng chứng cùng công trình và giữ `astranavworld` ở PENDING. [Biên bản freeze](../rule_freeze_v1.json)
 
 | Đầu ra v1 | Audit MATCH | Audit NO_MATCH | Audit còn mở | Tổng |
 |---|---:|---:|---:|---:|
@@ -35,4 +35,4 @@ Nhánh `candidate_cleaning_error` có 6 MATCH và 4 NO_MATCH sau khi đọc dữ
 python data-M3/handoff/khanh-20261121/audit-104/verify.py
 ```
 
-Rule được Khánh duyệt là `khanh-cascade-m3-v1`, config SHA-256 `fd501e97aade941b76b9776ca34de54cd868e06123b20f258c007bb73f6b9b1d`. Khang đã báo tái tạo được kết quả trên train. Bước tiếp theo là Khang đồng xác nhận freeze đúng phiên bản và hash này.
+Rule được hai bên duyệt là `khanh-cascade-m3-v1`, config SHA-256 `fd501e97aade941b76b9776ca34de54cd868e06123b20f258c007bb73f6b9b1d`. [Manifest nhãn automatic sau freeze](../frozen-v1/manifest.json)
