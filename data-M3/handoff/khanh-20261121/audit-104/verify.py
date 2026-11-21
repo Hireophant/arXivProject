@@ -63,7 +63,7 @@ def scorecard(root):
     return dict(selection_hash=m['selection_hash'], config_sha256=m['config_sha256'],
                 snapshot_id=m['snapshot_id'], sample_seed=m['audit_seed'], sampling_method=m['audit_method'],
                 reviews_sha256=hashlib.sha256(raw).hexdigest(), entries=len(reviews), publications=len(pools),
-                review_type='AI bibliographic audit', counts=counts, by_rule=by_rule,
+                review_type='AI bibliographic audit with post-audit adjudication by Khanh', counts=counts, by_rule=by_rule,
                 open_keys=open_keys, disagreements_on_final_decisions=mismatches)
 
 

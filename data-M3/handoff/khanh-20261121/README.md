@@ -17,13 +17,13 @@ python -m scripts.m3_manual_packets check data-M3/handoff/khang-20261120/locked 
 
 ## Khang kiểm tra rule
 
-**Đã có kết quả audit AI cho 104 mục train.** 50/50 quyết định dứt khoát của v1 khớp với lượt kiểm. Trong 54 mục v1 để PENDING, Codex xác định được 51; ba citation còn lại cần hai bên chốt cách xử lý. [Đọc kết quả và ba ca cần quyết định](audit-104/README.md)
+**Khánh đã duyệt giữ rule v1.** Trong 104 mục audit train, kết quả sau phân xử là 62 MATCH, 41 NO_MATCH và 1 PENDING (`astranavworld`). Chờ Khang đồng xác nhận freeze trước khi sinh nhãn cho 8 bài automatic validation/test. [Quyết định và bằng chứng](audit-104/README.md)
 
 Tải [gói rule cho Khang](Khang-rule-review.zip), giải nén và mở `MOC_2_KHANG.md`. Gói lưu cấu hình, manifest, bằng chứng development và phiếu trống tại thời điểm bàn giao ban đầu. Khang đã báo tái tạo được kết quả train. Khánh và Khang dùng [phiếu audit đã điền](audit-104/reviews.jsonl) để xác nhận phiên bản trước khi sinh nhãn cho 8 bài automatic validation/test.
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản đề xuất | `khanh-cascade-m3-v1` |
+| Phiên bản Khánh đã duyệt | `khanh-cascade-m3-v1` |
 | SHA-256 của rule_config.json | `fd501e97aade941b76b9776ca34de54cd868e06123b20f258c007bb73f6b9b1d` |
 | Hash của split đã khóa | `e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a` |
 | Automatic train | 1.990 bài, 89.597 entries, 39.629 PENDING |
