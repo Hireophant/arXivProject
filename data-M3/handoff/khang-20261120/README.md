@@ -1,6 +1,8 @@
 ﻿# Bàn giao Khang → Khánh, 20/11/2026
 
-**REVIEW_REQUIRED.** Đầu vào là gói corpus 19/11 của Khánh, snapshot và seed ghi trong [manifest](selection_manifest.json). Khang và Khánh cần duyệt ngoại lệ và xác nhận selection hash trước khi dùng làm split chính thức.
+**Đã khóa ngày 21/11/2026.** Khang xác nhận Khánh đã duyệt snapshot và selection hash của bản ở commit `9824edc`. Khánh dùng [bộ đã khóa](locked/) cho bước tiếp theo, gồm [manifest](locked/selection_manifest.json), [split](locked/publications.csv), [template](locked/manual_template.csv) và [context](locked/annotation_context.jsonl). Hash locked là `e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a`. Cả 400 dòng template đang PENDING.
+
+## Lịch sử bản đề xuất ngày 20/11
 
 **Duyệt ngày 20/11/2026.** Khang đồng ý cách xử lý 1.130 ngoại lệ và bản chia có hash `6a373ec476f670744fa03fed8a17a3fc041a9fd3ffccfa94e586fc1273e23885`. Chờ Khánh đối chiếu các ID dưới đây với những lần pilot nhóm đã xem điểm, rồi xác nhận cùng snapshot và hash trước khi khóa.
 

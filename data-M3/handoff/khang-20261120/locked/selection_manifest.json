@@ -1,0 +1,23 @@
+{
+  "contract_version": "m3-contract-1.0",
+  "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+  "created_at": "2026-11-21T07:53:26.745508+00:00",
+  "publication_count": 2018,
+  "manual_count": 20,
+  "automatic_count": 1998,
+  "partitions": {
+    "train": 2002,
+    "test": 8,
+    "valid": 8
+  },
+  "metadata": {
+    "version": 1,
+    "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+    "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
+    "seed": "m3-khang-20261120-v1",
+    "status": "locked",
+    "approved_draft_hash": "6a373ec476f670744fa03fed8a17a3fc041a9fd3ffccfa94e586fc1273e23885",
+    "corpus_count": 20000,
+    "policy": "Eligible M1/M2 with entries. Seeded hash sampling before scoring. Danh acc01 train-only (previous development scope)."
+  }
+}
