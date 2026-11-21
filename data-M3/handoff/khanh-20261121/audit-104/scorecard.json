@@ -1,0 +1,77 @@
+{
+  "by_rule": {
+    "ambiguous_candidates": {
+      "PENDING -> MATCH": 3
+    },
+    "arxiv_id": {
+      "MATCH -> MATCH": 10
+    },
+    "candidate_cleaning_error": {
+      "PENDING -> MATCH": 6,
+      "PENDING -> NO_MATCH": 4
+    },
+    "cited_id_disagrees_with_text": {
+      "PENDING -> MATCH": 6,
+      "PENDING -> NO_MATCH": 1,
+      "PENDING -> PENDING": 3
+    },
+    "conflicting_cited_ids": {
+      "PENDING -> MATCH": 1
+    },
+    "entry_cleaning_error": {
+      "PENDING -> MATCH": 6,
+      "PENDING -> NO_MATCH": 4
+    },
+    "entry_missing_metadata": {
+      "PENDING -> MATCH": 3,
+      "PENDING -> NO_MATCH": 7
+    },
+    "exact": {
+      "MATCH -> MATCH": 10
+    },
+    "fuzzy": {
+      "MATCH -> MATCH": 10
+    },
+    "incomplete_or_conflicting_candidate_evidence": {
+      "PENDING -> MATCH": 5,
+      "PENDING -> NO_MATCH": 5
+    },
+    "no_candidate_passed": {
+      "NO_MATCH -> NO_MATCH": 10
+    },
+    "verified_empty_pool": {
+      "NO_MATCH -> NO_MATCH": 10
+    }
+  },
+  "config_sha256": "fd501e97aade941b76b9776ca34de54cd868e06123b20f258c007bb73f6b9b1d",
+  "counts": {
+    "MATCH -> MATCH": 30,
+    "NO_MATCH -> NO_MATCH": 20,
+    "PENDING -> MATCH": 30,
+    "PENDING -> NO_MATCH": 21,
+    "PENDING -> PENDING": 3
+  },
+  "disagreements_on_final_decisions": [],
+  "entries": 104,
+  "open_keys": [
+    [
+      "2602.22142",
+      "wangOmniDriveHolisticLLMAgent2024"
+    ],
+    [
+      "2606.18112",
+      "astranavworld"
+    ],
+    [
+      "2609.05703",
+      "He:2015hfa"
+    ]
+  ],
+  "publications": 91,
+  "review_type": "AI bibliographic audit",
+  "reviews_sha256": "6462bdd75f5718427c3f949b9a691379358d814b8d7b1eed32e0b28e66a45ea6",
+  "sample_seed": 42,
+  "sampling_method": "Up to 10 automatic train entries per observed rule",
+  "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+  "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1"
+}

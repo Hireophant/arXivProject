@@ -17,7 +17,9 @@ python -m scripts.m3_manual_packets check data-M3/handoff/khang-20261120/locked 
 
 ## Khang kiểm tra rule
 
-Tải [gói rule cho Khang](Khang-rule-review.zip), giải nén và mở `MOC_2_KHANG.md`. Gói có cấu hình, manifest, bằng chứng development và phiếu audit cho 104 key automatic train. Khánh điều phối kiểm mẫu trên bản sao `audit_reviews.jsonl`. Khang kiểm phạm vi chạy train và xác nhận phiên bản cùng Khánh trước khi sinh nhãn cho 8 bài automatic validation/test.
+**Đã có kết quả audit AI cho 104 mục train.** 50/50 quyết định dứt khoát của v1 khớp với lượt kiểm. Trong 54 mục v1 để PENDING, Codex xác định được 51; ba citation còn lại cần hai bên chốt cách xử lý. [Đọc kết quả và ba ca cần quyết định](audit-104/README.md)
+
+Tải [gói rule cho Khang](Khang-rule-review.zip), giải nén và mở `MOC_2_KHANG.md`. Gói lưu cấu hình, manifest, bằng chứng development và phiếu trống tại thời điểm bàn giao ban đầu. Khang đã báo tái tạo được kết quả train. Khánh và Khang dùng [phiếu audit đã điền](audit-104/reviews.jsonl) để xác nhận phiên bản trước khi sinh nhãn cho 8 bài automatic validation/test.
 
 | Mục | Giá trị |
 |---|---|
