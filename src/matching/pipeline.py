@@ -92,70 +92,76 @@ def _file_sha256(path: Path) -> str:
 DIAGNOSTIC_POLICY_VERSION = 'danh-author-mask-v1'
 
 
-def _clean_entry_robust(e: EntryRow, diagnostics: list[dict] | None = None) -> CleanEntry:
-    try:
-        return clean_entry(e)
-    except ValueError as exc:
-        msg = str(exc)
-        if 'author' not in msg.lower():
-            raise
-        e_copy = deepcopy(e)
-        e_copy['authors'] = []
+def _clean_entry_robust(e: EntryRow, diagnostics: list[dict] | None = None, version: str = 'v2') -> CleanEntry:
+    if version == 'v1':
         try:
-            cleaned = clean_entry(e_copy)
-        except Exception:
-            raise exc
-        cleaned['authors'] = deepcopy(e.get('authors'))
-        cleaned['author_keys'] = []
-        cleaned['authors_missing'] = True
-        cleaned['authors_incomplete'] = True
-        validate_records('clean_entries', [cleaned])
-        if diagnostics is not None:
-            diag_key = ('entry', e['arxiv_id'], e['citation_key'])
-            if not any((d.get('record_type'), d.get('arxiv_id'), d.get('key_or_ref')) == diag_key for d in diagnostics):
-                diagnostics.append({
-                    'arxiv_id': e['arxiv_id'],
-                    'key_or_ref': e['citation_key'],
-                    'record_type': 'entry',
-                    'raw_authors': deepcopy(e.get('authors')),
-                    'error_reason': msg,
-                    'policy_version': DIAGNOSTIC_POLICY_VERSION,
-                    'review_status': 'PENDING_REVIEW',
-                })
-        return cleaned
+            return clean_entry(e, version='v1')
+        except ValueError as exc:
+            msg = str(exc)
+            if 'author' not in msg.lower():
+                raise
+            e_copy = deepcopy(e)
+            e_copy['authors'] = []
+            try:
+                cleaned = clean_entry(e_copy, version='v1')
+            except Exception:
+                raise exc
+            cleaned['authors'] = deepcopy(e.get('authors'))
+            cleaned['author_keys'] = []
+            cleaned['authors_missing'] = True
+            cleaned['authors_incomplete'] = True
+            validate_records('clean_entries', [cleaned])
+            if diagnostics is not None:
+                diag_key = ('entry', e['arxiv_id'], e['citation_key'])
+                if not any((d.get('record_type'), d.get('arxiv_id'), d.get('key_or_ref')) == diag_key for d in diagnostics):
+                    diagnostics.append({
+                        'arxiv_id': e['arxiv_id'],
+                        'key_or_ref': e['citation_key'],
+                        'record_type': 'entry',
+                        'raw_authors': deepcopy(e.get('authors')),
+                        'error_reason': msg,
+                        'policy_version': DIAGNOSTIC_POLICY_VERSION,
+                        'review_status': 'PENDING_REVIEW',
+                    })
+            return cleaned
+
+    return clean_entry(e, diagnostics=diagnostics, version='v2')
 
 
-def _clean_reference_robust(r: ReferenceRow, diagnostics: list[dict] | None = None) -> CleanReference:
-    try:
-        return clean_reference(r)
-    except ValueError as exc:
-        msg = str(exc)
-        if 'author' not in msg.lower():
-            raise
-        r_copy = deepcopy(r)
-        r_copy['ref_authors'] = []
+def _clean_reference_robust(r: ReferenceRow, diagnostics: list[dict] | None = None, version: str = 'v2') -> CleanReference:
+    if version == 'v1':
         try:
-            cleaned = clean_reference(r_copy)
-        except Exception:
-            raise exc
-        cleaned['ref_authors'] = deepcopy(r.get('ref_authors'))
-        cleaned['author_keys'] = []
-        cleaned['authors_missing'] = True
-        cleaned['authors_incomplete'] = True
-        validate_records('clean_references', [cleaned])
-        if diagnostics is not None:
-            diag_key = ('reference', r['arxiv_id'], r['ref_arxiv_id'])
-            if not any((d.get('record_type'), d.get('arxiv_id'), d.get('key_or_ref')) == diag_key for d in diagnostics):
-                diagnostics.append({
-                    'arxiv_id': r['arxiv_id'],
-                    'key_or_ref': r['ref_arxiv_id'],
-                    'record_type': 'reference',
-                    'raw_authors': deepcopy(r.get('ref_authors')),
-                    'error_reason': msg,
-                    'policy_version': DIAGNOSTIC_POLICY_VERSION,
-                    'review_status': 'PENDING_REVIEW',
-                })
-        return cleaned
+            return clean_reference(r, version='v1')
+        except ValueError as exc:
+            msg = str(exc)
+            if 'author' not in msg.lower():
+                raise
+            r_copy = deepcopy(r)
+            r_copy['ref_authors'] = []
+            try:
+                cleaned = clean_reference(r_copy, version='v1')
+            except Exception:
+                raise exc
+            cleaned['ref_authors'] = deepcopy(r.get('ref_authors'))
+            cleaned['author_keys'] = []
+            cleaned['authors_missing'] = True
+            cleaned['authors_incomplete'] = True
+            validate_records('clean_references', [cleaned])
+            if diagnostics is not None:
+                diag_key = ('reference', r['arxiv_id'], r['ref_arxiv_id'])
+                if not any((d.get('record_type'), d.get('arxiv_id'), d.get('key_or_ref')) == diag_key for d in diagnostics):
+                    diagnostics.append({
+                        'arxiv_id': r['arxiv_id'],
+                        'key_or_ref': r['ref_arxiv_id'],
+                        'record_type': 'reference',
+                        'raw_authors': deepcopy(r.get('ref_authors')),
+                        'error_reason': msg,
+                        'policy_version': DIAGNOSTIC_POLICY_VERSION,
+                        'review_status': 'PENDING_REVIEW',
+                    })
+            return cleaned
+
+    return clean_reference(r, diagnostics=diagnostics, version='v2')
 
 
 def _build_dedup_review_queue(diagnostics: list[dict]) -> list[dict]:

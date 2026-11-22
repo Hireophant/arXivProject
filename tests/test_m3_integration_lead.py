@@ -64,8 +64,13 @@ from src.matching.splitting import (
 class M3IntegrationLeadTests(unittest.TestCase):
     def setUp(self):
         self.cases = make_development_cases()
-        self.real_pack = Path('data-M3/workspace/staged_m1_m2_pack')
-        self.real_sel = Path('data-M3/workspace/selection')
+        workspace = Path(os.environ.get('M3_TEST_WORKSPACE', 'data-M3/workspace'))
+        self.real_pack = workspace / 'staged_m1_m2_pack'
+        self.real_sel = workspace / 'selection'
+
+    def _require_real_pack(self, *, selection=False):
+        if not self.real_pack.is_dir() or (selection and not self.real_sel.is_dir()):
+            self.skipTest('Real staged pack or selection unavailable; set M3_TEST_WORKSPACE')
 
     def _setup_staged_dataset(self, base_dir: Path) -> Path:
         """Helper to stage 5 source tables into directory structure expected by verify_submission_dataset."""
@@ -79,8 +84,7 @@ class M3IntegrationLeadTests(unittest.TestCase):
 
     def test_reproduced_bug_single_fake_row_rejected_and_never_accepted(self):
         """Reproduce bug: fake 1-row prediction must be rejected and never get final_acceptance=True."""
-        self.assertTrue(self.real_pack.is_dir(), 'Real 10-paper staged pack must exist in workspace')
-        self.assertTrue(self.real_sel.is_dir(), 'Real selection directory must exist in workspace')
+        self._require_real_pack(selection=True)
 
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -139,7 +143,7 @@ class M3IntegrationLeadTests(unittest.TestCase):
 
     def test_invalid_foreign_keys_in_predictions(self):
         """Cross-table Foreign Key checks must catch invalid publication, entry, or candidate IDs."""
-        self.assertTrue(self.real_pack.is_dir())
+        self._require_real_pack()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             staging_dir = work / 'staging'
@@ -168,8 +172,7 @@ class M3IntegrationLeadTests(unittest.TestCase):
 
     def test_predictions_coverage_and_partition_mismatch(self):
         """Predictions must have exactly one row per selected entry and match selection partition."""
-        self.assertTrue(self.real_pack.is_dir())
-        self.assertTrue(self.real_sel.is_dir())
+        self._require_real_pack(selection=True)
 
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -307,8 +310,7 @@ class M3IntegrationLeadTests(unittest.TestCase):
 
     def test_pilot_vs_production_quota_isolation(self):
         """Pilot accepts partial sample, whereas Production requires N=20000 and is BLOCKED."""
-        self.assertTrue(self.real_pack.is_dir())
-        self.assertTrue(self.real_sel.is_dir())
+        self._require_real_pack(selection=True)
 
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

@@ -39,7 +39,8 @@ class CleaningTests(unittest.TestCase):
 
     def test_malformed_latex_reports_record_key(self):
         with self.assertRaisesRegex(ValueError, 'shared.*unbalanced'):
-            clean_entry(self.entry(title=r'\textbf{unfinished'))
+            clean_entry(self.entry(title=r'\textbf{unfinished'), version='v1')
+        self.assertEqual(clean_entry(self.entry(title=r'\textbf{unfinished'))['title_clean'], 'unfinished')
 
     def test_authors_sort_deduplicate_initials_and_keep_raw_order(self):
         authors = ['Ashish Vaswani', 'A. Vaswani', 'García, José', 'Chin-Yew Lin', 'M.-W. Chang', 'et al.']
@@ -67,9 +68,20 @@ class CleaningTests(unittest.TestCase):
         self.assertEqual(clean_entry(self.entry(year=2049))['year'], 2049)
 
     def test_name_policies_not_yet_confirmed_raise_instead_of_guessing(self):
+        # v1 behavior preserved via version='v1'
         for author in ['UnknownOrganization', 'Jane Van Dijk', 'Smith, Jr., John', 'Smith, John Jr.', 'Victor R\ufffdhle']:
-            with self.subTest(author=author), self.assertRaisesRegex(ValueError, 'shared.*author needs'):
-                clean_entry(self.entry(authors=[author]))
+            with self.subTest(author=author, version='v1'), self.assertRaisesRegex(ValueError, 'shared.*author needs'):
+                clean_entry(self.entry(authors=[author]), version='v1')
+        # v2 behavior: confirmed compound surnames & suffixes, unconfirmed/corrupted isolated gracefully
+        self.assertEqual(clean_entry(self.entry(authors=['Jane Van Dijk']))['author_keys'], ['van dijk j'])
+        self.assertEqual(clean_entry(self.entry(authors=['Smith, Jr., John']))['author_keys'], ['smith j'])
+        self.assertEqual(clean_entry(self.entry(authors=['Smith, John Jr.']))['author_keys'], ['smith j'])
+        for author in ['UnknownOrganization', 'Victor R\ufffdhle']:
+            with self.subTest(author=author, version='v2'):
+                clean = clean_entry(self.entry(authors=[author]))
+                self.assertEqual(clean['author_keys'], [])
+                self.assertTrue(clean['authors_missing'])
+                self.assertTrue(clean['authors_incomplete'])
 
     def test_confirmed_organizations_compound_surnames_and_le_yu(self):
         cases = {
@@ -95,7 +107,9 @@ class CleaningTests(unittest.TestCase):
 
     def test_does_not_split_an_author_list_again_on_and(self):
         with self.assertRaisesRegex(ValueError, 'unsupported encoding/list'):
-            clean_entry(self.entry(authors=['Alice Smith and Bob Jones']))
+            clean_entry(self.entry(authors=['Alice Smith and Bob Jones']), version='v1')
+        clean = clean_entry(self.entry(authors=['Alice Smith and Bob Jones']))
+        self.assertTrue(clean['authors_incomplete'])
 
     def test_extract_ids_from_urls_journal_doi_and_preserve_conflicts(self):
         row = self.entry(url='https://arxiv.org/pdf/hep-th/9901001v2.pdf?download=1',
@@ -106,8 +120,11 @@ class CleaningTests(unittest.TestCase):
 
     def test_bad_explicit_cited_id_reports_location(self):
         for field, value in [('journal', 'arXiv:banana'), ('url', 'https://arxiv.org/abs/2101.00027oops')]:
-            with self.subTest(field=field), self.assertRaisesRegex(ValueError, f'shared.*{field}.*invalid cited'):
-                clean_entry(self.entry(**{field: value}))
+            with self.subTest(field=field, version='v1'), self.assertRaisesRegex(ValueError, f'shared.*{field}.*invalid cited'):
+                clean_entry(self.entry(**{field: value}), version='v1')
+            with self.subTest(field=field, version='v2'):
+                clean = clean_entry(self.entry(**{field: value}))
+                self.assertEqual(clean['cited_arxiv_ids'], [])
 
     def test_key_ids_normalized_citation_key_unchanged(self):
         row = clean_entry(self.entry(arxiv_id='arXiv:2606-10001v2', citation_key='CaseSensitive'))
