@@ -463,6 +463,56 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((output / 'audit-report.json').is_file())
 
+    def test_v2_bad_candidate_does_not_block_valid_citation(self):
+        """In v2, a candidate with unclosed braces/missing metadata must not block valid citations."""
+        from src.matching.labelling import label_publication_entries
+        config_v2 = MatcherConfig('khanh-cascade-m3-v2', 0.90, 'ignore', 'automatic')
+
+        good_entry = {
+            'arxiv_id': '2606.10001', 'citation_key': 'vaswani2017', 'entry_type': 'article',
+            'title': 'Attention is all you need', 'authors': ['Ashish Vaswani'],
+            'year': 2017, 'doi': None, 'journal': None, 'url': None,
+        }
+        good_cand = {
+            'arxiv_id': '2606.10001', 'ref_arxiv_id': '1706.03762',
+            'ref_title': 'Attention is all you need', 'ref_authors': ['Ashish Vaswani'],
+            'ref_submission_date': '2017-06-12', 'ref_s2_id': None,
+        }
+        # Candidate with unclosed braces or completely different title
+        corrupt_cand = {
+            'arxiv_id': '2606.10001', 'ref_arxiv_id': '1405.1709',
+            'ref_title': 'Chiral symmetry bulk{boundary in 1d systems', 'ref_authors': ['J. Asboth'],
+            'ref_submission_date': '2014-05-01', 'ref_s2_id': None,
+        }
+        labels, diags = label_publication_entries('2606.10001', [good_entry], [good_cand, corrupt_cand], config_v2)
+        self.assertEqual(len(labels), 1)
+        self.assertEqual(labels[0]['status'], 'MATCH')
+        self.assertEqual(labels[0]['groundtruth_arxiv_id'], '1706.03762')
+
+    def test_v2_candidate_order_invariance(self):
+        """Reversing candidate input order must produce identical output."""
+        from src.matching.labelling import label_publication_entries
+        config_v2 = MatcherConfig('khanh-cascade-m3-v2', 0.90, 'ignore', 'automatic')
+
+        entry = {
+            'arxiv_id': '2606.10001', 'citation_key': 'testkey', 'entry_type': 'article',
+            'title': 'Quantum gravity in two dimensions', 'authors': ['Edward Witten'],
+            'year': 2020, 'doi': None, 'journal': None, 'url': None,
+        }
+        cand1 = {
+            'arxiv_id': '2606.10001', 'ref_arxiv_id': '1101.0001',
+            'ref_title': 'Quantum gravity in two dimensions', 'ref_authors': ['Edward Witten'],
+            'ref_submission_date': '2011-01-01', 'ref_s2_id': None,
+        }
+        cand2 = {
+            'arxiv_id': '2606.10001', 'ref_arxiv_id': '1101.0002',
+            'ref_title': 'Something completely different', 'ref_authors': ['John Doe'],
+            'ref_submission_date': '2011-01-02', 'ref_s2_id': None,
+        }
+        labels1, _ = label_publication_entries('2606.10001', [entry], [cand1, cand2], config_v2)
+        labels2, _ = label_publication_entries('2606.10001', [entry], [cand2, cand1], config_v2)
+        self.assertEqual(labels1, labels2)
+
 
 if __name__ == '__main__':
     unittest.main()

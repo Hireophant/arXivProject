@@ -374,10 +374,10 @@ class AutoPilotReproductionTests(unittest.TestCase):
                 name: [r for r in rows if r['arxiv_id'] in ('2606.10001', '2606.10002', '2606.10004', '2606.10005')]
                 for name, rows in self.cases['tables'].items()
             }
-            # Put Di Jin in train publication 2606.10001
+            # Put an unparseable author in train publication 2606.10001
             for e in ready_tables['bibtex']:
                 if e['arxiv_id'] == '2606.10001' and e['citation_key'] == 'shared':
-                    e['authors'] = ['Di Jin', 'Zhijing Jin']
+                    e['authors'] = ['Invalid \\bad', 'Zhijing Jin']
 
             ready_tables['labels'] = [
                 dict(r, label_source='automatic', annotator='matcher', reviewer=None, rule_version='v1')

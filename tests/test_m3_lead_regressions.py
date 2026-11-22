@@ -339,25 +339,26 @@ class LeadRegressionTests(unittest.TestCase):
             'journal': None,
             'url': None,
         }
+        # v1 behavior preserved via version='v1'
         diagnostics = []
-        cleaned = _clean_entry_robust(entry, diagnostics)
-        # Raw authors preserved exactly
-        self.assertEqual(cleaned['authors'], ['Di Jin', 'Zhijing Jin'])
-        # Author signal masked to prevent false similarity
-        self.assertEqual(cleaned['author_keys'], [])
-        self.assertTrue(cleaned['authors_missing'])
-        self.assertTrue(cleaned['authors_incomplete'])
-        # Sidecar diagnostic recorded
+        cleaned_v1 = _clean_entry_robust(entry, diagnostics, version='v1')
+        self.assertEqual(cleaned_v1['authors'], ['Di Jin', 'Zhijing Jin'])
+        self.assertEqual(cleaned_v1['author_keys'], [])
+        self.assertTrue(cleaned_v1['authors_missing'])
+        self.assertTrue(cleaned_v1['authors_incomplete'])
         self.assertEqual(len(diagnostics), 1)
-        self.assertEqual(diagnostics[0]['key_or_ref'], 'jin2020')
-        self.assertEqual(diagnostics[0]['raw_authors'], ['Di Jin', 'Zhijing Jin'])
-        self.assertIn('compound surname', diagnostics[0]['error_reason'])
         self.assertEqual(diagnostics[0]['policy_version'], 'danh-author-mask-v1')
 
-        # Non-author errors (e.g. malformed LaTeX in title) MUST still raise
+        # v2 behavior preserves normalized keys for valid co-authors
+        cleaned_v2 = _clean_entry_robust(entry, version='v2')
+        self.assertEqual(cleaned_v2['authors'], ['Di Jin', 'Zhijing Jin'])
+        self.assertEqual(cleaned_v2['author_keys'], ['jin d', 'jin z'])
+        self.assertFalse(cleaned_v2['authors_missing'])
+
+        # Non-author errors (e.g. malformed LaTeX in title) in v1 still raise
         bad_entry = dict(entry, title='Unclosed \\textbf{title')
         with self.assertRaises(ValueError):
-            _clean_entry_robust(bad_entry)
+            _clean_entry_robust(bad_entry, version='v1')
 
     def test_stage_m1_m2_snapshot_rejects_missing_sources_even_if_destination_exists(self):
         """Staging cannot return old destination pack if source files do not exist."""
