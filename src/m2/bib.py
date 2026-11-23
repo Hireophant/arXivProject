@@ -1322,16 +1322,25 @@ def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, s
     year_text = _URL_RE.sub(" ", _DOI_RE.sub(" ", body))
     year_text = _ACCESS_NOTE_RE.sub(" ", year_text)
     year_text = re.sub(r"\d{4}\.\d{4,5}", " ", year_text)
-    paren_year = _PAREN_YEAR_RE.search(label) or _PAREN_YEAR_RE.search(year_text)
+    label_year = _PAREN_YEAR_RE.search(label)
     years = _YEAR_RE.findall(year_text)
-    year = int(paren_year.group(1)) if paren_year else (int(years[-1]) if years else None)
+    year = int(label_year.group(1)) if label_year else (int(years[-1]) if years else None)
 
     authors_text = title = venue = None
     info = defaultdict(list)
-    for name, value in _BIBINFO_RE.findall(body):
-        info[name.lower()].append(value)
+    for match in re.finditer(r"\\bibinfo\s*\{(\w+)\}\s*\{", body):
+        name = match.group(1).lower()
+        val_start = match.end() - 1
+        try:
+            val_end = _skip_braced(body, val_start)
+            info[name].append(body[val_start + 1 : val_end - 1])
+        except _BibSyntaxError:
+            pass
+    if not info:
+        for name, value in _BIBINFO_RE.findall(body):
+            info[name.lower()].append(value)
     if info:
-        authors = [latex_to_text(value) for value in info.get("author", [])]
+        authors = [latex_to_text(value).strip().rstrip(" ,.") for value in info.get("author", [])]
         title = info.get("title", [None])[0]
         venue = (info.get("journal") or info.get("booktitle") or [None])[0]
         year = parse_year((info.get("year") or [None])[0]) or year
@@ -1375,15 +1384,30 @@ def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, s
             paren = _PAREN_YEAR_RE.search(body)
             first_italic = _ITALIC_RE.search(body)
             first_bold = body.find("\\textbf")
-            if (
-                paren
-                and paren.start() < 400
+            initials_first = _initials_first_authors(_spaced(body))
+            rest_after_paren = body[paren.end() :].lstrip(" .,") if paren else ""
+            before_paren = body[: paren.start()].strip() if paren else ""
+            has_apa_separator = any(body[paren.end() :].lstrip().startswith(sep) for sep in (".", ":")) if paren else False
+            has_title_preps = bool(re.search(r"\b(in|of|on|for|with|to|from|via|using|based|towards|through)\b", before_paren, re.I))
+            is_apa = (
+                paren is not None
+                and paren.start() < 250
+                and has_apa_separator
+                and not has_title_preps
+                and len(rest_after_paren.split()) >= 2
+                and len(rest_after_paren) >= 10
+                and not re.search(r"arxiv|doi|https?://|preprint", before_paren, re.I)
+                and not (initials_first is not None and initials_first[1] < paren.start())
+                and not rest_after_paren.lower().startswith("doi:")
                 and (first_italic is None or paren.start() < first_italic.start())
                 and (first_bold < 0 or paren.start() < first_bold)
-            ):
+            )
+            if is_apa:
                 # APA/author-year: "Authors (2020). Title. Venue, ..."
                 authors_text = body[: paren.start()]
-                rest = body[paren.end() :].lstrip(" .,")
+                if label_year is None:
+                    year = int(paren.group(1))
+                rest = rest_after_paren
                 italic = _ITALIC_RE.match(rest)
                 if italic:
                     title = italic.group(1) or italic.group(2)
@@ -1395,54 +1419,78 @@ def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, s
                 venue = (italic.group(1) or italic.group(2)) if italic else rest.strip(" ,.").split(",")[0]
             else:
                 italic = _ITALIC_RE.search(body)
-                # "Smith, A." -- the surname must not itself be an initial, or
-                # "Y. Aharonov, F. Colombo" would be read surname-first.
+                vancouver_match = re.match(
+                    r"^\s*((?:[A-Z][\w'\-]+\s+[A-Z]{1,3},\s*)+[A-Z][\w'\-]+\s+[A-Z]{1,3})\.\s+([A-Z].*)",
+                    body,
+                    re.DOTALL,
+                )
                 surname_first = re.match(
                     r"\s*[A-Z][^\s,.]+(?:\s[A-Z][^\s,.]+)?,\s*[A-Z][a-z]?\.", latex_to_text(body)
                 )
                 spaced = _spaced(body)
-                initials_first = None if surname_first else _initials_first_authors(spaced)
-                if initials_first is not None:
+                initials_first = None if surname_first else initials_first
+                if vancouver_match:
+                    authors_text = vancouver_match.group(1)
+                    title, venue = _title_venue_after_authors(vancouver_match.group(2))
+                elif initials_first is not None:
                     end, title_start, lead_year = initials_first
                     authors_text = body[:end]
                     title, venue = _title_venue_after_authors(spaced[title_start:])
+                    if (lead_year is None and paren is not None and paren.start() >= title_start
+                            and spaced[paren.end():].lstrip().startswith(",") and title
+                            and title.rstrip().endswith(paren.group(0))):
+                        title = title[: -len(paren.group(0))].rstrip()
                     year = lead_year or year
                 elif surname_first:
-                    end = _authors_end_surname_first(body)
-                    authors_text = body[:end] if end > 0 else body.split(".")[0]
-                    rest = body[end:] if end > 0 else ""
-                    cut = _top_level_period_cut(rest)
-                    if italic and (cut < 0 or italic.start() - end <= cut):
-                        title = rest[: max(0, italic.start() - end)].strip(" ,.") or None
+                    colon_match = re.match(r"^\s*([^:]{3,300}?):\s+([A-Z].*)", body, re.DOTALL)
+                    colon_cand = colon_match.group(1).strip() if colon_match else ""
+                    is_colon_authors = (
+                        colon_match is not None
+                        and not re.search(r"arxiv|doi|https?://|\bvol\b|\bpp\b|\bissue\b|\bpage\b|\bnote\b|\bin\b", colon_cand, re.I)
+                        and not re.search(r"[A-Za-z]{3,}\.\s+[A-Za-z]", colon_cand)
+                        and not re.search(r"\b(and|\\&|&)\s+[A-Za-z\-]+(?:\s+[A-Za-z\.]+)?,\s*", colon_cand)
+                        and bool(re.search(r"(?:,\s*[A-Z][a-z]?\.?|\b[A-Z]\.|\band\s+[A-Z][\w\'\-]+(?:\s+[A-Z]\.?)?)\s*$", colon_cand, re.I))
+                        and bool(parse_free_authors(colon_cand))
+                    )
+                    if is_colon_authors and colon_match:
+                        authors_text = colon_match.group(1)
+                        title, venue = _title_venue_after_authors(colon_match.group(2))
                     else:
-                        title = rest[:cut] if cut > 0 else None
-                    venue = (italic.group(1) or italic.group(2)) if italic else None
+                        end = _authors_end_surname_first(body)
+                        authors_text = body[:end] if end > 0 else body.split(".")[0]
+                        rest = body[end:] if end > 0 else ""
+                        cut = _top_level_period_cut(rest)
+                        if italic and (cut < 0 or italic.start() - end <= cut):
+                            title = rest[: max(0, italic.start() - end)].strip(" ,.") or None
+                        else:
+                            title = rest[:cut] if cut > 0 else None
+                        venue = (italic.group(1) or italic.group(2)) if italic else None
                 else:
                     # "I. Surname, J. Other, and K. Last, Title, Venue ..." (math
-                    # and physics styles). Physics often omits the title.
-                    and_match = None
-                    for and_match in re.finditer(r"\band\b|\\&", body[: italic.start() if italic else len(body)]):
-                        pass
-                    search_from = and_match.end() if and_match else 0
-                    comma = re.search(r",", body[search_from:])
-                    end = search_from + comma.start() if comma else -1
-                    if italic and (end < 0 or italic.start() < end):
-                        end = italic.start()
-                    authors_text = body[:end] if end > 0 else ""
-                    rest = body[end:].lstrip(" ,") if end > 0 else body
-                    if italic and italic.start() >= end:
-                        before = body[end : italic.start()].strip(" ,.")
-                        if before and len(before.split()) >= 3:
-                            title, venue = before, italic.group(1) or italic.group(2)
+                        # and physics styles). Physics often omits the title.
+                        and_match = None
+                        for and_match in re.finditer(r"\band\b|\\&", body[: italic.start() if italic else len(body)]):
+                            pass
+                        search_from = and_match.end() if and_match else 0
+                        comma = re.search(r",", body[search_from:])
+                        end = search_from + comma.start() if comma else -1
+                        if italic and (end < 0 or italic.start() < end):
+                            end = italic.start()
+                        authors_text = body[:end] if end > 0 else ""
+                        rest = body[end:].lstrip(" ,") if end > 0 else body
+                        if italic and italic.start() >= end:
+                            before = body[end : italic.start()].strip(" ,.")
+                            if before and len(before.split()) >= 3:
+                                title, venue = before, italic.group(1) or italic.group(2)
+                            else:
+                                title = italic.group(1) or italic.group(2)
+                                after = body[italic.end() :].strip(" ,.")
+                                venue = re.split(r"\\textbf|\(|,|\d", after)[0] or None
+                        elif _ABBREVIATED_VENUE_RE.match(rest):
+                            venue = re.split(r"\\textbf|\d", rest)[0]
                         else:
-                            title = italic.group(1) or italic.group(2)
-                            after = body[italic.end() :].strip(" ,.")
-                            venue = re.split(r"\\textbf|\(|,|\d", after)[0] or None
-                    elif _ABBREVIATED_VENUE_RE.match(rest):
-                        venue = re.split(r"\\textbf|\d", rest)[0]
-                    else:
-                        cut = _top_level_period_cut(rest)
-                        title = rest[:cut] if cut > 0 else None
+                            cut = _top_level_period_cut(rest)
+                            title = rest[:cut] if cut > 0 else None
 
     venue_text = _clean_field(venue)
     entry_type = _venue_type(venue_text, body, eprint)

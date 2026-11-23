@@ -513,6 +513,28 @@ class AuditTests(unittest.TestCase):
         labels2, _ = label_publication_entries('2606.10001', [entry], [cand2, cand1], config_v2)
         self.assertEqual(labels1, labels2)
 
+    def test_v2_unreadable_competitor_blocks_match_in_either_order(self):
+        """An unreadable candidate with the same title may be the true target."""
+        from src.matching.labelling import label_publication_entries
+        config = MatcherConfig('khanh-cascade-m3-v2', 0.90, 'ignore', 'automatic')
+        entry = {
+            'arxiv_id': '2606.10001', 'citation_key': 'same-title', 'entry_type': 'article',
+            'title': 'Attention is all you need', 'authors': ['Ashish Vaswani'],
+            'year': 2017, 'doi': None, 'journal': None, 'url': None,
+        }
+        good = {
+            'arxiv_id': '2606.10001', 'ref_arxiv_id': '1706.03762',
+            'ref_title': 'Attention is all you need', 'ref_authors': ['Ashish Vaswani'],
+            'ref_submission_date': '2017-06-12', 'ref_s2_id': None,
+        }
+        unreadable = {**good, 'ref_arxiv_id': '1706.03763', 'ref_authors': 'Ashish Vaswani'}
+        for candidates in ([good, unreadable], [unreadable, good]):
+            with self.subTest(order=[r['ref_arxiv_id'] for r in candidates]):
+                labels, diagnostics = label_publication_entries('2606.10001', [entry], candidates, config)
+                self.assertEqual(labels[0]['status'], 'PENDING')
+                self.assertIsNone(labels[0]['groundtruth_arxiv_id'])
+                self.assertTrue(any(d['rule'] == 'candidate_cleaning_error' for d in diagnostics))
+
 
 if __name__ == '__main__':
     unittest.main()

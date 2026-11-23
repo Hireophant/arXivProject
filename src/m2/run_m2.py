@@ -56,7 +56,7 @@ def _compute_source_fingerprint(paper_dir: Path, specs: list[dict[str, Any]]) ->
         if not vdir.is_dir():
             vdir = paper_dir / "sources" / f"v{v}"
         if vdir.is_dir():
-            for fpath in sorted(vdir.rglob("*")):
+            for fpath in sorted(vdir.rglob("*"), key=lambda path: path.relative_to(vdir).parts):
                 if fpath.is_file():
                     rel = fpath.relative_to(vdir).as_posix()
                     size = fpath.stat().st_size
@@ -669,7 +669,7 @@ def _rename_map_for_version(rename_maps: Any, version: int) -> dict[str, str]:
 def process_paper(
     paper_dir_text: str,
     output_root_text: str,
-    force: bool = False,
+    force: bool | set[str] | list[str] = False,
     recovery_manifest: str | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
@@ -694,7 +694,13 @@ def process_paper(
         if recovery_store is None:
             raise RuntimeError(f"Failed to load recovery store from {manifest_p}")
 
-    if (publication_dir / "_SUCCESS").is_file() and not force:
+    should_force = bool(force is True)
+    if not should_force and isinstance(force, (set, list, tuple)):
+        aid_dot = arxiv_id.replace("-", ".")
+        aid_dash = arxiv_id.replace(".", "-")
+        should_force = (arxiv_id in force) or (aid_dot in force) or (aid_dash in force)
+
+    if (publication_dir / "_SUCCESS").is_file() and not should_force:
         previous: dict[str, Any] | None = None
         stats_file = publication_dir / "stats.json"
         if stats_file.is_file():
@@ -1510,12 +1516,61 @@ def run(args: argparse.Namespace) -> int:
             raise RuntimeError(f"Failed to load recovery store from {rec_path}")
         recovery_manifest_digest = rec_store.digest
 
+    reprocess_set: set[str] = set()
+    reprocess_arg = getattr(args, "reprocess_papers", None)
+    if reprocess_arg is not None:
+        if isinstance(reprocess_arg, (list, set, tuple)):
+            requested = list(reprocess_arg)
+        elif isinstance(reprocess_arg, str):
+            p = Path(reprocess_arg)
+            if p.is_file():
+                if p.suffix == ".json":
+                    try:
+                        data = json.loads(p.read_text(encoding="utf-8"))
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(f"Invalid reprocess JSON file: {p}") from exc
+                    if not isinstance(data, (list, dict)):
+                        raise ValueError(f"Reprocess JSON must be an ID list or object: {p}")
+                    requested = list(data)
+                elif p.suffix == ".txt":
+                    requested = [line.strip() for line in p.read_text(encoding="utf-8").splitlines()
+                                 if line.strip() and not line.lstrip().startswith("#")]
+                else:
+                    raise ValueError(f"Reprocess file must be .txt or .json: {p}")
+            elif p.suffix in {".txt", ".json"}:
+                raise FileNotFoundError(f"Reprocess ID file not found: {p}")
+            else:
+                requested = reprocess_arg.split(",")
+        else:
+            raise ValueError("reprocess_papers must be an ID sequence, comma-separated IDs, or .txt/.json path")
+
+        if not requested or any(not isinstance(value, str) or not value.strip() for value in requested):
+            raise ValueError("reprocess_papers must contain at least one non-empty arXiv ID")
+        reprocess_set = {value.strip().replace(".", "-") for value in requested}
+        all_ids = {paper.name for paper in all_papers}
+        selected_ids = {paper.name for paper in papers}
+        unknown = reprocess_set - all_ids
+        excluded = reprocess_set - selected_ids
+        if unknown:
+            raise ValueError(f"reprocess papers not found in input corpus: {sorted(unknown)}")
+        if excluded:
+            raise ValueError(f"reprocess papers excluded by --limit: {sorted(excluded)}")
+        if getattr(args, "force", False):
+            raise ValueError("--force cannot be combined with --reprocess-papers")
+
     started = time.perf_counter()
     memory = MemorySampler()
     memory.start()
     results: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
     workers = args.workers or max(1, (os.cpu_count() or 2) - 1)
+
+    def _is_paper_forced(paper_path: Path) -> bool:
+        if getattr(args, "force", False):
+            return True
+        if not reprocess_set:
+            return False
+        return paper_path.name in reprocess_set
 
     try:
         if workers == 1:
@@ -1524,7 +1579,7 @@ def run(args: argparse.Namespace) -> int:
                     result = process_paper(
                         str(paper),
                         str(output_root),
-                        args.force,
+                        _is_paper_forced(paper),
                         recovery_manifest=recovery_manifest_str,
                     )
                     results.append(result)
@@ -1544,7 +1599,7 @@ def run(args: argparse.Namespace) -> int:
                         process_paper,
                         str(paper),
                         str(output_root),
-                        args.force,
+                        _is_paper_forced(paper),
                         recovery_manifest_str,
                     ): paper
                     for paper in papers
@@ -1568,6 +1623,10 @@ def run(args: argparse.Namespace) -> int:
 
     parse_wall_time = time.perf_counter() - started
     freshly_processed = [row for row in results if row["status"] == "ok"]
+    not_reprocessed = reprocess_set - {str(row["arxiv_id"]).replace(".", "-") for row in freshly_processed}
+    if not_reprocessed:
+        errors.append({"paper": ", ".join(sorted(not_reprocessed)),
+                       "error": "Requested papers were not reprocessed", "traceback": ""})
     completed = [row for row in results if row["status"] in {"ok", "skipped"}]
     skipped = [row for row in results if row["status"] == "skipped"]
     paper_stats_records = _write_paper_stats_jsonl(
@@ -1904,6 +1963,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--limit", type=int, default=None, help="Process the first N papers")
     parser.add_argument("--force", action="store_true", help="Reprocess completed papers")
+    parser.add_argument(
+        "--reprocess-papers",
+        default=None,
+        help="Comma-separated arXiv IDs or path to a text/json file with IDs to selectively force reprocess even if _SUCCESS exists",
+    )
     parser.add_argument(
         "--parquet",
         action="store_true",

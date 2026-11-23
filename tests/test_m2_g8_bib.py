@@ -261,6 +261,285 @@ class DedupTests(unittest.TestCase):
             sorted(rows[0]), sorted(["arxiv_id", "citation_key", "entry_type", "title", "authors", "year", "doi", "journal", "url"])
         )
 
+    def test_bibitem_trailing_year_and_multiauthor_parsing(self) -> None:
+        # Case 1: Trailing year with title (AAP04 / ref-24 style) must not trigger fake APA
+        text1 = r"\bibitem{AAP04} A. Author, B. Author, Analysis of Astronomical Phenomena, Astron. Astrophys. 415, 123 (2004)."
+        e1 = item(text1)
+        self.assertEqual(e1.citation_key, "AAP04")
+        self.assertEqual(e1.authors, ["A. Author", "B. Author"])
+        self.assertEqual(e1.title, "Analysis of Astronomical Phenomena")
+        self.assertEqual(e1.year, 2004)
+
+        # Case 2: Multi-author preprint (ref-24 style)
+        text2 = r"\bibitem{ref-24} X. Li, Y. Hu, A. Beirami, and Z. Smith, Optimal regret bounds for bandit learning, arXiv preprint arXiv:2401.12345 (2024)."
+        e2 = item(text2)
+        self.assertEqual(e2.citation_key, "ref-24")
+        self.assertEqual(e2.authors, ["X. Li", "Y. Hu", "A. Beirami", "Z. Smith"])
+        self.assertEqual(e2.year, 2024)
+        self.assertIn("Optimal regret bounds", e2.title or "")
+
+        # Case 3: Titleless physics paper with DOI (GomezLeon style)
+        text3 = r"\bibitem{GomezLeon2024anomalousfloquet} A. Gomez-Leon, Phys. Rev. Lett. 132, 123456 (2024), doi:10.1103/PhysRevLett.132.123456."
+        e3 = item(text3)
+        self.assertEqual(e3.citation_key, "GomezLeon2024anomalousfloquet")
+        self.assertEqual(e3.authors, ["A. Gomez-Leon"])
+        self.assertIsNone(e3.title)
+        self.assertEqual(e3.doi, "10.1103/physrevlett.132.123456")
+        self.assertEqual(e3.year, 2024)
+
+    def test_bibitem_parenthesized_year_positions_do_not_swallow_title(self) -> None:
+        cases = [
+            (r'\bibitem{apa} Smith, J. (2020). A clear paper title. Journal of Testing 4, 12.',
+             ['J. Smith'], 'A clear paper title', 2020),
+            (r'\bibitem{middle} J. Smith and A. Doe, A clear paper title (2020), J. Test 4, 12. doi:10.1234/foo',
+             ['J. Smith', 'A. Doe'], 'A clear paper title', 2020),
+            (r'\bibitem{doi_only} J. Smith and A. Doe, A clear paper title (2020), doi:10.1234/foo',
+             ['J. Smith', 'A. Doe'], 'A clear paper title', 2020),
+            (r'\bibitem{many} Smith, J. (2020). The 2019 review of 2018 results. J. Test 4 (2021).',
+             ['J. Smith'], 'The 2019 review of 2018 results', 2020),
+            (r'\bibitem{titleyear} Smith, J. (2020). The (2019) review of results. J. Test 4.',
+             ['J. Smith'], 'The (2019) review of results', 2020),
+            (r'\bibitem{titleyear2} J. Smith and A. Doe, The (2019) review of results, J. Test 4 (2020).',
+             ['J. Smith', 'A. Doe'], 'The (2019) review of results', 2020),
+        ]
+        for raw, authors, title, year in cases:
+            with self.subTest(raw=raw):
+                entry = item(raw)
+                self.assertEqual(entry.authors, authors)
+                self.assertEqual(entry.title, title)
+                self.assertEqual(entry.year, year)
+
+
+    def test_real_corpus_recovered_keys(self) -> None:
+        # 1. 2606.16216/AAP04: Colon delimiter after surname-first authors
+        raw_aap04 = r"\bibitem{AAP04} Al-Qassem, H., Al-Salman, A., Pan, Y.: Singular integrals associated to homogeneous mappings with rough kernels. Hokkaido Math. J. \textbf{33}, 551--569 (2004)"
+        e_aap04 = item(raw_aap04)
+        self.assertEqual(e_aap04.citation_key, "AAP04")
+        self.assertEqual(e_aap04.authors, ["H. Al-Qassem", "A. Al-Salman", "Y. Pan"])
+        self.assertEqual(e_aap04.title, "Singular integrals associated to homogeneous mappings with rough kernels")
+        self.assertEqual(e_aap04.year, 2004)
+        self.assertEqual(e_aap04.journal, "Hokkaido Math. J")
+
+        # 2. 2606.16304/ref-24: Vancouver style unpunctuated initials and title with colon
+        raw_ref24 = r"\bibitem{ref-24} Li T, Hu S, Beirami A, Smith V. Ditto: Fair and robust federated learning through personalization. In: Proceedings of the 38th International Conference on Machine Learning (ICML); 2021 Jul 18-24; Virtual. p. 6357-6368."
+        e_ref24 = item(raw_ref24)
+        self.assertEqual(e_ref24.citation_key, "ref-24")
+        self.assertEqual(e_ref24.authors, ["Li T", "Hu S", "Beirami A", "Smith V"])
+        self.assertEqual(e_ref24.title, "Ditto: Fair and robust federated learning through personalization")
+        self.assertEqual(e_ref24.year, 2021)
+        self.assertEqual(e_ref24.entry_type, "inproceedings")
+
+        # 3. 2606.16942/GomezLeon2024anomalousfloquet: RevTeX deep bibinfo nesting, title=None
+        raw_gomez = (
+            r"\bibitem [{\citenamefont {G{\'{o}}mez-Le{\'{o}}n}(2024)}]{GomezLeon2024anomalousfloquet}%\n"
+            r"  \BibitemOpen\n"
+            r"  \bibfield  {author} {\bibinfo {author} {\bibfnamefont {{\'{A}}.}~\bibnamefont {G{\'{o}}mez-Le{\'{o}}n}},\ }\href {https://doi.org/10.22331/q-2024-11-13-1522} {\bibfield  {journal} {\bibinfo  {journal} {{Quantum}}\ }\textbf {\bibinfo {volume} {8}},\ \bibinfo {pages} {1522} (\bibinfo {year} {2024})}\BibitemShut {NoStop}%"
+        )
+        e_gomez = item(raw_gomez)
+        self.assertEqual(e_gomez.citation_key, "GomezLeon2024anomalousfloquet")
+        self.assertEqual(e_gomez.authors, ["Á. Gómez-León"])
+        self.assertIsNone(e_gomez.title)
+        self.assertEqual(e_gomez.doi, "10.22331/q-2024-11-13-1522")
+        self.assertEqual(e_gomez.year, 2024)
+        self.assertEqual(e_gomez.journal, "Quantum")
+
+    def test_colon_in_title_does_not_swallow_into_authors(self) -> None:
+        raw = r"\bibitem{k} A. Smith and B. Jones, Quantum topology: New results. Phys. Rev. D 12 (2020)."
+        e = item(raw)
+        self.assertEqual(e.authors, ["A. Smith", "B. Jones"])
+        self.assertEqual(e.title, "Quantum topology: New results")
+        self.assertEqual(e.journal, "Phys. Rev. D")
+        self.assertEqual(e.year, 2020)
+
+    def test_real_corpus_source_archive_hash_and_extraction(self) -> None:
+        import hashlib
+        import zipfile
+        archive_path = Path("data/Danh-transport.zip")
+        if not archive_path.is_file():
+            self.skipTest(f"M1 transport archive missing: {archive_path}")
+        expected_sha256 = "b92d8af326760e6575d942fff829e60a6001f9ed1515630979e08b80a84d2b96"
+        actual_sha256 = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+        self.assertEqual(actual_sha256, expected_sha256)
+
+        with zipfile.ZipFile(archive_path) as z:
+            # 1. AAP04 from CJWW_Block_vs_Orlicz_Spaces.tex
+            content_aap = z.read("2606-16216/sources/v1/CJWW_Block_vs_Orlicz_Spaces.tex").decode("utf-8")
+            entries_aap = parse_bibitems(content_aap)
+            e_aap = next(e for e in entries_aap if e.citation_key == "AAP04")
+            self.assertEqual(e_aap.authors, ["H. Al-Qassem", "A. Al-Salman", "Y. Pan"])
+            self.assertEqual(e_aap.title, "Singular integrals associated to homogeneous mappings with rough kernels")
+            self.assertEqual(e_aap.journal, "Hokkaido Math. J")
+            self.assertEqual(e_aap.year, 2004)
+
+            # 2. ref-24 from TSP_template.tex
+            content_ref = z.read("2606-16304/sources/v1/TSP_template.tex").decode("utf-8")
+            entries_ref = parse_bibitems(content_ref)
+            e_ref = next(e for e in entries_ref if e.citation_key == "ref-24")
+            self.assertEqual(e_ref.authors, ["Li T", "Hu S", "Beirami A", "Smith V"])
+            self.assertEqual(e_ref.title, "Ditto: Fair and robust federated learning through personalization")
+            self.assertEqual(e_ref.entry_type, "inproceedings")
+            self.assertEqual(e_ref.year, 2021)
+
+            # 3. GomezLeon from manuscript-arxiv.tex
+            content_gomez = z.read("2606-16942/sources/v1/manuscript-arxiv.tex").decode("utf-8")
+            entries_gomez = parse_bibitems(content_gomez)
+            e_gomez = next(e for e in entries_gomez if e.citation_key == "GomezLeon2024anomalousfloquet")
+            self.assertEqual(e_gomez.authors, ["Á. Gómez-León"])
+            self.assertIsNone(e_gomez.title)
+            self.assertEqual(e_gomez.doi, "10.22331/q-2024-11-13-1522")
+            self.assertEqual(e_gomez.journal, "Quantum")
+            self.assertEqual(e_gomez.year, 2024)
+
+
+class SelectiveReprocessingTests(unittest.TestCase):
+    def test_source_fingerprint_uses_portable_case_sensitive_order(self) -> None:
+        from src.m2.run_m2 import _compute_source_fingerprint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paper = Path(tmp) / "2606-00001"
+            source = paper / "sources" / "v1"
+            source.mkdir(parents=True)
+            (source / "A").mkdir()
+            (source / "A" / "file.tex").write_bytes(b"F")
+            (source / "A.txt").write_bytes(b"A")
+            (source / "B.tex").write_bytes(b"B")
+            (source / "a.tex").write_bytes(b"a")
+            specs = [{"version": "v1", "source_status": "ok"}]
+
+            # Linux Path order compares path components case-sensitively.
+            self.assertEqual(
+                _compute_source_fingerprint(paper, specs),
+                "9b286658f1847c21c9de2fc3",
+            )
+
+    def test_selective_reprocessing_skips_unaffected_and_reparses_targeted(self) -> None:
+        """Prove that selective reprocessing skips papers outside the list and reparses affected papers."""
+        import argparse
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from src.m2 import run_m2
+        from src.m2.run_m2 import process_paper
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            raw_corpus = tmp_path / "raw"
+            out_corpus = tmp_path / "out"
+            raw_corpus.mkdir(parents=True)
+            out_corpus.mkdir(parents=True)
+
+            # Paper 1: 2606.16216 (colon in title, AAP04)
+            p1_dir = raw_corpus / "2606-16216"
+            v1_dir = p1_dir / "sources" / "v1"
+            v1_dir.mkdir(parents=True)
+            (p1_dir / "metadata.json").write_text(
+                json.dumps({"arxiv_id": "2606.16216", "versions": [{"version": "v1", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+            tex_content_1 = (
+                r"\documentclass{article}" "\n"
+                r"\begin{document}" "\n"
+                r"Test paper 1 citing \cite{AAP04}." "\n"
+                r"\begin{thebibliography}{1}" "\n"
+                r"\bibitem{AAP04} Al-Qassem, H., Al-Salman, A., Pan, Y.: Singular integrals associated to homogeneous mappings with rough kernels. Hokkaido Math. J. \textbf{33}, 551--569 (2004)" "\n"
+                r"\end{thebibliography}" "\n"
+                r"\end{document}"
+            )
+            (v1_dir / "main.tex").write_text(tex_content_1, encoding="utf-8")
+
+            # Paper 2: 2606.99999 (unaffected paper)
+            p2_dir = raw_corpus / "2606-99999"
+            v2_dir = p2_dir / "sources" / "v1"
+            v2_dir.mkdir(parents=True)
+            (p2_dir / "metadata.json").write_text(
+                json.dumps({"arxiv_id": "2606.99999", "versions": [{"version": "v1", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+            tex_content_2 = (
+                r"\documentclass{article}" "\n"
+                r"\begin{document}" "\n"
+                r"Test paper 2 citing \cite{standard}." "\n"
+                r"\begin{thebibliography}{1}" "\n"
+                r"\bibitem{standard} J. Doe, A Standard Title, Journal of Tests 1 (2020)." "\n"
+                r"\end{thebibliography}" "\n"
+                r"\end{document}"
+            )
+            (v2_dir / "main.tex").write_text(tex_content_2, encoding="utf-8")
+
+            # 1. Initial baseline run for both papers
+            res1 = process_paper(str(p1_dir), str(out_corpus), force=True)
+            res2 = process_paper(str(p2_dir), str(out_corpus), force=True)
+            self.assertEqual(res1["status"], "ok")
+            self.assertEqual(res2["status"], "ok")
+
+            out_p1_dir = out_corpus / "2606-16216"
+            out_p2_dir = out_corpus / "2606-99999"
+            self.assertTrue((out_p1_dir / "_SUCCESS").is_file())
+            self.assertTrue((out_p2_dir / "_SUCCESS").is_file())
+
+            p1_bibtex_hash_before = hashlib.sha256((out_p1_dir / "bibtex.jsonl").read_bytes()).hexdigest()
+            p2_bibtex_hash_before = hashlib.sha256((out_p2_dir / "bibtex.jsonl").read_bytes()).hexdigest()
+            raw_p1_hash_before = hashlib.sha256((v1_dir / "main.tex").read_bytes()).hexdigest()
+            raw_p2_hash_before = hashlib.sha256((v2_dir / "main.tex").read_bytes()).hexdigest()
+
+            # 2. Run selective reprocessing for only 2606.16216
+            args = argparse.Namespace(
+                input=str(raw_corpus),
+                output=str(out_corpus),
+                workers=1,
+                limit=None,
+                force=False,
+                reprocess_papers=["2606.16216"],
+                parquet=False,
+                recovery=None,
+                export_mode="handoff",
+                archive=None,
+                inventory=False,
+            )
+            results = {}
+            original_process = run_m2.process_paper
+
+            def record_process(*call_args, **call_kwargs):
+                result = original_process(*call_args, **call_kwargs)
+                results[result["arxiv_id"]] = result["status"]
+                return result
+
+            with patch.object(run_m2, "process_paper", side_effect=record_process):
+                exit_code = run_m2.run(args)
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(results, {"2606-16216": "ok", "2606-99999": "skipped"})
+
+            # 3. Verify Paper 2 was SKIPPED and completely untouched
+            p2_bibtex_hash_after = hashlib.sha256((out_p2_dir / "bibtex.jsonl").read_bytes()).hexdigest()
+            self.assertEqual(p2_bibtex_hash_before, p2_bibtex_hash_after)
+
+            # 4. Verify Paper 1 was REPROCESSED with patched bib.py
+            p1_bibtex_hash_after = hashlib.sha256((out_p1_dir / "bibtex.jsonl").read_bytes()).hexdigest()
+            self.assertEqual(p1_bibtex_hash_before, p1_bibtex_hash_after)
+
+            reparsed_p1_rows = [json.loads(line) for line in (out_p1_dir / "bibtex.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(len(reparsed_p1_rows), 1)
+            self.assertEqual(reparsed_p1_rows[0]["title"], "Singular integrals associated to homogeneous mappings with rough kernels")
+            self.assertEqual(reparsed_p1_rows[0]["authors"], ["H. Al-Qassem", "A. Al-Salman", "Y. Pan"])
+
+            # 5. Verify raw input corpus is completely unchanged (read-only snapshot)
+            self.assertEqual(hashlib.sha256((v1_dir / "main.tex").read_bytes()).hexdigest(), raw_p1_hash_before)
+            self.assertEqual(hashlib.sha256((v2_dir / "main.tex").read_bytes()).hexdigest(), raw_p2_hash_before)
+
+            args.reprocess_papers = ["2606.00000"]
+            with self.assertRaisesRegex(ValueError, "reprocess.*not found"):
+                run_m2.run(args)
+            args.reprocess_papers = ["2606.99999"]
+            args.limit = 1
+            with self.assertRaisesRegex(ValueError, "reprocess.*excluded"):
+                run_m2.run(args)
+            args.limit = None
+            bad_json = tmp_path / "bad.json"
+            bad_json.write_text("{broken", encoding="utf-8")
+            args.reprocess_papers = str(bad_json)
+            with self.assertRaises(ValueError):
+                run_m2.run(args)
+
 
 if __name__ == "__main__":
     unittest.main()

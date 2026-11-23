@@ -36,7 +36,7 @@ _SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv'}
 # Confirmed by Khánh on 2026-11-15; unknown difficult names still require review.
 _ORGANIZATIONS = {
     'openai', 'anthropic', 'google', 'nvidia', 'deepseek-ai', 'deepseek',
-    'microsoft', 'xai', 'meta', 'minimax', 'github', 'gsma', 'nasa', '3gpp',
+    'microsoft', 'xai', 'meta', 'ai@meta', 'minimax', 'github', 'gsma', 'nasa', '3gpp',
     'maa', 'cern', 'apple', 'amazon', 'ibm', 'intel',
     'openrouter', 'cohere', 'qwen', 'qwenteam', 'mistral', 'stability',
     'eleutherai', 'allenai', 'deepmind', 'alibaba', 'tencent', 'bytedance',

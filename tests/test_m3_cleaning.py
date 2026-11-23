@@ -95,6 +95,14 @@ class CleaningTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(clean_entry(self.entry(authors=[raw]))['author_keys'], [expected])
 
+    def test_ai_at_meta_keeps_distinct_organization_and_valid_coauthor(self):
+        # 2602.00056 / llama3modelcard has AI@Meta in M2, per the M3 handoff.
+        row = self.entry(arxiv_id='2602.00056', citation_key='llama3modelcard',
+                         authors=['AI@Meta', 'Alice Smith'])
+        clean = clean_entry(row)
+        self.assertEqual(clean['author_keys'], ['ai@meta', 'smith a'])
+        self.assertNotEqual(clean_entry(self.entry(authors=['Meta']))['author_keys'], ['ai@meta'])
+
     def test_real_train_cleans_all_records_and_preserves_input(self):
         for table, cleaner, output_table in [('bibtex', clean_entry, 'clean_entries'),
                                               ('references', clean_reference, 'clean_references')]:
