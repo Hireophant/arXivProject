@@ -57,6 +57,26 @@ HCMUS_CSC14119_Group8_arXivProject/
 /data-M3/workspace/*
 !/data-M3/workspace/pending-v2.2-trace/
 
+# Share only the reviewed M3 handoff ZIPs and their README.
+!/data-M3/handoff/
+/data-M3/handoff/*
+!/data-M3/handoff/khanh-20261119/
+/data-M3/handoff/khanh-20261119/*
+!/data-M3/handoff/khanh-20261119/README.md
+!/data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip
+!/data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip
+
+# Khang's selection handoff (blank template and review artifacts only).
+!/data-M3/handoff/khang-20261120/
+/data-M3/handoff/khang-20261120/*
+!/data-M3/handoff/khang-20261120/README.md
+!/data-M3/handoff/khang-20261120/manual_template.csv
+!/data-M3/handoff/khang-20261120/annotation_context.jsonl
+!/data-M3/handoff/khang-20261120/exceptions.csv
+!/data-M3/handoff/khang-20261120/publications.csv
+!/data-M3/handoff/khang-20261120/manual_entries.csv
+!/data-M3/handoff/khang-20261120/selection_manifest.json
+
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
 /HCMUS_CSC14119_Group8_arXivProject/

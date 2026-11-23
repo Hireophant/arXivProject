@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import pyarrow.parquet as pq
 
+from src.matching.annotation_import import import_annotation_files
 from src.matching.contracts import MatcherConfig, ModelConfig, RunConfig
 from src.matching.export import stage_submission_dataset
 from src.matching.inputs import iter_publications, load_input_manifest
@@ -53,6 +54,9 @@ def run_pilot(
     reset_selection: bool = False,
     reset_labels: bool = False,
     force_recompute: bool = False,
+    manual_files: tuple[Path, ...] = (),
+    automatic_file: Path | None = None,
+    annotation_manifest: Path | None = None,
 ) -> dict:
     input_pack = Path(input_pack).resolve()
     output_root = Path(output_root).resolve()
@@ -79,6 +83,13 @@ def run_pilot(
     manifest = load_input_manifest(input_pack)
     pub_count = manifest.get("publication_count", len(manifest.get("m1_readiness", {})))
     print(f"Loaded input pack manifest: {pub_count} publications (synthetic={manifest.get('synthetic', False)})")
+
+    importing = bool(manual_files or automatic_file or annotation_manifest)
+    if importing:
+        if not (manual_files and automatic_file and annotation_manifest):
+            raise ValueError("Supply --manual-file, --automatic-file and --annotation-manifest together")
+        if reset_selection or reset_labels or not (selection_dir / "publications.csv").is_file():
+            raise ValueError("Import requires the existing selection used to create the templates")
 
     # 2. Selection: Load existing if present, else create
     if selection_dir.is_dir() and (selection_dir / "publications.csv").is_file() and not reset_selection:
@@ -110,17 +121,26 @@ def run_pilot(
 
     # Gather entries for template / validation
     all_entries = []
-    for pub in iter_publications(input_pack, allow_missing_m1=True):
+    all_references = []
+    selected_ids = {r["arxiv_id"] for r in selection_rows}
+    for pub in iter_publications(input_pack, publication_ids=selected_ids):
+        if importing:
+            all_references.extend(pub["references"])
         all_entries.extend(pub["entries"])
 
     # 3. Create manual template if manual publications exist
     manual_template = workspace_dir / "manual_annotation_template.csv"
-    if any(p.get("pool") == "manual" for p in selection_rows):
+    if not importing and any(p.get("pool") == "manual" for p in selection_rows):
         create_manual_annotation_template(selection_rows, all_entries, manual_template, overwrite=False)
         print(f"Manual annotation template prepared: {manual_template}")
 
     # 4. Labels: Load existing if present, else compute automatic cascade
-    if labels_path.is_file() and not reset_labels:
+    if importing:
+        labels_path = import_annotation_files(selection_dir, manifest["snapshot_id"], annotation_manifest,
+                                              manual_files, automatic_file, all_entries, all_references,
+                                              workspace_dir / "combined_labels")
+        labels = load_label_file(labels_path)
+    elif labels_path.is_file() and not reset_labels:
         print(f"Loading existing labels from {labels_path}...")
         labels = load_label_file(labels_path)
     else:
@@ -258,6 +278,9 @@ if __name__ == "__main__":
     parser.add_argument("--model-kind", choices=["logistic_regression", "xgboost_classifier", "lambdamart"],
                         default="logistic_regression", help="Model family to train and evaluate.")
 
+    parser.add_argument("--manual-file", type=Path, action="append", default=[], help="Filled manual CSV/JSONL; repeat for each annotator.")
+    parser.add_argument("--automatic-file", type=Path, help="Automatic pool labels for this selection.")
+    parser.add_argument("--annotation-manifest", type=Path, help="Selection manifest supplied with the annotation template.")
     args = parser.parse_args()
     run_pilot(
         input_pack=args.input_pack,
@@ -267,6 +290,7 @@ if __name__ == "__main__":
         staging_dir=args.staging_dir,
         allow_pilot=not args.production,
         model_kind=args.model_kind,
+        manual_files=args.manual_file, automatic_file=args.automatic_file, annotation_manifest=args.annotation_manifest,
         reset_selection=args.reset_selection,
         reset_labels=args.reset_labels,
         force_recompute=args.force_recompute,
