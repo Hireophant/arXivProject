@@ -1471,7 +1471,66 @@ def export_parquet_tables(
     return dest
 
 
+def _auto_discover_reprocess_context(reprocess_arg: Any) -> tuple[Path, Path, bool]:
+    ids: list[str] = []
+    if isinstance(reprocess_arg, (list, tuple, set)):
+        for x in reprocess_arg:
+            if isinstance(x, str):
+                if (x.endswith(".txt") or x.endswith(".json")) and Path(x).is_file():
+                    p = Path(x)
+                    if p.suffix == ".json":
+                        data = json.loads(p.read_text(encoding="utf-8"))
+                        ids.extend(list(data) if isinstance(data, (list, dict)) else [])
+                    elif p.suffix == ".txt":
+                        ids.extend([line.strip() for line in p.read_text(encoding="utf-8").splitlines() if line.strip() and not line.lstrip().startswith("#")])
+                else:
+                    for part in x.split(","):
+                        if part.strip():
+                            ids.append(part.strip())
+    elif isinstance(reprocess_arg, str):
+        p = Path(reprocess_arg)
+        if p.is_file():
+            if p.suffix == ".json":
+                data = json.loads(p.read_text(encoding="utf-8"))
+                ids.extend(list(data) if isinstance(data, (list, dict)) else [])
+            elif p.suffix == ".txt":
+                ids.extend([line.strip() for line in p.read_text(encoding="utf-8").splitlines() if line.strip() and not line.lstrip().startswith("#")])
+        else:
+            for part in reprocess_arg.split(","):
+                if part.strip():
+                    ids.append(part.strip())
+
+    if not ids:
+        raise ValueError("reprocess_papers must contain at least one non-empty arXiv ID")
+
+    target_dir_names = {ids[0].replace(".", "-"), ids[0].replace("-", ".")}
+    candidate_roots = [
+        Path("data-M3/workspace/accounts"),
+        Path.cwd() / "data-M3" / "workspace" / "accounts",
+    ]
+    for root in candidate_roots:
+        if root.is_dir():
+            for raw_dir in root.glob("*/*/raw"):
+                if any((raw_dir / name).is_dir() for name in target_dir_names):
+                    out_dir = raw_dir.parent / "m2" / "full"
+                    return raw_dir.resolve(), out_dir.resolve(), True
+
+    raise FileNotFoundError(f"Could not automatically locate raw input directory for papers: {ids[:3]}. Please pass --input explicitly.")
+
+
 def run(args: argparse.Namespace) -> int:
+    if getattr(args, "input", None) is None:
+        reprocess_arg = getattr(args, "reprocess_papers", None)
+        if reprocess_arg:
+            discovered_input, discovered_output, auto_parquet = _auto_discover_reprocess_context(reprocess_arg)
+            args.input = str(discovered_input)
+            if getattr(args, "output", "processed") == "processed":
+                args.output = str(discovered_output)
+            if auto_parquet and not getattr(args, "parquet", False):
+                args.parquet = True
+        else:
+            raise ValueError("--input is required")
+
     input_root = Path(args.input).resolve()
     if not input_root.is_dir():
         raise FileNotFoundError(f"Input directory does not exist: {input_root}")
@@ -1520,8 +1579,19 @@ def run(args: argparse.Namespace) -> int:
     reprocess_arg = getattr(args, "reprocess_papers", None)
     if reprocess_arg is not None:
         if isinstance(reprocess_arg, (list, set, tuple)):
-            requested = list(reprocess_arg)
-        elif isinstance(reprocess_arg, str):
+            if len(reprocess_arg) == 1 and isinstance(reprocess_arg[0], str) and (reprocess_arg[0].endswith(".json") or reprocess_arg[0].endswith(".txt")) and Path(reprocess_arg[0]).is_file():
+                reprocess_arg = reprocess_arg[0]
+            else:
+                flat = []
+                for item in reprocess_arg:
+                    if isinstance(item, str) and "," in item:
+                        flat.extend(x.strip() for x in item.split(",") if x.strip())
+                    elif isinstance(item, str):
+                        flat.append(item.strip())
+                    else:
+                        flat.append(item)
+                requested = flat
+        if isinstance(reprocess_arg, str):
             p = Path(reprocess_arg)
             if p.is_file():
                 if p.suffix == ".json":
@@ -1540,8 +1610,8 @@ def run(args: argparse.Namespace) -> int:
             elif p.suffix in {".txt", ".json"}:
                 raise FileNotFoundError(f"Reprocess ID file not found: {p}")
             else:
-                requested = reprocess_arg.split(",")
-        else:
+                requested = [x.strip() for x in reprocess_arg.split(",") if x.strip()]
+        elif not isinstance(reprocess_arg, (list, set, tuple)):
             raise ValueError("reprocess_papers must be an ID sequence, comma-separated IDs, or .txt/.json path")
 
         if not requested or any(not isinstance(value, str) or not value.strip() for value in requested):
@@ -1958,15 +2028,16 @@ def archive_output(output_root: Path, archive_path: Path | None = None) -> Path:
 
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, help="M1 raw directory")
+    parser.add_argument("--input", default=None, help="M1 raw directory")
     parser.add_argument("--output", default="processed", help="M2 output directory")
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--limit", type=int, default=None, help="Process the first N papers")
     parser.add_argument("--force", action="store_true", help="Reprocess completed papers")
     parser.add_argument(
         "--reprocess-papers",
+        nargs="*",
         default=None,
-        help="Comma-separated arXiv IDs or path to a text/json file with IDs to selectively force reprocess even if _SUCCESS exists",
+        help="Comma-separated or space-separated arXiv IDs, or path to a text/json file with IDs to selectively force reprocess even if _SUCCESS exists",
     )
     parser.add_argument(
         "--parquet",
@@ -2003,7 +2074,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    return run(build_argument_parser().parse_args())
+    parser = build_argument_parser()
+    args = parser.parse_args()
+    if args.input is None and not getattr(args, "reprocess_papers", None):
+        parser.error("the following arguments are required: --input")
+    return run(args)
 
 
 if __name__ == "__main__":
