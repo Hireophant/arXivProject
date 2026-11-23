@@ -77,6 +77,14 @@ HCMUS_CSC14119_Group8_arXivProject/
 !/data-M3/handoff/khang-20261120/manual_entries.csv
 !/data-M3/handoff/khang-20261120/selection_manifest.json
 
+# Khanh's export handoff manifests and artifacts.
+!/data-M3/handoff/khanh-20261121/
+/data-M3/handoff/khanh-20261121/*
+!/data-M3/handoff/khanh-20261121/README.md
+!/data-M3/handoff/khanh-20261121/staging_manifest.json
+!/data-M3/handoff/khanh-20261121/automatic-v3-final-manifest.json
+!/data-M3/handoff/khanh-20261121/automatic-v3-final.zip
+
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
 /HCMUS_CSC14119_Group8_arXivProject/
