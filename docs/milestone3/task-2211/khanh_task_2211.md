@@ -2,6 +2,32 @@
 
 Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và chốt nhãn automatic. Nguyên tự rà pool automatic để phát hiện và xử lý lỗi dữ liệu M1/M2, rồi bàn giao bản đã kiểm cho Khánh chạy lại nhãn. Khánh vẫn gửi danh sách lỗi M3 để hai bên đối chiếu theo key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
 
+## Audit train v3 ngày 24/11/2026
+
+Đã chạy lại **1.990 bài automatic train, 89.597 citation** trên tập đã khóa bằng cleaner và runner chung. Lần chạy kiểm SHA-256 đầu vào, độ phủ và `MATCH` trong pool, đối chiếu **1.507 key** từ v2.2 và **104 ca audit** cũ. Gói review giữ `PENDING` ở ca thiếu bằng chứng, ID xung đột hoặc ca `MATCH` của v3 bị runner đổi sang `NO_MATCH`. Kết quả đề xuất có **34.616 `MATCH`, 30.490 `NO_MATCH` và 24.491 `PENDING`**. Trong 36 ca xung đột ID và audit cũ, 5 ca có `MATCH` sau khi đối chiếu nguồn, 31 ca vẫn `PENDING`. Mẫu mù lấy 10 ca mỗi nhóm rule theo seed 42. [Runner audit](../../../scripts/review_m3_v3_train.py) · [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl)
+
+- `Wang:2025vsx` đổi đích từ `2511.21538` sang `2507.22494` theo title và tác giả. `astranavworld` giữ `2512.21714` sau khi đối chiếu hàng kết quả AstraNav-World trong hai bảng benchmark. Mẫu mù phát hiện `Casassus` và `BreChiKre18` bị gán `NO_MATCH` ở v3. DOI xác nhận `1505.07732` cho ca đầu và title cùng ba tác giả xác nhận `1707.00473` cho ca sau. [Wang](https://arxiv.org/abs/2507.22494) · [Qwen-RobotNav](https://arxiv.org/html/2606.18112v3) · [AstraNav-World](https://arxiv.org/html/2512.21714v2) · [Casassus](https://arxiv.org/abs/1505.07732) · [Březina và cộng sự](https://arxiv.org/abs/1707.00473)
+- Đã đối chiếu **164 citation** thuộc ba bài chạy lại M2 tại máy. Trong các key đã báo thiếu trường, 28 key lấy lại được ít nhất một trường. `AAP04` lấy lại title và `ref-24` lấy lại bốn tác giả, khớp `2012.04221`. `GomezLeon2024anomalousfloquet` lấy lại tác giả, còn title trong bản M2 vẫn rỗng. DOI định danh được bài. Shard `bibtex` của staging v3 vẫn chứa metadata cũ ở cả ba key. Dùng bản M2 cục bộ để audit, chờ Nguyên xác nhận bản bàn giao và hash trước khi dựng lại staging. [Ditto](https://arxiv.org/abs/2012.04221) · [Quantum](https://quantum-journal.org/papers/q-2024-11-13-1522/)
+- **Chờ Nguyên** xác minh hai ca pool M1 có bằng chứng sai định danh. `Behnke:2013xla` dẫn Volume 1 (`1306.6327`) nhưng pool chỉ có Volume 4 (`1306.6329`) với title M1 ghi Volume 1. `Galli:2011fq` dẫn bản `d=4` (`1105.3311`), còn ứng viên v3 chọn là bài `d=5` (`1107.5454`). Cả hai tạm giữ `PENDING`. Nguyên cần đối chiếu phần metadata M1/M2 còn thiếu với sổ theo key và xác nhận có đổi pool, registry hoặc snapshot hay không. [Volume 1](https://arxiv.org/abs/1306.6327) · [Volume 4](https://arxiv.org/abs/1306.6329) · [Bài d=4](https://arxiv.org/abs/1105.3311) · [Bài d=5](https://arxiv.org/abs/1107.5454)
+- **Chờ Khang và Khánh** duyệt các quyết định audit còn mở, ký freeze với hashes đã chốt và xác nhận quy trình valid/test. Gói predictions cũ phải được thay trước khi chấm chính thức. Runner export v3 đưa trực tiếp đáp án vào `cand_1` và tự ghi `FROZEN`. Đối chiếu file predictions cũ cho thấy cả 35.071 `MATCH` của train đều đứng hạng 1. Khang cần bàn giao predictions do model đã khóa xếp hạng, sau đó Nguyên nghiệm thu lại export. [Runner export v3](../../../scripts/run_m3_export_v3.py#L230) · [Task Khang](khang_task_2211.md)
+
+Đầu ra cục bộ nằm tại `data-M3/runs/khanh/v3-train-review-20261124`. `review_queue.jsonl` ghi kết quả v3, kết quả runner và nhãn đề xuất theo từng key. `blind_sample.jsonl` cung cấp citation và pool để review. `id-conflicts-review.jsonl` tập hợp 36 ca xung đột và `m1-m2-followup.jsonl` tập hợp 1.307 ca thiếu trường cùng hai ca pool M1 cần kiểm. `manifest.json` ghi trạng thái `AWAITING_APPROVAL`, số liệu và hashes.
+
+Chạy lại từ gốc nhánh review. `$data` trỏ tới bản corpus và các đầu vào thực trong checkout chính.
+
+```powershell
+$data = Resolve-Path '../arXiv/data-M3'
+$m2 = "$data/workspace/accounts/Danh/acc01/m2/full"
+$handoff = 'data-M3/handoff/khanh-20261121'
+python -m scripts.review_m3_v3_train `
+  "$data/handoff/khang-20261120/locked" "$data/workspace/m3-khanh-handoff-20261119" `
+  "$handoff/automatic-v3-final.zip" 'data-M3/workspace/pending-v2.2-trace/citation-trace.jsonl' `
+  "$handoff/audit-104/reviews.jsonl" 'docs/milestone3/task-2211/khanh_v3_source_reviews.jsonl' `
+  'data-M3/runs/khanh/v3-train-review-repro' `
+  --m2-bibtex "$m2/2606-16216/bibtex.jsonl" --m2-bibtex "$m2/2606-16304/bibtex.jsonl" `
+  --m2-bibtex "$m2/2606-16942/bibtex.jsonl"
+```
+
 ## Hiện trạng và hồ sơ kiểm
 
 | Bản | Bài chốt mọi citation | Citation `PENDING` | Trạng thái |
@@ -14,6 +40,8 @@ v2.2 có 90.000 khóa citation theo corpus hiện hành. Khi so trước–sau, 
 Mở hồ sơ theo key trong thư mục [pending-v2.2-trace](../../../data-M3/workspace/pending-v2.2-trace/).
 
 ## Ca cụ thể đã truy vết
+
+Bảng dưới ghi hiện trạng lúc audit v2.2. Xem kết quả train v3 và phần việc còn chờ ở đầu trang.
 
 | Bài / citation key | Bằng chứng hiện có | Việc cần làm |
 |---|---|---|
