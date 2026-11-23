@@ -11,7 +11,7 @@ Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và 
 
 v2.2 có 90.000 khóa citation theo corpus hiện hành. Khi so trước–sau, đối chiếu theo `(arxiv_id, citation_key)`, không chỉ so tổng. [Manifest v1](../../../data-M3/handoff/khanh-20261121/frozen-v1/manifest.json) · [Manifest v2.2](../../../data-M3/handoff/khanh-20261121/automatic-v2.2-final-manifest.json) · [Chỉ mục truy vết 1.507 citation](../../../data-M3/workspace/pending-v2.2-trace/case-index.md) · [Hồ sơ theo key](../../../data-M3/workspace/pending-v2.2-trace/citation-trace.jsonl)
 
-Bộ truy vết nằm trong workspace dữ liệu của nhóm. Khi giao task, dùng kèm thư mục `pending-v2.2-trace/` từ kênh chia sẻ nội bộ để người nhận có thể mở các hồ sơ theo key.
+Mở hồ sơ theo key trong thư mục [pending-v2.2-trace](../../../data-M3/workspace/pending-v2.2-trace/).
 
 ## Ca cụ thể đã truy vết
 
