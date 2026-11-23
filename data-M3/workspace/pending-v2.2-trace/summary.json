@@ -1,0 +1,65 @@
+{
+  "corpus_snapshot": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+  "automatic_labels_sha256": "2de04d56a44967e765de655d2d9a8a7da4941864440032ec289c3b0424dfff66",
+  "citation_trace_sha256": "3582a57e081a8b6559dd3a0bb59d924060fe172ed94743cd2a1451948f9f891a",
+  "citations": 1507,
+  "publications": 253,
+  "by_reason": {
+    "entry_missing_metadata": 1471,
+    "cited_id_disagrees_with_text": 35,
+    "audit_pending": 1
+  },
+  "first_observed_problem": {
+    "M3_cleaning": 164,
+    "M2_export": 1288,
+    "out_of_pool_ID_text_conflict": 34,
+    "M2_export_and_M3_cleaning": 19,
+    "in_pool_ID_text_conflict": 1,
+    "audit_unresolved_citation_evidence": 1
+  },
+  "by_owner": {
+    "Nguyen": 335,
+    "Khanh": 447,
+    "Danh": 480,
+    "Khang": 245
+  },
+  "by_m2_missing_fields": {
+    "none": 164,
+    "title": 1056,
+    "authors": 162,
+    "title+authors": 89
+  },
+  "missing_fields_source_assessment": {
+    "original_bibliography_not_available_for_exact_key": 1224,
+    "verified_unstructured_bibliography_needs_reading": 44,
+    "current_parser_recovers_field_from_verified_source_review_occurrence": 20,
+    "field_absent_from_observed_verified_bib_entries": 4,
+    "local_unpinned_occurrence_available": 102,
+    "local_unpinned_occurrence_has_field_missing_from_M2_export": 2
+  },
+  "exact_key_in_verified_source": 70,
+  "exact_key_in_any_source": 180,
+  "verified_m1_receipts": 18,
+  "verified_archive_sources": [
+    {
+      "archive": "G:\\My Drive\\arXivProject\\preparationM2\\transport\\Danh-f0f5a1aaa322a07598aa7d011f5818f03d3ddaffaf5f849a0b0a74ca493faec9-e4ff93e7.zip",
+      "sha256": "b92d8af326760e6575d942fff829e60a6001f9ed1515630979e08b80a84d2b96",
+      "papers": 18
+    }
+  ],
+  "source_scan_errors": [],
+  "verified_source_classification": {
+    "field_missing_in_source": 24,
+    "field_present_in_source": 37,
+    "mixed_source_and_M2_export": 1
+  },
+  "m2_missing_needs_source_pin": 1245,
+  "m2_missing_has_unpinned_only": 102,
+  "cited_arxiv_official_metadata": 33,
+  "cited_arxiv_comparison": {
+    "Cited arXiv record title differs; verify citation and candidate evidence": 25,
+    "Cited arXiv record also matches title; compare variants, parts and authors": 9,
+    "Noncanonical length for 2025; possible omitted digit, verify bibliography": 1,
+    "Invalid arXiv month 24; verify bibliography": 1
+  }
+}

@@ -45,12 +45,17 @@ HCMUS_CSC14119_Group8_arXivProject/
 /references/
 
 # Small, fixed M3 samples live at the repository root.
-# Ignore other files/run outputs under data-M3; share only owner sample folders.
+# Ignore other files/run outputs under data-M3 except the shared folders below.
 /data-M3/*
 !/data-M3/khanh/
 !/data-M3/nguyen/
 !/data-M3/khang/
 !/data-M3/danh/
+
+# Share the pending citation trace linked from the M3 task docs.
+!/data-M3/workspace/
+/data-M3/workspace/*
+!/data-M3/workspace/pending-v2.2-trace/
 
 # Share only the reviewed M3 handoff ZIPs and their README.
 !/data-M3/handoff/

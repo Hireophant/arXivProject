@@ -1,0 +1,1282 @@
+# Các citation thiếu trường cần nguồn gốc đúng snapshot
+
+Hàng nào có bản local vẫn cần đối chiếu đúng snapshot hoặc phiên bản M2 đã dùng.
+
+## Danh / acc02 (202 citation)
+
+- 2606.17554 / `ciliberto2013heat` — authors
+- 2606.17559 / `1993ApJ...419..596D` — title
+- 2606.17559 / `1995MNRAS.273..731R` — title
+- 2606.17559 / `2000MNRAS.319..305M` — title
+- 2606.17559 / `2001A&A...379..893D` — title
+- 2606.17559 / `2001MNRAS.326.1391M` — title
+- 2606.17559 / `2002MNRAS.333..231M` — title
+- 2606.17559 / `2002MNRAS.336..449H` — title
+- 2606.17559 / `2003A&A...400..939E` — title
+- 2606.17559 / `2003MNRAS.338..752M` — title
+- 2606.17559 / `2003MNRAS.341..669H` — title
+- 2606.17559 / `2004A&A...422.1053O` — title
+- 2606.17559 / `2004MNRAS.350.1301H` — title
+- 2606.17559 / `2005A&A...442.1023E` — title
+- 2606.17559 / `2007A&A...471..605V` — title
+- 2606.17559 / `2007ASPC..372..483O` — title
+- 2606.17559 / `2007ApJS..169...83L` — title
+- 2606.17559 / `2008A&A...477L..13G` — title
+- 2606.17559 / `2008A&A...489..377C` — title
+- 2606.17559 / `2008ASPC..392..221O` — title
+- 2606.17559 / `2009AJ....137.4377Y` — title
+- 2606.17559 / `2010A&A...520A..86Z` — title
+- 2606.17559 / `2010MNRAS.403..179D` — title
+- 2606.17559 / `2010MNRAS.408L..51O` — title
+- 2606.17559 / `2011A&A...526A..39G` — title
+- 2606.17559 / `2011A&A...530A..28G` — title
+- 2606.17559 / `2011ApJ...731L..22G` — title
+- 2606.17559 / `2011ApJ...733..100L` — title
+- 2606.17559 / `2011MNRAS.410.1787B` — title
+- 2606.17559 / `2011MNRAS.415.1381C` — title
+- 2606.17559 / `2012A&A...543A.138B` — title
+- 2606.17559 / `2012ASPC..458..421Z` — title
+- 2606.17559 / `2012MNRAS.419..452Z` — title
+- 2606.17559 / `2012MNRAS.423..478A` — title
+- 2606.17559 / `2012MNRAS.427.2180N` — title
+- 2606.17559 / `2013A&A...553A..18S` — title
+- 2606.17559 / `2013A&A...553A..97V` — title
+- 2606.17559 / `2013A&A...554A..54G` — title
+- 2606.17559 / `2013A&A...559A..54V` — title
+- 2606.17559 / `2013AJ....146...32S` — title
+- 2606.17559 / `2013MNRAS.430...22B` — title
+- 2606.17559 / `2014A&A...564A..98S` — title
+- 2606.17559 / `2014A&A...570A.129T` — title
+- 2606.17559 / `2015A&A...576A..44K` — title
+- 2606.17559 / `2015A&A...576A.123S` — title
+- 2606.17559 / `2015A&A...577A..26G` — title
+- 2606.17559 / `2015A&A...577A..42B` — title
+- 2606.17559 / `2015A&A...578A.125H` — title
+- 2606.17559 / `2015A&A...580A.117S` — title
+- 2606.17559 / `2015RAA....15.1095L` — title
+- 2606.17559 / `2016ApJS..227...29P` — title
+- 2606.17559 / `2016MNRAS.463.2125P` — title
+- 2606.17559 / `2016MNRAS.463.2756H` — title
+- 2606.17559 / `2017ApJ...835..131K` — title
+- 2606.17559 / `2017ApJ...851...28K` — title
+- 2606.17559 / `2017MNRAS.468.2910B` — title
+- 2606.17559 / `2018A&A...614A..77S` — title
+- 2606.17559 / `2018ApJ...868...70L` — title
+- 2606.17559 / `2018ApJS..237...26H` — title
+- 2606.17559 / `2018MNRAS.473..693V` — title
+- 2606.17559 / `2018MNRAS.476.5303S` — title
+- 2606.17559 / `2018MNRAS.481.1083P` — title
+- 2606.17559 / `2019A&A...630A..80S` — title
+- 2606.17559 / `2019ApJ...881..135L` — title
+- 2606.17559 / `2019ApJ...883...51R` — title
+- 2606.17559 / `2020ApJ...889..117L` — title
+- 2606.17559 / `2020ApJ...891...45K` — title
+- 2606.17559 / `2020ApJ...898L..25K` — title
+- 2606.17559 / `2020ApJ...902...92R` — title
+- 2606.17559 / `2020ApJS..250...34C` — title
+- 2606.17559 / `2020RAA....20..161H` — title
+- 2606.17559 / `2020yCat.1350....0G` — title
+- 2606.17559 / `2021AJ....161..147B` — title
+- 2606.17559 / `2021ApJS..256...28L` — title
+- 2606.17559 / `2021NatAs...5.1052P` — title
+- 2606.17559 / `2021RAA....21..292W` — title
+- 2606.17559 / `2022A&A...662A..40C` — title
+- 2606.17559 / `2022A&A...666A.182S` — title
+- 2606.17559 / `2022ApJ...925L..12K` — title
+- 2606.17559 / `2022MNRAS.513.2215R` — title
+- 2606.17559 / `2023A&A...673A..90S` — title
+- 2606.17559 / `2023ApJ...942..109L` — title
+- 2606.17559 / `2023ApJ...953..122L` — title
+- 2606.17559 / `2023MNRAS.518.3966S` — title
+- 2606.17559 / `2023RAA....23h2001L` — title
+- 2606.17559 / `2024A&A...686A..25D` — title
+- 2606.17559 / `2024A&A...690A.368G` — title
+- 2606.17559 / `2024MNRAS.52711719Y` — title
+- 2606.17559 / `2024PASP..136h4202Y` — title
+- 2606.17559 / `2025A&A...693A.121H` — title
+- 2606.17559 / `2025PASA...42...51B` — title
+- 2606.17559 / `2026A&A...705A.248L` — title
+- 2606.17559 / `2026A&A...707A...6D` — title
+- 2606.17559 / `2026A&A...708A.115H` — title
+- 2606.17559 / `2026A&A...710A..99P` — title
+- 2606.17559 / `2026enap....2..488H` — title
+- 2606.17691 / `MPFR` — title, authors
+- 2606.17813 / `Ebert:1985kz` — title
+- 2606.17813 / `Klevansky:1992qe` — title
+- 2606.17813 / `Vogl:1991qt` — title
+- 2606.17813 / `Volkov:2005kw` — title
+- 2606.17849 / `Supplement` — title, authors
+- 2606.17850 / `SuperLU-website` — title
+- 2606.17850 / `amgx-github` — title
+- 2606.17850 / `amgx-website` — title
+- 2606.17850 / `comsol_gpu_acceleration` — title
+- 2606.17850 / `cuDSS-github` — title
+- 2606.17850 / `cuDSS-website` — title
+- 2606.17850 / `cuSPARSE-github` — title
+- 2606.17850 / `cuSPARSE-wersite` — title
+- 2606.17884 / `Bay04` — title
+- 2606.17884 / `Ful98` — title
+- 2606.17884 / `Giv96` — title
+- 2606.17884 / `Manin99` — title
+- 2606.17954 / `milady` — title, authors
+- 2606.17975 / `SuppleMat` — authors
+- 2606.18245 / `HypersurfaceI` — authors
+- 2606.18245 / `HypersurfaceII` — authors
+- 2606.18245 / `Part1` — authors
+- 2606.18245 / `StableCategory_Goresntein` — authors
+- 2606.18245 / `cx1` — authors
+- 2606.18346 / `Chen-1` — title
+- 2606.18346 / `Dray` — title
+- 2606.18346 / `Hosur` — title
+- 2606.18346 / `Kotov` — title
+- 2606.18346 / `Kwan` — title
+- 2606.18346 / `Liang` — title
+- 2606.18346 / `Morimoto` — title
+- 2606.18346 / `Newman` — title
+- 2606.18346 / `Wu3` — title
+- 2606.18346 / `Wu4` — title
+- 2606.18346 / `Xie2` — title
+- 2606.18630 / `23Lee2024` — title
+- 2606.18723 / `ref_convnext` — title
+- 2606.18723 / `ref_deeplabv3p` — title
+- 2606.18723 / `ref_film` — title
+- 2606.18723 / `ref_mintz2001` — title
+- 2606.18723 / `ref_unet` — title
+- 2606.18723 / `ref_unetpp` — title
+- 2606.18723 / `ref_vaswani17` — title
+- 2606.18723 / `ref_yoon2012` — title
+- 2606.18723 / `ref_zwanenburg2020` — title
+- 2606.18756 / `1` — title
+- 2606.18756 / `10` — title
+- 2606.18756 / `11` — title
+- 2606.18756 / `12` — title
+- 2606.18756 / `13` — title
+- 2606.18756 / `14` — title
+- 2606.18756 / `15` — title
+- 2606.18756 / `17` — title
+- 2606.18756 / `18` — title
+- 2606.18756 / `19` — title
+- 2606.18756 / `20` — title
+- 2606.18756 / `22` — title
+- 2606.18756 / `24` — title
+- 2606.18756 / `25` — title
+- 2606.18756 / `26` — title
+- 2606.18756 / `27` — title
+- 2606.18756 / `28` — title
+- 2606.18756 / `29` — title
+- 2606.18756 / `3` — title
+- 2606.18756 / `30` — title
+- 2606.18756 / `31` — title
+- 2606.18756 / `32` — title
+- 2606.18756 / `33` — title
+- 2606.18756 / `34` — title
+- 2606.18756 / `35` — title
+- 2606.18756 / `36` — title
+- 2606.18756 / `39` — title
+- 2606.18756 / `4` — title
+- 2606.18756 / `40` — title
+- 2606.18756 / `43` — title
+- 2606.18756 / `44` — title
+- 2606.18756 / `45` — title
+- 2606.18756 / `46` — title
+- 2606.18756 / `47` — title
+- 2606.18756 / `48` — title
+- 2606.18756 / `49` — title
+- 2606.18756 / `5` — title
+- 2606.18756 / `51` — title
+- 2606.18756 / `52` — title
+- 2606.18756 / `53` — title
+- 2606.18756 / `54` — title
+- 2606.18756 / `55` — title
+- 2606.18756 / `56` — title
+- 2606.18756 / `57` — title
+- 2606.18756 / `58` — title
+- 2606.18756 / `59` — title
+- 2606.18756 / `6` — title
+- 2606.18756 / `60` — title
+- 2606.18756 / `7` — title
+- 2606.18756 / `8` — title
+- 2606.18756 / `9` — title
+- 2606.18802 / `codes` — title, authors
+- 2606.18802 / `futureIIB` — title
+- 2606.18821 / `alpha_rtpc` — authors
+- 2606.18824 / `waymo_open_dataset` — authors
+- 2606.18858 / `SM` — title
+- 2606.18904 / `GR04` — title
+- 2606.18991 / `git_tuto` — title, authors
+- 2606.19007 / `WFIinternal` — title
+- 2606.19007 / `nandratobepublished` — title
+
+## Danh / acc03 (175 citation)
+
+- 2606.19149 / `ref12` — title — có bản local chưa khóa hash
+- 2606.19149 / `ref13` — title — có bản local chưa khóa hash
+- 2606.19149 / `ref20` — title — có bản local chưa khóa hash
+- 2606.19149 / `ref21` — title — có bản local chưa khóa hash
+- 2606.19149 / `ref31` — title, authors — có bản local chưa khóa hash
+- 2606.19247 / `ali2024mhealth` — title
+- 2606.19247 / `alves2019burnout` — title
+- 2606.19247 / `ault2020smart` — title
+- 2606.19247 / `baumgarten1990validity` — title
+- 2606.19247 / `better2023alzheimer` — title
+- 2606.19247 / `brown2016careheroes` — title
+- 2606.19247 / `castilla2022higea` — title
+- 2606.19247 / `chan2021caregiving` — title
+- 2606.19247 / `cheng2017dementia` — title
+- 2606.19247 / `cheung2018anticipatory` — title
+- 2606.19247 / `cooper2007systematic` — title
+- 2606.19247 / `cunningham2019understanding` — title
+- 2606.19247 / `day2011compassion` — title
+- 2606.19247 / `depp2005caregiver` — title
+- 2606.19247 / `erdelez2019online` — title
+- 2606.19247 / `fauth2014behavioral` — title
+- 2606.19247 / `gallagher2011self` — title
+- 2606.19247 / `griffiths2018tele` — title
+- 2606.19247 / `han2025videoconference` — title
+- 2606.19247 / `hao2020studying` — title
+- 2606.19247 / `hiyoshi2018behavioral` — title
+- 2606.19247 / `hung2025impact` — title
+- 2606.19247 / `kaliappan2025online` — title
+- 2606.19247 / `lu2021effectiveness` — title
+- 2606.19247 / `miyamoto2010formal` — title
+- 2606.19247 / `mueller2022systematic` — title
+- 2606.19247 / `ohly2023effects` — title
+- 2606.19247 / `pearlin1990caregiving` — title
+- 2606.19247 / `pickett2024carevirtue` — title
+- 2606.19247 / `pickett2024social` — title
+- 2606.19247 / `prince2012strain` — title
+- 2606.19247 / `ruggiano2024evidence` — title
+- 2606.19247 / `schulz2007patient` — title
+- 2606.19247 / `semiatin2012relationship` — title
+- 2606.19247 / `shaik2025advancing` — title
+- 2606.19247 / `shen2025perspectives` — title
+- 2606.19247 / `shi2025balancing` — title
+- 2606.19247 / `shi2025mapping` — authors
+- 2606.19247 / `shim2021caregiving` — title
+- 2606.19247 / `smith2022family` — title
+- 2606.19247 / `swearer1988troublesome` — title
+- 2606.19247 / `tan2024psychological` — title
+- 2606.19247 / `than2023smartphone` — title
+- 2606.19247 / `treadgold2025quality` — title
+- 2606.19247 / `waligora2019self` — title
+- 2606.19247 / `wang2015impact` — title
+- 2606.19247 / `wang2019impact` — title
+- 2606.19247 / `wrede2021requirements` — title
+- 2606.19247 / `yildizhan2019burden` — title
+- 2606.19247 / `yin2024perceptions` — title
+- 2606.19247 / `zhu2024effects` — title
+- 2606.19274 / `Bistritzer2010` — title — có bản local chưa khóa hash
+- 2606.19274 / `Calavalle2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `Fransson_JPCL_2019` — title — có bản local chưa khóa hash
+- 2606.19274 / `Giaconi2023` — title — có bản local chưa khóa hash
+- 2606.19274 / `Hara2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `Liu_NatureMater_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `LucasFong2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `MaPesin2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `Narozhny2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `PoliniGeim2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `Sahin2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `Shiota2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `VanDuppen2016` — title — có bản local chưa khóa hash
+- 2606.19274 / `Volosniev_PRB_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `Waldeck_APL_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `Zhong2016` — title — có bản local chưa khóa hash
+- 2606.19274 / `adhikari_natcomm_2023` — title — có bản local chưa khóa hash
+- 2606.19274 / `al-bustami_nanolett_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `al-bustami_small_2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `alwan_jamchemsoc_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `aragones_small_2017` — title — có bản local chưa khóa hash
+- 2606.19274 / `bangruwa_jchemphys_2023` — title — có bản local chưa khóa hash
+- 2606.19274 / `bauer_2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `behnia_jphyschemC_2016` — title — có bản local chưa khóa hash
+- 2606.19274 / `binghai_2024` — title — có bản local chưa khóa hash
+- 2606.19274 / `bloom_pccp_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `chiesa_nanolett_2024` — title — có bản local chưa khóa hash
+- 2606.19274 / `clever_isrjchem_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `das_jphyschemC_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `diniz_prl_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `dubi_chemsci_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `duff_PRB_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `edelstein_1990` — title — có bản local chưa khóa hash
+- 2606.19274 / `fiebig_2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `flack_2003` — title — có bản local chưa khóa hash
+- 2606.19274 / `fransson_2024` — title — có bản local chưa khóa hash
+- 2606.19274 / `fransson_JPCL_2025` — title — có bản local chưa khóa hash
+- 2606.19274 / `ghazaryan_jphyschemC_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `ghosh_science_2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `gobel_PRR_2025` — title — có bản local chưa khóa hash
+- 2606.19274 / `gohler_science_2011` — title — có bản local chưa khóa hash
+- 2606.19274 / `guo_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `guo_PRB_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `guo_PRL_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `gutierrez_PRB_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `gutierrez_jphyschemC_2013` — title — có bản local chưa khóa hash
+- 2606.19274 / `johansson_jphyscondmatt_2024` — title — có bản local chưa khóa hash
+- 2606.19274 / `kettner_jphyschemC_2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `kettner_jphyschemlett_2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `kiran_advmat_2016` — title — có bản local chưa khóa hash
+- 2606.19274 / `kiran_jchemphys_2017` — title — có bản local chưa khóa hash
+- 2606.19274 / `koretsune_PRB_2012` — title — có bản local chưa khóa hash
+- 2606.19274 / `liu_acsnano_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `lum_jphyschemlett_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `mahon_PRR_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `malashevich_2010` — title — có bản local chưa khóa hash
+- 2606.19274 / `michaeli_chesocrev_2016` — title — có bản local chưa khóa hash
+- 2606.19274 / `michaeli_jpcondmatt_2017` — title — có bản local chưa khóa hash
+- 2606.19274 / `mishra_jphyschemC_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `naaman_review_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `naaman_review_2024` — title — có bản local chưa khóa hash
+- 2606.19274 / `ozturk_pnas_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `pershan_PR_1963` — title — có bản local chưa khóa hash
+- 2606.19274 / `pogna_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `privitera_chemsci_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `rai_jphyschem_2013` — title — có bản local chưa khóa hash
+- 2606.19274 / `rana_JACS_2025` — title — có bản local chưa khóa hash
+- 2606.19274 / `ray_science_1999` — title — có bản local chưa khóa hash
+- 2606.19274 / `rosenberg_PRL_2008` — title — có bản local chưa khóa hash
+- 2606.19274 / `rosenberg_angewchem_2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `sabbaghi_prb_2015` — title — có bản local chưa khóa hash
+- 2606.19274 / `sabbaghi_prb_2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `sang_JPCC_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `sarkar_ACSnano_2025` — title — có bản local chưa khóa hash
+- 2606.19274 / `teh_PRB_2022` — title — có bản local chưa khóa hash
+- 2606.19274 / `wang_PRB_2020` — title — có bản local chưa khóa hash
+- 2606.19274 / `wei_jphyschemB_2023` — title — có bản local chưa khóa hash
+- 2606.19274 / `wei_jphyschem_2006` — title — có bản local chưa khóa hash
+- 2606.19274 / `xie_nanolett_2011` — title — có bản local chưa khóa hash
+- 2606.19274 / `yang_natrevphys_2021` — title — có bản local chưa khóa hash
+- 2606.19274 / `yoda_nanolett_2018` — title — có bản local chưa khóa hash
+- 2606.19274 / `yoda_scirep_2015` — title — có bản local chưa khóa hash
+- 2606.19654 / `CVE-2017-16098` — authors — có bản local chưa khóa hash
+- 2606.19654 / `CVE-2017-16137` — authors — có bản local chưa khóa hash
+- 2606.19654 / `CVE-2023-39663` — authors — có bản local chưa khóa hash
+- 2606.19654 / `rengarweb` — authors — có bản local chưa khóa hash
+- 2606.19657 / `kapustinXuInPreparation` — title — có bản local chưa khóa hash
+- 2606.19682 / `10.1145/3729459` — authors — có bản local chưa khóa hash
+- 2606.19747 / `everyayah` — title
+- 2606.19893 / `stratifiedGRPO2026` — authors — có bản local chưa khóa hash
+- 2606.19979 / `2022Vink_b` — title — có bản local chưa khóa hash
+- 2606.19979 / `2023Ferrazzoli` — title — có bản local chưa khóa hash
+- 2606.19979 / `2023Zhou` — title — có bản local chưa khóa hash
+- 2606.19979 / `2024Ferrazzoli` — title — có bản local chưa khóa hash
+- 2606.19979 / `2024Prokhorov` — title — có bản local chưa khóa hash
+- 2606.20198 / `Bouquillard:hal-04458185` — title
+- 2606.20198 / `Cuthbert10music21` — title
+- 2606.20198 / `Deguernel16omax` — title
+- 2606.20198 / `Feisthauer20smc` — title
+- 2606.20198 / `Foscarin21PKspell` — title
+- 2606.20198 / `Foster21FiloSax` — title
+- 2606.20198 / `Gould11Notation` — title
+- 2606.20198 / `Huang08advanceddynamic` — title
+- 2606.20198 / `Krumhansl2001cognitive` — title
+- 2606.20198 / `Lamarque` — title
+- 2606.20198 / `Levine95jazzTheory` — title
+- 2606.20198 / `Nagel07chromatic` — title
+- 2606.20198 / `Omnibook` — title
+- 2606.20198 / `RealBook` — title
+- 2606.20198 / `Riley23filobass` — title
+- 2606.20198 / `Riley24omnibook` — title
+- 2606.20198 / `Temperley04cognition` — title
+- 2606.20198 / `Teodoru07pitch` — title
+- 2606.20198 / `Weber` — title
+- 2606.20198 / `Wetherfield20minimum` — title
+- 2606.20198 / `foscarin2020asap` — title
+- 2606.20227 / `QFOL` — title — có bản local chưa khóa hash
+- 2606.20306 / `SuppMat` — title, authors — có bản local chưa khóa hash
+- 2606.20422 / `ECSS2003` — authors — có bản local chưa khóa hash
+
+## Khang / acc01 (138 citation)
+
+- 2609.02892 / `b5` — title
+- 2609.03000 / `ATLAS:2018kci` — authors
+- 2609.03000 / `CMS:2025nqq` — authors
+- 2609.03044 / `plumed2019promoting` — authors
+- 2609.03126 / `Note:global2forms` — title, authors
+- 2609.03210 / `methods` — title, authors
+- 2609.03299 / `EEE-2000` — title
+- 2609.03299 / `H1962` — title
+- 2609.03299 / `JJ2009` — title
+- 2609.03299 / `PA2017` — title
+- 2609.03299 / `RJ2012` — title
+- 2609.03299 / `RPI1975` — title
+- 2609.03354 / `Ameres_phd` — title
+- 2609.03354 / `Bao14` — title
+- 2609.03354 / `Bao16` — title
+- 2609.03354 / `Bao16b` — title
+- 2609.03354 / `Bao2017` — title
+- 2609.03354 / `Bao2018` — title
+- 2609.03354 / `Bao2019` — title
+- 2609.03354 / `Bao23` — title
+- 2609.03354 / `Brochard24` — title
+- 2609.03354 / `Candy2003` — title
+- 2609.03354 / `Chen19` — title
+- 2609.03354 / `Chen2003` — title
+- 2609.03354 / `Chenht25` — title
+- 2609.03354 / `Chenl25` — title
+- 2609.03354 / `Dimits1993` — title
+- 2609.03354 / `Dong17` — title
+- 2609.03354 / `Dong19` — title
+- 2609.03354 / `Either2005` — title
+- 2609.03354 / `Gorler2011` — title
+- 2609.03354 / `Holod2009` — title
+- 2609.03354 / `Jiang2026` — title
+- 2609.03354 / `Kleiber2024` — title
+- 2609.03354 / `Ku2009` — title
+- 2609.03354 / `Lanti2020` — title
+- 2609.03354 / `Lee1983` — title
+- 2609.03354 / `Lin98` — title
+- 2609.03354 / `Lu2019` — title
+- 2609.03354 / `Lu2021` — title
+- 2609.03354 / `Lu2023` — title
+- 2609.03354 / `Lu2025` — title
+- 2609.03354 / `Lu2026a` — title
+- 2609.03354 / `Lu2026b` — title
+- 2609.03354 / `Mitchell2019` — title
+- 2609.03354 / `Parker1993` — title
+- 2609.03354 / `Sun2020` — title
+- 2609.03354 / `Taimourzadeh19` — title
+- 2609.03354 / `Wang2021` — title
+- 2609.03354 / `Wei2025` — title
+- 2609.03354 / `Wei2026` — title
+- 2609.03354 / `Xiao15` — title
+- 2609.03354 / `Xie16` — title
+- 2609.03354 / `Xie17` — title
+- 2609.03354 / `Xie17comparison` — title
+- 2609.03354 / `Ye2016` — title
+- 2609.03367 / `2011WMAPdepaolis` — title
+- 2609.03367 / `2014planckdepaolis` — title
+- 2609.03367 / `2015planckdepaolis` — title
+- 2609.03367 / `2015planckgurzadyan` — title
+- 2609.03367 / `2016planckdepaolis` — title
+- 2609.03367 / `2018planckgurzadyan` — title
+- 2609.03367 / `2019planckdepaolis` — title
+- 2609.03367 / `bertone2005dark` — title
+- 2609.03523 / `nasa_site` — title, authors
+- 2609.03573 / `TNB2` — authors
+- 2609.03704 / `barrouillet_memoire_2022` — title
+- 2609.03704 / `iec_62822-1_electric_2018` — title, authors
+- 2609.03704 / `iso_9606-1_qualification_2017` — title, authors
+- 2609.03704 / `lenat_novel_2025` — title
+- 2609.03704 / `leplat_regards_1997` — title
+- 2609.03704 / `olivier_de_sardan_rigueur_2008` — title
+- 2609.03704 / `varela_embodied_1993` — title
+- 2609.03704 / `vermersch_entretien_2019` — title
+- 2609.03738 / `Ariki2002` — authors
+- 2609.04065 / `Francesco` — title, authors
+- 2609.04084 / `moser-1971` — title
+- 2609.04100 / `DHH` — title
+- 2609.04100 / `DM` — title
+- 2609.04152 / `ABGR2013` — title
+- 2609.04152 / `BJ2007` — title
+- 2609.04152 / `BTS2018` — title
+- 2609.04152 / `Backer2019` — title
+- 2609.04152 / `Barabasi1999` — title
+- 2609.04152 / `Barabasi2004` — title
+- 2609.04152 / `Barelvi2025` — title
+- 2609.04152 / `Berry1977` — title
+- 2609.04152 / `Bhosale2021` — title
+- 2609.04152 / `Bohigas1984` — title
+- 2609.04152 / `Bonanno2003` — title
+- 2609.04152 / `Bottcher2024` — title
+- 2609.04152 / `Brody1981` — title
+- 2609.04152 / `Bullmore2009` — title
+- 2609.04152 / `Das2021` — title
+- 2609.04152 / `Dorogovtsev2003` — title
+- 2609.04152 / `Dyson1962` — title
+- 2609.04152 / `Estrada2026` — title
+- 2609.04152 / `Evers2008` — title
+- 2609.04152 / `Garg2019` — title
+- 2609.04152 / `Goh2001` — title
+- 2609.04152 / `Gomez2002` — title
+- 2609.04152 / `Guhr1998` — title
+- 2609.04152 / `Guo2017` — title
+- 2609.04152 / `Guo2022` — title
+- 2609.04152 / `Hu2017` — title
+- 2609.04152 / `JB2007` — title
+- 2609.04152 / `Kubota2021` — title
+- 2609.04152 / `Kullback1951` — title
+- 2609.04152 / `Kundu2025` — title
+- 2609.04152 / `Laloux1999` — title
+- 2609.04152 / `Liu2015` — title
+- 2609.04152 / `Martinez2024` — title
+- 2609.04152 / `Mehta1983` — title
+- 2609.04152 / `Mendez2012` — title
+- 2609.04152 / `Mirlin2000` — title
+- 2609.04152 / `Mohar2016` — title
+- 2609.04152 / `OH2007` — title
+- 2609.04152 / `Onnela2003` — title
+- 2609.04152 / `Pandey1983` — title
+- 2609.04152 / `Peron2020` — title
+- 2609.04152 / `Plerou1999` — title
+- 2609.04152 / `Plerou2002` — title
+- 2609.04152 / `Prim1957` — title
+- 2609.04152 / `RNMantegna1999` — title
+- 2609.04152 / `SM2020` — title
+- 2609.04152 / `Samal2021` — title
+- 2609.04152 / `Sandhu2016` — title
+- 2609.04152 / `Sarkar2018` — title
+- 2609.04152 / `Sarkar2020` — title
+- 2609.04152 / `Sarkar2024` — title
+- 2609.04152 / `Shekhar2026` — title
+- 2609.04152 / `SommersIida1994` — title
+- 2609.04152 / `TBS2018` — title
+- 2609.04152 / `WS1998` — title
+- 2609.04152 / `Wigner1951` — title
+- 2609.04423 / `PelaezPalharesBarriosMintz-2026` — title
+- 2609.04423 / `RG-RGZ-upcoming` — title
+- 2609.04423 / `work-in-progress-2` — title
+
+## Khang / acc02 (16 citation)
+
+- 2609.04870 / `lolcount` — authors
+- 2609.05350 / `BlandfordZnajek1977` — authors
+- 2609.05350 / `Cao2024` — authors
+- 2609.05350 / `Fragile2004` — authors
+- 2609.05350 / `Frolov2024` — authors
+- 2609.05350 / `Gralla2014` — authors
+- 2609.05350 / `Lasota2014` — authors
+- 2609.05350 / `LiskaEtAl2021` — authors
+- 2609.05350 / `Miniutti2019` — authors
+- 2609.05350 / `Narayan2003` — authors
+- 2609.05350 / `NixonEtAl2012` — authors
+- 2609.05350 / `PashamEtAl2024` — authors
+- 2609.05350 / `Phinney1989` — authors
+- 2609.05350 / `Stone2012` — authors
+- 2609.05350 / `Tchekhovskoy2010` — authors
+- 2609.05350 / `Tchekhovskoy2011` — authors
+
+## Khang / acc03 (29 citation)
+
+- 2609.06217 / `AYu` — title
+- 2609.06217 / `SvSok` — title
+- 2609.06217 / `Yam` — title
+- 2609.06270 / `GitHubmi65` — authors
+- 2609.06313 / `C` — title
+- 2609.06447 / `exel2011` — authors
+- 2609.06447 / `ks2` — authors
+- 2609.06582 / `boyer2016` — title
+- 2609.06617 / `Note1` — title, authors
+- 2609.06617 / `Note2` — title
+- 2609.06644 / `BrunellaSurvey` — authors
+- 2609.06644 / `Demailly2020` — authors
+- 2609.06644 / `Ein1991` — authors
+- 2609.06644 / `McQuillan1999` — authors
+- 2609.06644 / `McQuillan2008` — authors
+- 2609.06644 / `Siu2015` — authors
+- 2609.06695 / `Solfanelli2021PRXQuantum` — title
+- 2609.06717 / `Meng` — title
+- 2609.06864 / `caisoBPMFNM` — authors
+- 2609.06884 / `Gaspar:2002a` — title
+- 2609.07144 / `supp` — title, authors
+- 2609.07168 / `ATLAS:2025ply` — authors
+- 2609.07360 / `cve202559536` — title, authors
+- 2609.07360 / `mitre2025atlas` — title, authors
+- 2609.07360 / `owasp2025llm` — title, authors
+- 2609.07384 / `sm:FilbetGolse2025` — title
+- 2609.07492 / `IEEE754` — authors
+- 2609.07744 / `leo2026` — title
+- 2609.07752 / `VALES2026114992` — authors
+
+## Khanh / acc01 (168 citation)
+
+- 2602.20144 / `modelcontextprotocol2025intro` — authors
+- 2602.20154 / `dubail2017entanglement` — title
+- 2602.20154 / `google2025observation` — authors
+- 2602.20238 / `stim_tutorial` — title, authors
+- 2602.20420 / `EPL` — title
+- 2602.20420 / `FGpaper` — title
+- 2602.20420 / `annphys` — title
+- 2602.20420 / `chegnizadeh` — title
+- 2602.20420 / `combescot2` — title
+- 2602.20420 / `combescot3` — title
+- 2602.20420 / `complexity` — title
+- 2602.20420 / `deb` — title
+- 2602.20420 / `diener` — title
+- 2602.20420 / `emergence` — title
+- 2602.20420 / `errea` — title
+- 2602.20420 / `grimm1` — title
+- 2602.20420 / `harmoniumpra` — title
+- 2602.20420 / `herschbach1` — authors
+- 2602.20420 / `herschbach2` — authors
+- 2602.20420 / `jannin` — title
+- 2602.20420 / `jlow` — title
+- 2602.20420 / `jlow2` — title
+- 2602.20420 / `jochim1` — title
+- 2602.20420 / `laingdensity` — title
+- 2602.20420 / `partition` — title
+- 2602.20420 / `prafreq` — title
+- 2602.20420 / `prl` — title
+- 2602.20420 / `randeria` — title
+- 2602.20420 / `rearrangeprl` — title
+- 2602.20420 / `salasnich` — title
+- 2602.20420 / `salasnich2` — title
+- 2602.20420 / `sanner` — title
+- 2602.20420 / `setterfield` — title
+- 2602.20420 / `survey6` — authors
+- 2602.20420 / `test` — title
+- 2602.20420 / `toth` — title
+- 2602.20420 / `ye` — title
+- 2602.20420 / `zwierlein3` — title
+- 2602.20468 / `Wang2024FCSTGNN` — title
+- 2602.20468 / `dai2022GANF` — title
+- 2602.20468 / `dai2024sarad` — title
+- 2602.20468 / `darban2025carla` — title
+- 2602.20468 / `duan2023graph` — title
+- 2602.20468 / `hundman2018detecting` — title
+- 2602.20468 / `liu2024multivariate` — title
+- 2602.20468 / `liu2025gcad` — title
+- 2602.20468 / `luo2023infots` — title
+- 2602.20468 / `ma2023rethinking` — title
+- 2602.20468 / `qin2023multiview` — title
+- 2602.20468 / `qiu2025tab－CATCH` — title
+- 2602.20468 / `xu2024couta` — title
+- 2602.20468 / `yang2023dcdetector` — title
+- 2602.20468 / `zheng2023correlation` — title
+- 2602.20468 / `zhou2023mtgflow` — title
+- 2602.20468 / `zhou2024mtgflow_clusterl` — title
+- 2602.20568 / `Lee2013` — title
+- 2602.20568 / `Walt2014` — title
+- 2602.20788 / `Selberg:1944` — title
+- 2602.20802 / `simodense` — authors
+- 2602.20894 / `GolinskiiKudryavtsev2010` — authors
+- 2602.20894 / `Hochstadt1974` — authors
+- 2602.20894 / `S05II` — authors
+- 2602.20894 / `S07b` — authors
+- 2602.20935 / `AchilleEtal` — title
+- 2602.21046 / `SIB` — title
+- 2602.21046 / `aal` — title
+- 2602.21046 / `abide` — title
+- 2602.21046 / `adhd200` — title
+- 2602.21046 / `adni` — title
+- 2602.21046 / `brainib` — title
+- 2602.21046 / `brainib++` — title
+- 2602.21046 / `cai2025mm` — title
+- 2602.21046 / `cc200` — title
+- 2602.21046 / `dirgnn` — title
+- 2602.21046 / `gallee2023interpretable` — title
+- 2602.21046 / `jiang2023neuroimaging` — title
+- 2602.21046 / `kan2022bnt` — title
+- 2602.21046 / `nauta2023pip` — title
+- 2602.21046 / `protgnn` — title
+- 2602.21046 / `qiu2024towards` — title
+- 2602.21046 / `seo2023interpretable` — title
+- 2602.21046 / `shan2021reinforcement` — title
+- 2602.21046 / `shi2020masked` — title
+- 2602.21046 / `silver2016mastering` — title
+- 2602.21046 / `tishby2015deep` — title
+- 2602.21046 / `velickovic2017graph` — title
+- 2602.21046 / `wang2025protomol` — title
+- 2602.21046 / `wang2026damr` — title
+- 2602.21046 / `wang2026sgac` — title
+- 2602.21046 / `yang2023mapping` — title
+- 2602.21046 / `yang2024brainmass` — title
+- 2602.21046 / `ying2019gnnexplainer` — title
+- 2602.21046 / `yu2020stochastic` — title
+- 2602.21046 / `yu2023cortical` — title
+- 2602.21046 / `zeng2025knowledge` — title
+- 2602.21046 / `zhang2025mvho` — title
+- 2602.21151 / `GEMX` — title, authors
+- 2602.21151 / `stewartzweben` — title, authors
+- 2602.21263 / `CalzettaHu1994` — title, authors
+- 2602.21263 / `GellMannHartle1990` — title, authors
+- 2602.21263 / `GibbonsHawking1977` — title, authors
+- 2602.21263 / `HalliwellHawking1985` — title, authors
+- 2602.21263 / `HuMataczPazSinha1993` — title, authors
+- 2602.21263 / `Kiefer1992` — title, authors
+- 2602.21263 / `NambuSasaki1989` — title, authors
+- 2602.21279 / `Attocube` — title
+- 2602.21279 / `BostonPiezoOptics` — title
+- 2602.21279 / `CoherentBundle` — title
+- 2602.21279 / `Fluospheres` — title
+- 2602.21279 / `RotaryUnion` — title
+- 2602.21440 / `Umeda1999` — authors
+- 2602.21440 / `barkat_wheeler1990` — authors
+- 2602.21440 / `boydetal2025` — authors
+- 2602.21440 / `boydproceedings` — authors
+- 2602.21440 / `bruenn1973` — authors
+- 2602.21440 / `calderetal2013` — authors
+- 2602.21440 / `chamulak2008` — authors
+- 2602.21440 / `couch1974` — authors
+- 2602.21440 / `couch1975` — authors
+- 2602.21440 / `denissenkov2015` — authors
+- 2602.21440 / `fan2019` — authors
+- 2602.21440 / `hillebrandt2013` — authors
+- 2602.21440 / `iben1982` — authors
+- 2602.21440 / `initial_models2024` — title
+- 2602.21440 / `lesaffre2005` — authors
+- 2602.21440 / `liu2023` — authors
+- 2602.21440 / `maestroex_joss` — authors
+- 2602.21440 / `martinez-rodriguez2016` — authors
+- 2602.21440 / `mochkovitch1996` — authors
+- 2602.21440 / `nomoto1984` — authors
+- 2602.21440 / `numpy2020` — authors
+- 2602.21440 / `paczynski1972` — authors
+- 2602.21440 / `paxton2013` — authors
+- 2602.21440 / `perlmutter1999` — authors
+- 2602.21440 / `phillips1993` — authors
+- 2602.21440 / `piersanti2003` — authors
+- 2602.21440 / `piersanti2017` — authors
+- 2602.21440 / `piersanti2022` — authors
+- 2602.21440 / `piro2008` — authors
+- 2602.21440 / `pynucastro` — authors
+- 2602.21440 / `riess1998` — authors
+- 2602.21440 / `sbw1999` — authors
+- 2602.21440 / `schwab2017a` — authors
+- 2602.21440 / `smith2023` — authors
+- 2602.21440 / `stein-wheeler2006` — authors
+- 2602.21440 / `suzuki2016` — title
+- 2602.21440 / `timmes2003` — authors
+- 2602.21440 / `turk2011` — authors
+- 2602.21440 / `willcox2018` — authors
+- 2602.21440 / `woosley1986` — authors
+- 2602.21440 / `woosley2004` — authors
+- 2602.21440 / `zingale2009` — authors
+- 2602.21471 / `2FEF` — title
+- 2602.21471 / `B2` — title
+- 2602.21471 / `B3` — title
+- 2602.21471 / `HM1` — title
+- 2602.21471 / `HM2` — title
+- 2602.21471 / `JR` — title
+- 2602.21471 / `PRA601888` — title
+- 2602.21471 / `cd1` — title
+- 2602.21471 / `cd2` — title
+- 2602.21471 / `dd4` — title
+- 2602.21471 / `dis` — title
+- 2602.21471 / `es2` — title
+- 2602.21471 / `t1` — title
+- 2602.21471 / `t2` — title
+- 2602.21471 / `tf` — title
+- 2602.21471 / `up` — title
+
+## Khanh / acc02 (146 citation)
+
+- 2602.21563 / `Breuer2002` — title
+- 2602.21563 / `Calsa2001` — title
+- 2602.21563 / `Ewert16` — title
+- 2602.21563 / `Ewert2014` — title
+- 2602.21563 / `Gisin2002` — title
+- 2602.21563 / `Grice2011` — title
+- 2602.21563 / `Jiang2009` — title
+- 2602.21563 / `Jordan10` — title
+- 2602.21563 / `Katz08` — title
+- 2602.21563 / `Korotkov10` — title
+- 2602.21563 / `Lee2015a` — title
+- 2602.21563 / `Munro10` — title
+- 2602.21563 / `Munro12` — title
+- 2602.21563 / `Muralidharan14` — title
+- 2602.21563 / `Muralidharan16` — title
+- 2602.21563 / `SLee13` — title
+- 2602.21563 / `Teleportation` — title
+- 2602.21563 / `Weinfurter94` — title
+- 2602.21563 / `Wzo24` — title
+- 2602.21563 / `Wzo25` — title
+- 2602.21607 / `Hu` — title
+- 2602.21607 / `Jenet` — title
+- 2602.21607 / `Yamamoto2025` — title
+- 2602.21880 / `MFFT` — title, authors
+- 2602.21880 / `binder2018thermodynamics` — authors
+- 2602.21880 / `data` — title
+- 2602.21885 / `MagnoFallas` — title
+- 2602.21885 / `RadTools` — title
+- 2602.21885 / `SI` — title, authors
+- 2602.21903 / `fernandez2009fixed` — title
+- 2602.21903 / `fernandez2016individual` — title
+- 2602.21903 / `fernandez2018fixed` — title
+- 2602.21903 / `higgins2024bootstrap` — title
+- 2602.21903 / `jochmans2019likelihood` — title
+- 2602.21903 / `weidner2021bias` — title
+- 2602.22093 / `supp` — title, authors
+- 2602.22181 / `cl` — title
+- 2602.22248 / `FastML2019_Fermilab` — authors
+- 2602.22248 / `FastML2023` — authors
+- 2602.22248 / `FastML2024` — authors
+- 2602.22248 / `FastML2025_ETH` — authors
+- 2602.22248 / `doe_brn` — authors
+- 2602.22517 / `Note1` — title, authors
+- 2602.22653 / `15` — title
+- 2602.22653 / `28` — title
+- 2602.22653 / `29` — title
+- 2602.22653 / `3` — title
+- 2602.22653 / `30` — title
+- 2602.22653 / `32` — title
+- 2602.22653 / `8` — title
+- 2602.22676 / `Andronic:2005yp` — title
+- 2602.22676 / `Andronic:2017pug` — title
+- 2602.22676 / `Andronic:2021erx` — title
+- 2602.22676 / `Becattini:1995if` — title
+- 2602.22676 / `Becattini:1997rv` — title
+- 2602.22676 / `Becattini:2000jw` — title
+- 2602.22676 / `Becattini:2014hla` — title
+- 2602.22676 / `Becattini:2016xct` — title
+- 2602.22676 / `Bleicher:2022kcu` — title
+- 2602.22676 / `Cleymans:1998fq` — title
+- 2602.22676 / `Cleymans:1999st` — title
+- 2602.22676 / `Cleymans:2005xv` — title
+- 2602.22676 / `Hamieh:2000tk` — title
+- 2602.22676 / `Harris:2023tti` — title
+- 2602.22676 / `Inghirami:2019muf` — title
+- 2602.22676 / `Lysenko:2024hqp` — title
+- 2602.22676 / `Reichert:2020yhx` — title
+- 2602.22676 / `Reichert:2025iwz` — title
+- 2602.22676 / `Steinheimer:2016jjk` — title
+- 2602.22676 / `Tsushima:2003dd` — title
+- 2602.22676 / `Vovchenko:2019kes` — title
+- 2602.22676 / `Vovchenko:2019pjl` — title
+- 2602.22738 / `802.11w` — authors
+- 2602.22858 / `Araki` — title
+- 2602.22928 / `AS2024` — title
+- 2602.22928 / `AV2025` — title
+- 2602.22928 / `BH1` — title
+- 2602.22928 / `CSR0` — title
+- 2602.22928 / `CSR1` — title
+- 2602.22928 / `CSR10` — title
+- 2602.22928 / `CSR11` — title
+- 2602.22928 / `CSR13` — title
+- 2602.22928 / `CSR14` — title
+- 2602.22928 / `CSR15` — title
+- 2602.22928 / `CSR16` — title
+- 2602.22928 / `CSR17` — title
+- 2602.22928 / `CSR18` — title
+- 2602.22928 / `CSR19` — title
+- 2602.22928 / `CSR2` — title
+- 2602.22928 / `CSR20` — title
+- 2602.22928 / `CSR21` — title
+- 2602.22928 / `CSR22` — title
+- 2602.22928 / `CSR23` — title
+- 2602.22928 / `CSR24` — title
+- 2602.22928 / `CSR25` — title
+- 2602.22928 / `CSR26` — title
+- 2602.22928 / `CSR27` — title
+- 2602.22928 / `CSR28` — title
+- 2602.22928 / `CSR3` — title
+- 2602.22928 / `CSR4` — title
+- 2602.22928 / `CSR6` — title
+- 2602.22928 / `CSR7` — title
+- 2602.22928 / `CSR8` — title
+- 2602.22928 / `CSR9` — title
+- 2602.22928 / `EHTL1` — title
+- 2602.22928 / `EHTL12` — title
+- 2602.22928 / `EHTL14` — title
+- 2602.22928 / `EHTL15` — title
+- 2602.22928 / `EHTL16` — title
+- 2602.22928 / `EHTL17` — title
+- 2602.22928 / `EHTL4` — title
+- 2602.22928 / `EHTL6` — title
+- 2602.22928 / `GR1` — title
+- 2602.22928 / `GR2` — title
+- 2602.22928 / `HA2025` — title
+- 2602.22928 / `HXZ2021` — title
+- 2602.22928 / `JL2023` — title
+- 2602.22928 / `JR1939` — title
+- 2602.22928 / `LZ2024` — title
+- 2602.22928 / `MH2012` — title
+- 2602.22928 / `PSL1979` — title
+- 2602.22928 / `QOS1` — title
+- 2602.22928 / `QOS10` — title
+- 2602.22928 / `QOS11` — title
+- 2602.22928 / `QOS12` — title
+- 2602.22928 / `QOS13` — title
+- 2602.22928 / `QOS14` — title
+- 2602.22928 / `QOS15` — title
+- 2602.22928 / `QOS16` — title
+- 2602.22928 / `QOS17` — title
+- 2602.22928 / `QOS18` — title
+- 2602.22928 / `QOS19` — title
+- 2602.22928 / `QOS2` — title
+- 2602.22928 / `QOS20` — title
+- 2602.22928 / `QOS3` — title
+- 2602.22928 / `QOS5` — title
+- 2602.22928 / `QOS6` — title
+- 2602.22928 / `QOS7` — title
+- 2602.22928 / `QOS8` — title
+- 2602.22928 / `QOS9` — title
+- 2602.22928 / `VVK2003` — title
+- 2602.22987 / `USSA1976` — authors
+- 2602.23001 / `BDKS` — title
+- 2602.23001 / `BDL2` — title
+- 2602.23001 / `KK` — title
+- 2602.23104 / `OPERA` — title
+
+## Khanh / acc03 (91 citation)
+
+- 2602.23419 / `Solar_Panda` — authors
+- 2602.23419 / `axion` — authors
+- 2602.23450 / `DBLP:conf/cvpr/KastenGGB19` — authors
+- 2602.23450 / `DBLP:journals/ijcv/Martyushev20` — authors
+- 2602.23563 / `CERN:ProtoDUNE` — authors
+- 2602.23582 / `greengard1987thesis` — title
+- 2602.23773 / `Audretsch1994` — title
+- 2602.23773 / `Basharov` — title
+- 2602.23773 / `Benatti1` — title
+- 2602.23773 / `Benatti2` — title
+- 2602.23773 / `Benatti3` — title
+- 2602.23773 / `Braun` — title
+- 2602.23773 / `CH1` — title
+- 2602.23773 / `CH2` — title
+- 2602.23773 / `Chen` — title
+- 2602.23773 / `Cheng` — title
+- 2602.23773 / `Ed` — title
+- 2602.23773 / `Ficek3` — title
+- 2602.23773 / `Ficek4` — title
+- 2602.23773 / `Ficek5` — title
+- 2602.23773 / `Ford97` — title
+- 2602.23773 / `Ford98` — title
+- 2602.23773 / `He` — title
+- 2602.23773 / `Hu` — title
+- 2602.23773 / `Jakobczyk` — title
+- 2602.23773 / `Kim` — title
+- 2602.23773 / `Kossakowski` — title
+- 2602.23773 / `LB` — title
+- 2602.23773 / `Lima20` — title
+- 2602.23773 / `Lindblad` — title
+- 2602.23773 / `Tana` — title
+- 2602.23773 / `Wootters` — title
+- 2602.23773 / `Yu1` — title
+- 2602.23773 / `Yu2` — title
+- 2602.23773 / `Zhang1` — title
+- 2602.23773 / `Zhang2` — title
+- 2602.23773 / `br1` — title
+- 2602.23773 / `ss` — title
+- 2602.23773 / `zf` — title
+- 2602.23986 / `supplemental` — title, authors
+- 2602.24008 / `SM` — title, authors
+- 2602.24008 / `comment1` — title, authors
+- 2602.24008 / `revise1` — title, authors
+- 2602.24056 / `Alkauskas2014` — title
+- 2602.24056 / `Ariel2020` — title
+- 2602.24056 / `Barr2024` — title
+- 2602.24056 / `Barr2025` — title
+- 2602.24056 / `Breiman2001` — title
+- 2602.24056 / `Cambria2023` — title
+- 2602.24056 / `Cortes1995` — title
+- 2602.24056 / `Friedman2001` — title
+- 2602.24056 / `Leggett1981` — title
+- 2602.24056 / `Maniscalco2013` — title
+- 2602.24056 / `Norambuena2016` — title
+- 2602.24056 / `Norambuena2018` — title
+- 2602.24056 / `Norambuena2023` — title
+- 2602.24056 / `Plenio2017` — title
+- 2602.24056 / `Vega2017` — title
+- 2602.24118 / `1969SoPh....6..442S` — authors
+- 2602.24118 / `1969SoPh....9..131A` — authors
+- 2602.24118 / `1983ApJ...270..288S` — authors
+- 2602.24118 / `1985AuJPh..38..999D` — authors
+- 2602.24118 / `1989ApJ...347..529W` — authors
+- 2602.24118 / `1994SoPh..150....1S` — authors
+- 2602.24118 / `1995SSRv...71..207L` — authors
+- 2602.24118 / `1998ApJ...501..866V` — authors
+- 2602.24118 / `2002JGRA..107.1302W` — authors
+- 2602.24118 / `2002SoPh..207..291M` — authors
+- 2602.24118 / `2006A&A...459..945S` — authors
+- 2602.24118 / `2011A&A...528A..83J` — authors
+- 2602.24118 / `2012LRSP....9....6M` — authors
+- 2602.24118 / `2012SoPh..275..207S` — authors
+- 2602.24118 / `2013ApJ...775..100P` — authors
+- 2602.24118 / `2013LRSP...10....5O` — authors
+- 2602.24118 / `2014SSRv..186..387W` — authors
+- 2602.24118 / `2014SoPh..289..631Y` — authors
+- 2602.24118 / `2016SSRv..204....7F` — authors
+- 2602.24118 / `2017ApJ...848...70L` — authors
+- 2602.24118 / `2019ApJ...883...24I` — authors
+- 2602.24118 / `2019ApJ...883..152D` — authors
+- 2602.24118 / `2019ApJ...884...18R` — authors
+- 2602.24118 / `2021A&A...650A..19R` — authors
+- 2602.24118 / `2022ApJ...926..113W` — authors
+- 2602.24118 / `2023ApJ...950..156Y` — authors
+- 2602.24118 / `2024ApJ...965..151H` — authors
+- 2602.24118 / `2024ApJ...970..131S` — authors
+- 2602.24118 / `heinemann2024origin` — title
+- 2602.24118 / `https://doi.org/10.1029/2004JA010649` — authors
+- 2602.24148 / `RenderPeople` — title
+- 2603.00119 / `IEEEexample:BSTcontrol` — title, authors
+- 2603.00553 / `Stein-1956` — authors
+
+## Nguyen / acc01 (118 citation)
+
+- 2602.00030 / `imran2015processing` — title
+- 2602.00030 / `nex2019damage` — title
+- 2602.00030 / `radford2021learning` — title
+- 2602.00030 / `wang2021resource` — title
+- 2602.00030 / `zhao2023entropy` — title
+- 2602.00386 / `epperly2024fast` — title
+- 2602.00386 / `spielman2012spectral` — title
+- 2602.00565 / `ERvsHT` — title
+- 2602.00565 / `QuevedoCompactObj` — title
+- 2602.00565 / `QuevedoHTinterior` — title
+- 2602.00565 / `chaosHTKyriakos` — title
+- 2602.00565 / `contopoulosgerakopoulos` — title
+- 2602.00565 / `contopoulosorderandchaos` — title
+- 2602.00565 / `countopouloslukes2014non` — title
+- 2602.00565 / `frutos2` — title
+- 2602.00565 / `frutosdipolar` — title
+- 2602.00565 / `frutosmetric` — title
+- 2602.00565 / `misbah` — title
+- 2602.00736 / `Manchester1971` — title
+- 2602.00736 / `edw06` — title
+- 2602.00761 / `behaviors` — title
+- 2602.00761 / `python_sys_trace` — title
+- 2602.00867 / `2007Andres` — authors
+- 2602.00867 / `Note1` — title, authors
+- 2602.00867 / `Note10` — title, authors
+- 2602.00867 / `Note11` — title, authors
+- 2602.00867 / `Note12` — title, authors
+- 2602.00867 / `Note13` — title, authors
+- 2602.00867 / `Note14` — title, authors
+- 2602.00867 / `Note15` — title, authors
+- 2602.00867 / `Note16` — title, authors
+- 2602.00867 / `Note17` — title, authors
+- 2602.00867 / `Note2` — title, authors
+- 2602.00867 / `Note3` — title, authors
+- 2602.00867 / `Note4` — title, authors
+- 2602.00867 / `Note5` — title, authors
+- 2602.00867 / `Note6` — title, authors
+- 2602.00867 / `Note7` — title, authors
+- 2602.00867 / `Note8` — title, authors
+- 2602.00867 / `Note9` — title, authors
+- 2602.00873 / `BB_prd_1991` — title
+- 2602.00873 / `aleksandrov_epjst_2020` — title
+- 2602.00873 / `aleksandrov_kohlfuerst` — title
+- 2602.00873 / `aleksandrov_kudlis_klochai` — title
+- 2602.00873 / `aleksandrov_kudlis_prdl_2024` — title
+- 2602.00873 / `aleksandrov_pra_2021` — title
+- 2602.00873 / `aleksandrov_prd_2016` — title
+- 2602.00873 / `aleksandrov_prd_2017` — title
+- 2602.00873 / `aleksandrov_prd_2017_1` — title
+- 2602.00873 / `aleksandrov_prd_2018` — title
+- 2602.00873 / `aleksandrov_prd_2019_2` — title
+- 2602.00873 / `aleksandrov_sevostyanov_2025` — title
+- 2602.00873 / `aleksandrov_symmetry` — title
+- 2602.00873 / `alkofer_prl_2001` — title
+- 2602.00873 / `bake_prd_2025` — title
+- 2602.00873 / `blaschke_prd_2011` — title
+- 2602.00873 / `blaschke_prl_2006` — title
+- 2602.00873 / `blinne_gies_2014` — title
+- 2602.00873 / `blinne_strobel_2016` — title
+- 2602.00873 / `bloch_prd_1999` — title
+- 2602.00873 / `borie_rinker_1982` — title
+- 2602.00873 / `chen_prd_2025` — title
+- 2602.00873 / `dipiazza_rmp_2012` — title
+- 2602.00873 / `dumlu_prd_2009` — title
+- 2602.00873 / `edwards_prdl_2025` — title
+- 2602.00873 / `fauth_prd_2021` — title
+- 2602.00873 / `fedotov_prd_2011` — title
+- 2602.00873 / `fedotov_review` — title
+- 2602.00873 / `gavrilov_prd_1996` — title
+- 2602.00873 / `gonoskov_2022` — title
+- 2602.00873 / `gyulassy_1975` — title
+- 2602.00873 / `hebenstreit_prd_2010` — title
+- 2602.00873 / `hebenstreit_prl_2009` — title
+- 2602.00873 / `heisenberg_euler` — title
+- 2602.00873 / `hu_prd_2023` — title
+- 2602.00873 / `hu_prd_2024` — title
+- 2602.00873 / `kluger_prd_1998` — title
+- 2602.00873 / `kohlfuers_prdl_2024` — title
+- 2602.00873 / `kohlfuerst_prd_2019` — title
+- 2602.00873 / `kohlfuerst_prd_2020` — title
+- 2602.00873 / `li_prd_2019` — title
+- 2602.00873 / `lv_pra_2018` — title
+- 2602.00873 / `lv_prl_2018` — title
+- 2602.00873 / `majczak_prd_2024` — title
+- 2602.00873 / `maltsev_prl_2019` — title
+- 2602.00873 / `ochs_1998` — title
+- 2602.00873 / `olugh_prd_2019` — title
+- 2602.00873 / `otto_plb_2015` — title
+- 2602.00873 / `panferov_epjd_2016` — title
+- 2602.00873 / `pauli_villars_1949` — title
+- 2602.00873 / `peng_prr_2020` — title
+- 2602.00873 / `pervushin_2005` — title
+- 2602.00873 / `pervushin_skokov` — title
+- 2602.00873 / `rinker_wilets_1975` — title
+- 2602.00873 / `ruf_prl_2009` — title
+- 2602.00873 / `sauter_1931` — title
+- 2602.00873 / `schmidt_1998` — title
+- 2602.00873 / `schmidt_prd_1999` — title
+- 2602.00873 / `schwinger_1951` — title
+- 2602.00873 / `sevostyanov_prd_2021` — title
+- 2602.00873 / `soff_mohr_1988` — title
+- 2602.00873 / `su_prd_2025` — title
+- 2602.00873 / `tkachev_pra_2025` — title
+- 2602.00873 / `uehling` — title
+- 2602.00873 / `vasak_1987` — title
+- 2602.00873 / `weisskopf` — title
+- 2602.00873 / `woellert_prd_2015` — title
+- 2602.00873 / `xie_review_2017` — title
+- 2602.00873 / `yu_prd_2023` — title
+- 2602.00873 / `zhuang_1996` — title
+- 2602.00873 / `zhuang_prd_1998` — title
+- 2602.00972 / `10.5555/876900.881183` — authors
+- 2602.01165 / `Motta2023` — title
+- 2602.01165 / `Reinholdt2025` — title
+- 2602.01165 / `Robledo2025` — title
+- 2602.01165 / `Sugisaki2025` — title
+- 2602.01197 / `GlaubermanLynd2021` — authors
+- 2602.01495 / `Drton2017` — title
+
+## Nguyen / acc02 (54 citation)
+
+- 2602.01604 / `Note1` — title, authors
+- 2602.01604 / `Note2` — title, authors
+- 2602.01604 / `Note3` — title, authors
+- 2602.01698 / `aime` — title
+- 2602.01822 / `ref_i_adopt` — title
+- 2602.01942 / `Das2025` — title, authors
+- 2602.01942 / `Deng2025` — title, authors
+- 2602.01942 / `Gabriel2024` — authors
+- 2602.01942 / `He2025` — title, authors
+- 2602.01942 / `Huang2025` — title, authors
+- 2602.01942 / `Ji2025` — title, authors
+- 2602.01942 / `Keping2018` — title, authors
+- 2602.01942 / `Langosco2022` — title, authors
+- 2602.01942 / `Sapkota2025` — title, authors
+- 2602.01942 / `anthropic2023specific_general_constitutional_ai` — authors
+- 2602.01942 / `anthropic2025claude4systemcard` — title, authors
+- 2602.01942 / `euaiact_article50` — authors
+- 2602.01942 / `goodfellow2016deep` — title, authors
+- 2602.01942 / `hammond2025` — authors
+- 2602.01942 / `lecun2015deep` — title, authors
+- 2602.01942 / `motwani2025` — title, authors
+- 2602.01942 / `openai2025cotmonitorability` — title, authors
+- 2602.01942 / `pan2025why` — title, authors
+- 2602.01942 / `qian2025` — title, authors
+- 2602.01942 / `reddy2025echoleakrealworldzeroclickprompt` — title, authors
+- 2602.01942 / `reid2025governedMultiAgentRiskAnalysis` — title, authors
+- 2602.01942 / `zou2025poisonedrag` — title, authors
+- 2602.02095 / `abgrall2019` — title
+- 2602.02095 / `barth1989` — title
+- 2602.02095 / `book` — title
+- 2602.02095 / `convex` — title
+- 2602.02095 / `fctbook` — title
+- 2602.02095 / `guermond2014` — title
+- 2602.02095 / `struijs1994` — title
+- 2602.02095 / `wu2023` — title
+- 2602.02247 / `Gassner` — title
+- 2602.02247 / `Koellermeier2020` — title
+- 2602.02590 / `jin2022embracing` — title
+- 2602.02590 / `song2023consistency` — title
+- 2602.02612 / `Asb12` — title
+- 2602.02612 / `Asb14` — title
+- 2602.02612 / `Haf11` — title
+- 2602.02612 / `Has19` — title
+- 2602.02612 / `Lu14` — title
+- 2602.02612 / `Oza19` — title
+- 2602.02612 / `Rec13` — title
+- 2602.02612 / `Rec13b` — title
+- 2602.02612 / `Ver15` — title
+- 2602.02612 / `hofmann` — title
+- 2602.02612 / `imhof` — title
+- 2602.02612 / `ningyuan` — title
+- 2602.02732 / `forum_post` — title
+- 2602.02732 / `spin_sim_repo` — title, authors
+- 2602.02770 / `hepdata` — title, authors
+
+## Nguyen / acc03 (108 citation)
+
+- 2602.03319 / `lookman_information_2016` — authors
+- 2602.03463 / `GRT` — title
+- 2602.03463 / `KOS` — title
+- 2602.03463 / `MKS` — title
+- 2602.03463 / `Nonstrictly` — title
+- 2602.03463 / `PhD_doping` — title
+- 2602.03532 / `Gosson2006` — title
+- 2602.03552 / `1` — title
+- 2602.03552 / `10` — title
+- 2602.03552 / `16` — title
+- 2602.03552 / `23` — title
+- 2602.03577 / `6` — title
+- 2602.03636 / `Lu18prl` — title
+- 2602.03636 / `Supp` — title, authors
+- 2602.03636 / `WanXG16nc` — title
+- 2602.03636 / `XuSY18np` — title
+- 2602.03636 / `parameswaran2012` — title
+- 2602.03767 / `afs_wmo_funding_news` — title, authors
+- 2602.03767 / `wmo_call` — title, authors
+- 2602.03966 / `GPhD` — title
+- 2602.03996 / `book` — authors
+- 2602.03996 / `supmat` — title, authors
+- 2602.04002 / `google2023suppressing` — authors
+- 2602.04016 / `OSM` — title
+- 2602.04086 / `noauthor_solving_1993` — authors
+- 2602.04362 / `edstrom2022` — title
+- 2602.04362 / `kageyama1999` — title
+- 2602.04453 / `Eberle2020` — title
+- 2602.04453 / `Eberle2021` — title
+- 2602.04453 / `Eberle2024` — title
+- 2602.04453 / `EberleM2021` — title
+- 2602.04453 / `Harrach2019` — title
+- 2602.04453 / `Ikehata1998` — title, authors
+- 2602.04534 / `supplemental_material` — title, authors
+- 2602.04592 / `2002A&A...396..157G` — title
+- 2602.04592 / `Agostinelli2003` — title
+- 2602.04592 / `Aharonian1984` — title
+- 2602.04592 / `Anders1989` — title
+- 2602.04592 / `Benamara2014` — title
+- 2602.04592 / `Bildsten1992` — title
+- 2602.04592 / `Breitschwerdt1996_LB` — title
+- 2602.04592 / `Burrows1990` — title
+- 2602.04592 / `Bussard1989` — title
+- 2602.04592 / `Canete2023` — title
+- 2602.04592 / `Couder2008` — title
+- 2602.04592 / `Dohnanyi1969` — title
+- 2602.04592 / `Eichler:1989ve` — title
+- 2602.04592 / `Fougeres2023b` — title
+- 2602.04592 / `JUNA` — title
+- 2602.04592 / `Knie2004` — title
+- 2602.04592 / `Knoll2000_book` — title
+- 2602.04592 / `LUNA` — title
+- 2602.04592 / `Langanke2001` — title
+- 2602.04592 / `Lawrence2019` — title
+- 2602.04592 / `Leising1994` — title
+- 2602.04592 / `Lewin1996_review` — title
+- 2602.04592 / `Li2016` — title
+- 2602.04592 / `Lingenfelter1989` — title
+- 2602.04592 / `Lotay2009` — title
+- 2602.04592 / `Lotay2020` — title
+- 2602.04592 / `Mahoney1982` — title
+- 2602.04592 / `Mueller1991` — title
+- 2602.04592 / `Ostdiek2016` — title
+- 2602.04592 / `Palmer1993` — title
+- 2602.04592 / `Pendleton1995_response` — title
+- 2602.04592 / `RAON` — title
+- 2602.04592 / `Ramaty1980` — title
+- 2602.04592 / `Rollefson1990` — title
+- 2602.04592 / `SECAR` — title
+- 2602.04592 / `Sallaska2010` — title
+- 2602.04592 / `Share2001` — title
+- 2602.04592 / `Shigeyama1990` — title
+- 2602.04592 / `Siegert2021` — title
+- 2602.04592 / `Thielemann1990` — title
+- 2602.04592 / `Wallner2021` — title
+- 2602.04592 / `Weaver1977` — title
+- 2602.04592 / `Weidenspointner2000_CGB` — title
+- 2602.04592 / `Woosley1991` — title
+- 2602.04592 / `Woosley1995` — title
+- 2602.04592 / `Woosley:1994ux` — title
+- 2602.04592 / `cummings2016` — title
+- 2602.04592 / `deOliveira2025` — title
+- 2602.04592 / `harr95` — title
+- 2602.04592 / `hua87` — title
+- 2602.04592 / `mand99` — title
+- 2602.04592 / `murp07` — title
+- 2602.04592 / `murp09` — title
+- 2602.04592 / `murp91` — title
+- 2602.04592 / `murp97` — title
+- 2602.04592 / `shar01a` — title
+- 2602.04592 / `shar97` — title
+- 2602.04592 / `shih09` — title
+- 2602.04592 / `wang74` — title
+- 2602.04693 / `abusaqer2025efficient` — title
+- 2602.04693 / `albladi2025hate_speech_llm_review` — title
+- 2602.04693 / `caselli2015pilingup` — title
+- 2602.04693 / `chakrabarty2019machine` — title
+- 2602.04693 / `davidson2017automated` — title
+- 2602.04693 / `davidson2020incivility` — title
+- 2602.04693 / `gao2024crisis` — title
+- 2602.04693 / `gwet2001handbookirr` — title
+- 2602.04693 / `lewis2020rag` — title
+- 2602.04693 / `mozafari2019bert` — title
+- 2602.04693 / `rottger2020hatecheck` — title
+- 2602.04693 / `sadeque2019incivility` — title
+- 2602.04693 / `vaswani2017attention` — title
+- 2602.04693 / `zhang2025quantifying` — title
+- 2602.04758 / `paischer2025gyroswin` — title
+

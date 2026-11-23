@@ -12,7 +12,7 @@ from src.matching.contracts import MatcherConfig
 from src.matching.inputs import (
     _read_table, _safe_file, _snapshot, compute_content_sha256,
 )
-from src.matching.labelling import suggest_label, validate_labels
+from src.matching.labelling import label_publication_entries, suggest_label, validate_labels
 from src.matching.pipeline import _clean_entry_robust, _clean_reference_robust
 from src.matching.splitting import load_selection
 
@@ -25,7 +25,7 @@ def record(stream, row):
     stream.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
-def run(locked, source, dest):
+def run(locked, source, dest, rule_version='khanh-cascade-m3-v2'):
     if dest.exists():
         raise FileExistsError(dest)
     pubs, manual_entries = load_selection(locked)
@@ -59,7 +59,7 @@ def run(locked, source, dest):
             groups[r['arxiv_id']].append(r)
         by_table[table] = groups
 
-    config = MatcherConfig('khanh-cascade-m3-v1', 0.90, 'ignore', 'automatic')
+    config = MatcherConfig(rule_version, 0.90, 'ignore', 'automatic')
     seed = 42
     strata = defaultdict(list)
     counts = defaultdict(Counter)
@@ -91,37 +91,14 @@ def run(locked, source, dest):
                     entries = [e for e in entries if e['citation_key'] in manual_keys[pid]]
                     if len(entries) != len(manual_keys[pid]):
                         raise ValueError(f'Missing manual train entry {pid}')
+                
                 diagnostics = []
-                candidates = []
-                unreadable = []
-                for ref in refs:
-                    try:
-                        candidates.append(_clean_reference_robust(ref, diagnostics))
-                    except ValueError as exc:
-                        unreadable.append(ref['ref_arxiv_id'])
-                        diagnostics.append(dict(rule='candidate_cleaning_error', reason=str(exc), raw_reference=ref))
-                labels = []
-                for e in entries:
-                    detail = None
-                    try:
-                        cleaned = _clean_entry_robust(e, diagnostics)
-                    except ValueError as exc:
-                        detail = dict(rule='entry_cleaning_error', reason=str(exc), raw_entry=e)
-                        diagnostics.append(detail)
-                    if detail is None and unreadable:
-                        detail = dict(rule='candidate_cleaning_error', unreadable_candidates=unreadable)
-                    if detail is not None:
-                        label = dict(arxiv_id=pid, citation_key=e['citation_key'], status='PENDING',
-                                     groundtruth_arxiv_id=None, label_source='automatic',
-                                     annotator=config.rule_version, reviewer=None,
-                                     evidence=json.dumps(detail, ensure_ascii=False), rule_version=config.rule_version)
-                    else:
-                        label = suggest_label(cleaned, candidates, config)
-                    labels.append(label)
+                labels, diagnostics = label_publication_entries(pid, entries, refs, config, diagnostics=diagnostics)
+                for label in labels:
                     rule = json.loads(label['evidence'])['rule']
                     counts[pool][label['status']] += 1
                     if pool == 'automatic':
-                        strata[rule].append((pid, e['citation_key']))
+                        strata[rule].append((pid, label['citation_key']))
                         rule_counts[rule] += 1
                         if label['status'] == 'PENDING':
                             record(queue, label)
@@ -171,5 +148,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('locked', 'source', 'output'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--rule-version', default='khanh-cascade-m3-v2')
     args = parser.parse_args()
-    run(args.locked, args.source, args.output)
+    run(args.locked, args.source, args.output, rule_version=args.rule_version)

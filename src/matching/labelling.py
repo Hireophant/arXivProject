@@ -16,7 +16,7 @@ import random
 import re
 import tempfile
 
-from .cleaning import _first_author_surname
+from .cleaning import _first_author_surname, _text
 from .contracts import (
     CleanEntry, CleanReference, EntryRow, LabelRow, MatcherConfig,
     ReferenceRow, validate_records,
@@ -137,27 +137,101 @@ def suggest_label(
         validate_records('labels', [result])
         return result
 
+    # v1 legacy branch for exact reproducibility
+    if config.rule_version == 'khanh-cascade-m3-v1':
+        cited = entry['cited_arxiv_ids']
+        if len(cited) > 1:
+            return label('PENDING', 'conflicting_cited_ids', cited_arxiv_ids=cited)
+        if cited and any(row['ref_arxiv_id'] == cited[0] for row in candidates):
+            return label('MATCH', 'arxiv_id', cited[0])
+        if not candidates:
+            return label('NO_MATCH', 'verified_empty_pool')
+        if entry['title_missing'] or entry['authors_missing']:
+            return label('PENDING', 'entry_missing_metadata')
+
+        first_surname = _first_author_surname(entry['authors'], version='v1')
+        plausible, unresolved = [], []
+        for candidate in candidates:
+            identifier = candidate['ref_arxiv_id']
+            if candidate['title_missing'] or candidate['authors_missing']:
+                unresolved.append(dict(ref_arxiv_id=identifier, reason='candidate_missing_metadata'))
+                continue
+            score = _title_jaccard(entry['title_clean'], candidate['title_clean'])
+            exact = (entry['title_clean'] == candidate['title_clean']
+                     and first_surname is not None
+                     and first_surname == _first_author_surname(candidate['ref_authors'], version='v1'))
+            common_authors = sorted(set(entry['author_keys']) & set(candidate['author_keys']))
+            fuzzy = score >= config.title_threshold and bool(common_authors)
+            if not (exact or fuzzy):
+                continue
+            entry_parts, candidate_parts = _parts(entry['title_clean']), _parts(candidate['title_clean'])
+            if entry_parts and candidate_parts and entry_parts != candidate_parts:
+                unresolved.append(dict(ref_arxiv_id=identifier, reason='conflicting_parts', title_jaccard=score))
+                continue
+            plausible.append(dict(ref_arxiv_id=identifier, rule='exact' if exact else 'fuzzy',
+                                  title_jaccard=score, common_author_keys=common_authors))
+
+        if cited and plausible:
+            return label('PENDING', 'cited_id_disagrees_with_text', cited_arxiv_ids=cited, plausible=plausible)
+        if len(plausible) > 1:
+            return label('PENDING', 'ambiguous_candidates', plausible=plausible, unresolved=unresolved)
+        if unresolved:
+            return label('PENDING', 'incomplete_or_conflicting_candidate_evidence',
+                         plausible=plausible, unresolved=unresolved)
+        if plausible:
+            match = plausible[0]
+            return label('MATCH', match['rule'], match['ref_arxiv_id'], match_evidence=match)
+        return label('NO_MATCH', 'no_candidate_passed', cited_arxiv_ids=cited)
+
+    # v2 enhanced policy
     cited = entry['cited_arxiv_ids']
     if len(cited) > 1:
         return label('PENDING', 'conflicting_cited_ids', cited_arxiv_ids=cited)
-    if cited and any(row['ref_arxiv_id'] == cited[0] for row in candidates):
-        return label('MATCH', 'arxiv_id', cited[0])
+
+    # Check direct cited ID match in pool
+    if cited and len(cited) == 1:
+        cited_id = cited[0]
+        cited_cand = next((row for row in candidates if row['ref_arxiv_id'] == cited_id), None)
+        if cited_cand is not None:
+            disagrees = False
+            if not entry['title_missing'] and not cited_cand['title_missing']:
+                id_jaccard = _title_jaccard(entry['title_clean'], cited_cand['title_clean'])
+                id_common_authors = set(entry['author_keys']) & set(cited_cand['author_keys'])
+                if id_jaccard < 0.2 and not id_common_authors:
+                    for c in candidates:
+                        if c['ref_arxiv_id'] != cited_id and not c['title_missing']:
+                            if _title_jaccard(entry['title_clean'], c['title_clean']) >= config.title_threshold:
+                                disagrees = True
+                                break
+            if disagrees:
+                return label('PENDING', 'cited_id_disagrees_with_text', cited_arxiv_ids=cited)
+            return label('MATCH', 'arxiv_id', cited_id)
+
     if not candidates:
         return label('NO_MATCH', 'verified_empty_pool')
     if entry['title_missing'] or entry['authors_missing']:
         return label('PENDING', 'entry_missing_metadata')
 
-    first_surname = _first_author_surname(entry['authors'])
+    first_surname = _first_author_surname(entry['authors'], version='v2')
     plausible, unresolved = [], []
     for candidate in candidates:
         identifier = candidate['ref_arxiv_id']
         if candidate['title_missing'] or candidate['authors_missing']:
+            if not candidate['title_missing'] and entry['title_clean']:
+                score = _title_jaccard(entry['title_clean'], candidate['title_clean'])
+                if score < 0.2 and (not cited or cited[0] != identifier):
+                    # Audited policy: Candidate conclusively eliminated by title mismatch
+                    continue
+                if score >= config.title_threshold:
+                    unresolved.append(dict(ref_arxiv_id=identifier, reason='candidate_missing_metadata', title_jaccard=score))
+                    continue
             unresolved.append(dict(ref_arxiv_id=identifier, reason='candidate_missing_metadata'))
             continue
+
         score = _title_jaccard(entry['title_clean'], candidate['title_clean'])
         exact = (entry['title_clean'] == candidate['title_clean']
                  and first_surname is not None
-                 and first_surname == _first_author_surname(candidate['ref_authors']))
+                 and first_surname == _first_author_surname(candidate['ref_authors'], version='v2'))
         common_authors = sorted(set(entry['author_keys']) & set(candidate['author_keys']))
         fuzzy = score >= config.title_threshold and bool(common_authors)
         if not (exact or fuzzy):
@@ -183,6 +257,105 @@ def suggest_label(
 
 
 _AWAITING_REVIEW = 'PENDING: awaiting independent human audit'
+
+
+def label_publication_entries(
+    pid: str,
+    entries: Sequence[EntryRow],
+    references: Sequence[ReferenceRow],
+    config: MatcherConfig,
+    diagnostics: list[dict] | None = None,
+) -> tuple[list[LabelRow], list[dict]]:
+    """Shared labeling implementation between train runner and release runner.
+    
+    Caches clean candidates and entries per publication; deterministic and order-invariant.
+    """
+    from .cleaning import clean_entry, clean_reference
+
+    if diagnostics is None:
+        diagnostics = []
+
+    is_v1 = (config.rule_version == 'khanh-cascade-m3-v1')
+    version_flag = 'v1' if is_v1 else 'v2'
+
+    clean_candidates: list[CleanReference] = []
+    unreadable: list[tuple[dict, str]] = []
+    for ref in references:
+        try:
+            c_ref = clean_reference(ref, diagnostics=diagnostics, version=version_flag)
+            clean_candidates.append(c_ref)
+        except ValueError as exc:
+            unreadable.append((ref, str(exc)))
+            diagnostics.append(dict(rule='candidate_cleaning_error', reason=str(exc), raw_reference=ref))
+
+    labels: list[LabelRow] = []
+    for e in entries:
+        detail = None
+        cleaned_entry = None
+        try:
+            cleaned_entry = clean_entry(e, diagnostics=diagnostics, version=version_flag)
+        except ValueError as exc:
+            detail = dict(rule='entry_cleaning_error', reason=str(exc), raw_entry=e)
+            diagnostics.append(detail)
+
+        unreadable_ids = [r.get('ref_arxiv_id', 'unknown') for r, _ in unreadable]
+        if is_v1 and detail is None and unreadable:
+            detail = dict(rule='candidate_cleaning_error', unreadable_candidates=unreadable_ids)
+        elif not is_v1 and detail is None and references and not clean_candidates:
+            # Candidate pool was not empty, but all candidates failed cleaning:
+            # Cannot verify as empty pool; must record error and remain PENDING.
+            detail = dict(rule='candidate_cleaning_error',
+                          reason='All candidate records failed cleaning; pool cannot be verified empty',
+                          unreadable_candidates=unreadable_ids)
+
+        if detail is not None or cleaned_entry is None:
+            labels.append(dict(
+                arxiv_id=pid,
+                citation_key=e['citation_key'],
+                status='PENDING',
+                groundtruth_arxiv_id=None,
+                label_source='automatic',
+                reviewer=None,
+                annotator=config.rule_version,
+                rule_version=config.rule_version,
+                evidence=json.dumps(detail or {'error': 'uncleanable_entry'}, ensure_ascii=False),
+            ))
+        else:
+            sugg = suggest_label(cleaned_entry, clean_candidates, config)
+            # In v2, if there are unreadable candidates and sugg is NO_MATCH:
+            # check if any unreadable candidate cannot be conclusively eliminated
+            if not is_v1 and unreadable and sugg['status'] == 'NO_MATCH':
+                cannot_eliminate = False
+                for unread_ref, _ in unreadable:
+                    raw_title = unread_ref.get('ref_title')
+                    if raw_title and cleaned_entry['title_clean']:
+                        score = _title_jaccard(cleaned_entry['title_clean'], _text(raw_title, version='v2'))
+                        if score >= 0.2:
+                            cannot_eliminate = True
+                            break
+                    else:
+                        cannot_eliminate = True
+                        break
+                if cannot_eliminate:
+                    sugg = dict(
+                        arxiv_id=pid,
+                        citation_key=e['citation_key'],
+                        status='PENDING',
+                        groundtruth_arxiv_id=None,
+                        label_source='automatic',
+                        reviewer=None,
+                        annotator=config.rule_version,
+                        rule_version=config.rule_version,
+                        evidence=json.dumps(dict(
+                            rule='candidate_cleaning_error',
+                            reason='Candidate with schema or cleaning error cannot be conclusively eliminated',
+                            unreadable_candidates=unreadable_ids,
+                            clean_candidates_outcome='no_candidate_passed',
+                        ), ensure_ascii=False),
+                    )
+            labels.append(sugg)
+
+    return labels, diagnostics
 
 
 def _json_bytes(value) -> bytes:
