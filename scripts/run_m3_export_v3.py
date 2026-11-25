@@ -85,6 +85,7 @@ def _correct_references(references, corrections):
         key = _reference_key(row)
         original = originals.get(key)
         if (key in changes or original is None or row['expected_ref_title'] != original['ref_title']
+                or ('expected_ref_authors' in row and row['expected_ref_authors'] != original['ref_authors'])
                 or normalize_arxiv_id(row['source_url']) != key[1]):
             raise ValueError(f'Reference correction does not match archived row or source: {key!r}')
         changes[key] = dict(original, ref_title=row['ref_title'], ref_authors=row['ref_authors'])

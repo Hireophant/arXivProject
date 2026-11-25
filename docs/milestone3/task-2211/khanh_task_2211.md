@@ -4,25 +4,25 @@ Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic 
 
 ## Gói v3 đã đối chiếu nguồn
 
-Gói `data-M3/runs/v3-extended-registry-review-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.475 `MATCH`, 39.800 `NO_MATCH` và 14.725 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
+Gói `data-M3/runs/v3-verified-candidate-metadata-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.475 `MATCH`, 41.952 `NO_MATCH` và 12.573 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
 
 | Nhóm gốc | Tổng | MATCH | NO_MATCH | PENDING |
 |---|---:|---:|---:|---:|
-| ID trích dẫn ngoài pool | 2.984 | 0 | 575 | 2.409 |
-| Fallback thiếu ứng viên | 4.204 | 164 | 241 | 3.799 |
+| ID trích dẫn ngoài pool | 2.984 | 0 | 934 | 2.050 |
+| Fallback thiếu ứng viên | 4.204 | 164 | 494 | 3.546 |
 
-Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 14.654 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 10 ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 12.502 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 10 ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
 
-Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `0dc2a36ab103fdecda3c2e7924d6b14d1f4a8501b89dc24629e265ae85374c0b`.
+Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `5b2d456504b60fcdcb166fbe6609cd6f61baea9686b43669ce780c6f4b90acff`.
 
 ```powershell
-python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-extended-registry-review-handoff" --verify-ranking
-python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-extended-registry-review-handoff"
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-verified-candidate-metadata-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-verified-candidate-metadata-handoff"
 ```
 
 ## Đối chiếu archive M1 và nguồn TeX
 
-Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 165 ca đủ bằng chứng và cả 165 đều khớp nhãn tay.
+Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 167 ca đủ bằng chứng đều khớp nhãn tay, còn 73 ca được giữ mở khi thử quy tắc.
 
 Đã đối chiếu `Behnke:2013xla` và `Galli:2011fq` với nguồn chính thức. Hai ứng viên `1306.6329` và `1107.5454` giữ ID trong pool và được sửa title, authors theo arXiv. Cả hai citation có `NO_MATCH` sau khi kiểm những ứng viên còn lại trong pool đã khóa. [Phiếu nhãn theo nguồn](khanh_v3_source_reviews.jsonl) · [Bản sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Báo cáo ILC](https://linearcollider.org/from-design-to-reality/downloads.html) · [Bài d=4](https://arxiv.org/abs/1105.3311) · [Bài d=5](https://arxiv.org/abs/1107.5454)
 

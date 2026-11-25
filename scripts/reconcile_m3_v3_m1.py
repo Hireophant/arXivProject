@@ -104,7 +104,11 @@ def _different_work(work, candidate):
     """Exclude a candidate only when its independently identified work is distinct on both fields."""
     title, other = _title(work['title']), _title(candidate['title'])
     left, right = _authors(work['authors']), _authors(candidate['authors'])
-    if len(title.split()) < 4 or len(other.split()) < 3 or not left or not right:
+    short_work = len(title.split()) < 4
+    short_candidate = len(other.split()) < 3
+    if (not title or not other or not left or not right
+            or (short_work and (not work.get('short_title_verified') or left & right))
+            or (short_candidate and (not candidate.get('author_source') or left & right))):
         return False
     tokens, grams = _title_parts(title)
     other_tokens, other_grams = _title_parts(other)
@@ -190,7 +194,7 @@ def bibliography_signature(entry):
     return json.dumps([_title(entry['title']), sorted(names)], ensure_ascii=False)
 
 
-def _work_from_registry(entry, official_arxiv, official_dois):
+def _work_from_registry(entry, official_arxiv, official_dois, tex_confirmation=None, archive_sha=None):
     cited = set(_cited_ids(entry))
     doi_values = {_doi(entry['doi']), _doi(entry['url'])} - {None}
     if len(cited) > 1 or len(doi_values) > 1:
@@ -203,10 +207,29 @@ def _work_from_registry(entry, official_arxiv, official_dois):
         if len(ids) > 1 or (cited and not (cited == ids or arxiv and _doi(arxiv['doi']) in doi_values)):
             return None, None
         official_title = _title(external['title'])
-        if (len(official_title.split()) < 4 or not _authors(external['authors'])
+        if (not official_title or not _authors(external['authors'])
                 or (title and title != official_title)
                 or (names and not names.intersection(_authors(external['authors'])))):
             return None, None
+        if len(official_title.split()) < 4:
+            if not tex_confirmation or tex_confirmation['archive_sha256'] != archive_sha:
+                return None, None
+            lead = _name_initials(tuple(external['authors'][:1]))
+            versions = tex_confirmation['versions']
+            if not lead or not versions:
+                return None, None
+            try:
+                for row in [entry, *versions]:
+                    row_dois = {_doi(row['doi']), _doi(row['url'])} - {None}
+                    if (row_dois != doi_values or _title(row['title']) != official_title
+                            or _name_initials(tuple(row['authors'][:1])) != lead):
+                        return None, None
+            except ValueError:
+                return None, None
+            work = dict(external, arxiv_ids=sorted(ids | cited), short_title_verified=True,
+                        archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
+                        occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
+            return work, 'pinned_tex_and_publisher_short_title'
         return dict(external, arxiv_ids=sorted(ids | cited)), 'publisher_doi_with_verified_pool_comparison'
     if (arxiv and title == _title(arxiv['title']) and len(title.split()) >= 4
             and names.intersection(_authors(arxiv['authors']))
@@ -262,11 +285,24 @@ def _arxiv_work_from_tex_link(entry, confirmation, archive_sha, official_arxiv):
                 occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
 
 
-def _fill_candidate_metadata(candidate, official, identifier):
+def _fill_candidate_metadata(candidate, official, identifier, publisher=None):
     if not official or official['arxiv_ids'] != [identifier]:
         return candidate
     title, verified_title = _title(candidate['title']), _title(official['title'])
     people, verified_people = _authors(candidate['authors']), _authors(official['authors'])
+    if (not people and publisher and candidate['doi']
+            and candidate['doi'] == _doi(official['doi']) == publisher['doi']):
+        try:
+            published_title = _title(publisher['title'])
+            published_people = _authors(publisher['authors'])
+        except ValueError:
+            return candidate
+        if (title and title == published_title and published_people
+                and (published_title == verified_title or published_title in verified_title)):
+            return dict(candidate, title=publisher['title'], authors=publisher['authors'],
+                        author_source=official['source_url'], response_sha256=official['response_sha256'],
+                        author_publisher_source=publisher['source_url'],
+                        author_publisher_sha256=publisher['response_sha256'])
     if not verified_people or (people and not people.intersection(verified_people)):
         return candidate
     if title != verified_title and not (len(title) >= 8 and title in verified_title and people):
@@ -409,13 +445,47 @@ def _distinct_published_articles(work, rival, registry, official_rival):
             for record in (left, right)]
 
 
+def _distinct_publisher_and_arxiv(work, rival, publisher, official_rival):
+    if not publisher or not official_rival or not work['doi']:
+        return None
+    if (publisher['doi'] != work['doi'] or publisher['is_update']
+            or publisher['publication_type'] not in {'journal-article', 'proceedings-article', 'book', 'book-chapter'}
+            or len(rival['arxiv_ids']) != 1
+            or rival['arxiv_ids'] != official_rival['arxiv_ids']
+            or set(rival['arxiv_ids']).intersection(work['arxiv_ids'])
+            or set(rival['arxiv_ids']).intersection(publisher['arxiv_ids'])):
+        return None
+    rival_dois = {rival['doi'], _doi(official_rival['doi']),
+                  *(f'10.48550/arxiv.{identifier}' for identifier in rival['arxiv_ids'])} - {None}
+    if work['doi'] in rival_dois or rival_dois.intersection(publisher['related_dois']):
+        return None
+    try:
+        for archived, primary in ((work, publisher), (rival, official_rival)):
+            lead = _name_initials(tuple(primary['authors'][:1]))
+            if (not lead or lead != _name_initials(tuple(archived['authors'][:1]))
+                    or _title(primary['title']) != _title(archived['title'])):
+                return None
+        work_authors, rival_authors = _authors(publisher['authors']), _authors(official_rival['authors'])
+        if (not work_authors or not rival_authors or work_authors & rival_authors
+                or not _separate_title_words(publisher['title'], official_rival['title'])):
+            return None
+    except ValueError:
+        return None
+    return dict(publisher=dict(doi=publisher['doi'], url=publisher['source_url'],
+                               response_sha256=publisher['response_sha256']),
+                arxiv=dict(arxiv_id=rival['arxiv_ids'][0], url=official_rival['source_url'],
+                           response_sha256=official_rival['response_sha256']))
+
+
 def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None,
                tex_confirmation=None, archive_sha=None, official_arxiv=None, official_dois=None,
                blocked_candidate=None, bibliographic_metadata=None, publisher_articles=None,
                tex_link_confirmation=None, bibliography=None):
     work, method = _find_work(entry, own_records, by_doi, by_title or {}, by_arxiv or {})
     if not work:
-        certified, official_method = _work_from_registry(entry, official_arxiv or {}, official_dois or {})
+        certified, official_method = _work_from_registry(
+            entry, official_arxiv or {}, official_dois or {}, tex_link_confirmation, archive_sha,
+        )
         if certified:
             work, method = certified, official_method
     if not work and method == 'source_identity_missing' and bibliographic_metadata:
@@ -480,10 +550,15 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                     blocked_candidate.update(identified_work=work, staged_candidate=candidate, archive_records=records)
                 return None, 'candidate_archive_metadata_missing_or_conflicting'
             official_rival = (official_arxiv or {}).get(identifier)
-            rival = _fill_candidate_metadata(records[0], official_rival, identifier)
+            deposit = (publisher_articles or {}).get(records[0]['doi'])
+            rival = _fill_candidate_metadata(records[0], official_rival, identifier, deposit)
             if rival.get('author_source'):
-                candidate_source_links.append(dict(ref_arxiv_id=identifier, url=rival['author_source'],
-                                                   response_sha256=rival['response_sha256']))
+                source_link = dict(ref_arxiv_id=identifier, url=rival['author_source'],
+                                   response_sha256=rival['response_sha256'])
+                if rival.get('author_publisher_source'):
+                    source_link['publisher'] = dict(url=rival['author_publisher_source'],
+                                                    response_sha256=rival['author_publisher_sha256'])
+                candidate_source_links.append(source_link)
             if (rival['s2_id'] == work['s2_id'] or (work['doi'] and rival['doi'] == work['doi'])
                     or not _different_work(work, rival)):
                 if rival['s2_id'] != work['s2_id']:
@@ -493,6 +568,10 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                     if publisher_articles and (articles := _distinct_published_articles(
                             work, rival, publisher_articles, official_rival)):
                         candidate_source_links.append(dict(ref_arxiv_id=identifier, independent_articles=articles))
+                        continue
+                    if publisher_articles and (mixed := _distinct_publisher_and_arxiv(
+                            work, rival, publisher_articles.get(work['doi']), official_rival)):
+                        candidate_source_links.append(dict(ref_arxiv_id=identifier, independent_primary_records=mixed))
                         continue
                     if bibliography and (sibling := _separate_bibliography_entry(
                             entry, work, rival, bibliography, official_arxiv or {}, official_dois or {})):

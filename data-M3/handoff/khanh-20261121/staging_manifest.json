@@ -2,27 +2,27 @@
   "artifacts": {
     "automatic-v3-review-manifest.json": {
       "bytes": 605,
-      "sha256": "c30ea0caeba0852954690153264883fa4a69d4d12f725b8a8053a41d97bd974e"
+      "sha256": "2f127d8e9da8f431f17b5b9ecc747a4f8377fb9d588d9bb933ee6cc2e50771f9"
     },
     "automatic-v3-review.zip": {
-      "bytes": 4287714,
-      "sha256": "a46fa9fdaa710c05e681cbcaf4fcd5b2afac41c4fdd3088d18e81a2126ad6738"
+      "bytes": 5053981,
+      "sha256": "bcb729975982fa6e440c3f86e5680be4dd5bc87de1e02eb33484ddb229cc0516"
     },
     "automatic_labels.jsonl": {
-      "bytes": 68575911,
-      "sha256": "3f2b42e6422a4bc0a7ea6562d9b839b42d41d427860f59844130dd4820936914"
+      "bytes": 74473682,
+      "sha256": "3a49637f9841f8aac547062846b66c595e860eddd1f8ef50ea127057dbac6693"
     },
     "combined_labels.jsonl": {
-      "bytes": 68727943,
-      "sha256": "02fedd334cc3d5af88a8ca65e07a5fedde68ef6c61119cf65ee42405b62d2014"
+      "bytes": 74625714,
+      "sha256": "7bb4deb79e07d1d10f4827bb1b7401375a10e1b69eda986fd11eab210cc9716d"
     },
     "common_inventory.csv": {
       "bytes": 8151254,
       "sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075"
     },
     "disputed_case_review.jsonl": {
-      "bytes": 16581561,
-      "sha256": "5adec028bb6b4cde792288909efb1934371b3493a016ecb5a66b454cbbedab5c"
+      "bytes": 16582173,
+      "sha256": "3c9f247de57fcb6a5226f4bcea0dd8572c7e1a07edf424a3e4028ddc012fd2a2"
     },
     "locked_selection/manual_entries.csv": {
       "bytes": 11748,
@@ -197,12 +197,12 @@
       "sha256": "f40ab2c1ca2859e033e7fad41cf7fb4aa6f7a4e8d68f9632880152503ea70b08"
     },
     "pending_reviews.jsonl": {
-      "bytes": 23530286,
-      "sha256": "26675b121ef1a0709a9f1b766ccf7eb30893650081a172948e5a240b9a93dfaa"
+      "bytes": 21929380,
+      "sha256": "30161aa01df950654c1156d6bb777a2f174f3050fc46ec059962c421ce94ae9b"
     },
     "review_inputs/archive_reviews.jsonl": {
-      "bytes": 13416289,
-      "sha256": "5e28ec682d82981b33bea9b78c800a9c529c2515b49c874dd174cdb7f22464f6"
+      "bytes": 18848819,
+      "sha256": "4b230baef751e300ab469e80b5df1fafdf34209938a478fb22e7ae19cdf88e80"
     },
     "review_inputs/automatic-v3-final-manifest.json": {
       "bytes": 1272,
@@ -221,8 +221,8 @@
       "sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370"
     },
     "review_inputs/manifest.json": {
-      "bytes": 2060,
-      "sha256": "1050e885abd3f064464c607f44ca8f2a4a3a208de67cf4175a5a77424ac24737"
+      "bytes": 2204,
+      "sha256": "40faaa5610ad2b1035d613fa48e0e4bdac021042d48858b456c5252874ee1473"
     },
     "review_inputs/original_reference_shards/Khang-acc01.parquet": {
       "bytes": 4454596,
@@ -249,8 +249,8 @@
       "sha256": "973494cd3e6cc3405d6ac836fe1446fe9d96b56d08d63ebd139b14083b8acf4e"
     },
     "review_inputs/remaining.jsonl": {
-      "bytes": 22230995,
-      "sha256": "547524c71e4289fde58841142bb421f82db49bfc5ea3ed4472375933ed4b9922"
+      "bytes": 20909409,
+      "sha256": "ad0911ca445217039b0145e8e78844a1affae45967e74b79610e6db195efea8b"
     },
     "review_inputs/source_recovery.jsonl": {
       "bytes": 1138727,
@@ -831,6 +831,1094 @@
     "review_inputs/v3-arxiv-official/manifest.json": {
       "bytes": 13505,
       "sha256": "2fc8fd9ae91b8a183a747c9880c80e5efc5f3bd834f0a90562fbb0d38ae9af7d"
+    },
+    "review_inputs/v3-crossref-competing-articles/01ddab7225dd0bdd081c8f5e864fca02e6a4d61ab623091112c1cab52dadb11b.json": {
+      "bytes": 41807,
+      "sha256": "fe1020928d3cbbbb4cd084a461702249e5830f839ec95d6fdd054d81b5eefc39"
+    },
+    "review_inputs/v3-crossref-competing-articles/02417db7ad874cf66bd2e59cc6e667736e4a31df3843a8a1cb71350bf931c799.json": {
+      "bytes": 32288,
+      "sha256": "0779d670fd312bb7c0dc1bed35a1ea1b482ac1069a102701b8287e890a4a3b19"
+    },
+    "review_inputs/v3-crossref-competing-articles/04549b0759d16a894af8c487ccdd094e075a4bf4626e3dadaf9140a4a6ea1f6b.json": {
+      "bytes": 31111,
+      "sha256": "954d5f52d42671a264daabefdbd86372fb3303281e708c8cbf5d632f2557b3b1"
+    },
+    "review_inputs/v3-crossref-competing-articles/045c09b4e79b2ab62ad273ea9a9535c710a0bf9136ab9a744251b697020d1eda.json": {
+      "bytes": 49688,
+      "sha256": "589381b389090dd383076dcf0b3d9ca3d039591540f9091725e8b776a10203ef"
+    },
+    "review_inputs/v3-crossref-competing-articles/05e8680f619bd52c3256f6ee0d89b7aa531e4ea257e0090a0d47b7de975215bd.json": {
+      "bytes": 54229,
+      "sha256": "f8af140d61e888554c13383b998c15ec1cad8b7b64f00e98bf6084ef2324e16f"
+    },
+    "review_inputs/v3-crossref-competing-articles/06a06ce4f4b473f78a61f1b73a47b68c24b9453784bd0e66f11086a2d7f14124.json": {
+      "bytes": 37873,
+      "sha256": "2784e3c00bc648038fb38dad1f7b5680221e2af49fce465cfb8bf4035304ab8e"
+    },
+    "review_inputs/v3-crossref-competing-articles/0759dd672b360e3be65440bb94a3dfd41fbfb6eadb86a10037b9633042319a11.json": {
+      "bytes": 215483,
+      "sha256": "7fd1ac25245020d72f76da7872343a4768abd88e46118b24c75df5f36b913701"
+    },
+    "review_inputs/v3-crossref-competing-articles/07b47e7a505c7c4addae9973634f3c984616959d5c7ec64422554e02cc5fbccd.json": {
+      "bytes": 62680,
+      "sha256": "ecedaa901373c88d13b892b9c18d3d591a04b83ca6d4ee30b8277cbae04b3bfc"
+    },
+    "review_inputs/v3-crossref-competing-articles/0809b777a05680b95d23672a813bc76581e780e0f9eebb4f27ddcd7b02791278.json": {
+      "bytes": 67179,
+      "sha256": "6d57ffdef843404598dbc140f979434d66872543ab9e5cd652c6665d6247405c"
+    },
+    "review_inputs/v3-crossref-competing-articles/09af84f27c2d623b57298a6f17e33c282472fca687fb3aa5d56750b8b869b39b.json": {
+      "bytes": 34887,
+      "sha256": "c4cf91294b0ddbf78719cf5bf658181a2bf0f574a886f103a12feb6547742404"
+    },
+    "review_inputs/v3-crossref-competing-articles/0b11cc522a84ce423b750149073114620cb64e94aadb2f0c21b58b0f95cca605.json": {
+      "bytes": 47762,
+      "sha256": "049f13ebeea7059f9790b1c3b7344fa13bc536e838affdb24c130a1c541ef825"
+    },
+    "review_inputs/v3-crossref-competing-articles/0c9355604f4f1bedfbef6c7f233a907decf5f788d3d48964be122be6b545a53a.json": {
+      "bytes": 54717,
+      "sha256": "fdfc40ad0c1b16a0163d4a3b37c13e42afd67978998575328010caa831d63e59"
+    },
+    "review_inputs/v3-crossref-competing-articles/0cededeccce7de433f420f1f984eee78dd6480065e8352be6c9ea60d2e3795c5.json": {
+      "bytes": 44073,
+      "sha256": "16178bc35020a6df4971ca44799643236d9c35a4f43879708276c3ff34497691"
+    },
+    "review_inputs/v3-crossref-competing-articles/0dee2215e45f7f50ae5af5f2c4edb8f9b32852bc207e3044453e853294cd1e79.json": {
+      "bytes": 128318,
+      "sha256": "7c447372a78c243f7a5fbc9fe508548f93611e907a789b6e6eb3af4c4c1109e7"
+    },
+    "review_inputs/v3-crossref-competing-articles/0e92bda724728792461dfe2df239fedcfe6d38fbcca53beee74b3d1b941a5cfb.json": {
+      "bytes": 25155,
+      "sha256": "f0529ac0a9368804b74f46275ed1b5ea4adf9bcfe3864ea984d6b7b91c201e97"
+    },
+    "review_inputs/v3-crossref-competing-articles/10ed921095fec54055bb9b75fd8c8778f2265f68bbefeddf16ae1912061fe938.json": {
+      "bytes": 47880,
+      "sha256": "697d333d5b5bad79ba73564362a41f0fcf6778e24800c2ec8d6d1cfcd8b05d8c"
+    },
+    "review_inputs/v3-crossref-competing-articles/12c40f68f30bfa887900a72755775cb8d10ed70668fe7556a44ad2e762f20f61.json": {
+      "bytes": 357460,
+      "sha256": "d2b05b0e25bee74f48988c6442abd2ae23e9ebacc04215e497b1c9c859b3a2e5"
+    },
+    "review_inputs/v3-crossref-competing-articles/147ca9f8b877c35a1c6d94b42c75c17e8f58e630feaa3c94394745dcfae33c1e.json": {
+      "bytes": 69355,
+      "sha256": "4ba1f833aa921ff5a79473d06e511965c9464ce2e83ef2409f1446775fa40a43"
+    },
+    "review_inputs/v3-crossref-competing-articles/14953fc30ce75b29907dcdad4b496eac7c45e1b29502749c234d5354d6890373.json": {
+      "bytes": 19115,
+      "sha256": "c13dffc53d1024d5662874d731518cf8c9486958f50b9bd821d4b3dde24ce59c"
+    },
+    "review_inputs/v3-crossref-competing-articles/163f39816e22761f3e4f2df13ef2008807a949ca84cf03cacf3a2a4feb5945b0.json": {
+      "bytes": 50152,
+      "sha256": "6d152c97766a7315378f9c82dc6561c5f5b150328afc581a3e26cc574a837a6d"
+    },
+    "review_inputs/v3-crossref-competing-articles/1781fb259986498efeded386ca6be15d8bf2d93480504a78530d6589d81b3110.json": {
+      "bytes": 40090,
+      "sha256": "b32944821a62320da91f8ab0347b100590eda4ceb94c3bb83512b89bf619f698"
+    },
+    "review_inputs/v3-crossref-competing-articles/17ba8483a283f6962d8228c5c683e1890d408fa1258232096862e0dc7f82213b.json": {
+      "bytes": 21567,
+      "sha256": "b2486234b12cf895edf68cf5eaa454f87f73f915e75caec6c891be82fb9a28b2"
+    },
+    "review_inputs/v3-crossref-competing-articles/189260673a501e9a77989ebf4d46aa8b19ca80c7fc418db3e1988ca8bcb65eec.json": {
+      "bytes": 90570,
+      "sha256": "6f999449e1e407b3d6e4ea8156175256c5619739d569cf162bc441f7c7e5a825"
+    },
+    "review_inputs/v3-crossref-competing-articles/1971cb0733ab197637176776ae389af65f8d0b54efc8da1b90c0b5488306b956.json": {
+      "bytes": 41378,
+      "sha256": "0d90305a2ea845e49fc9e33281b06b50a8d42cc3f1cbf61c51d8ec84e133421e"
+    },
+    "review_inputs/v3-crossref-competing-articles/1adc7684c323309cb0f8b97747efa55dcfa1bd68ce7d486213d7cfb226a4b61e.json": {
+      "bytes": 43254,
+      "sha256": "df79b2419e5da230afe274049f1bc56f71eb38bdf7eae6e98b0438d82f1407ca"
+    },
+    "review_inputs/v3-crossref-competing-articles/1b066689d5dc7f6a72f07ac419c613ba1c3071a52c6b77126da076e4067855f5.json": {
+      "bytes": 40143,
+      "sha256": "df6993f0eaf7293056fcf861f097f3ee8a4c7c84582e8ae71f0aedc8f6c92193"
+    },
+    "review_inputs/v3-crossref-competing-articles/1b27bf7c3af3ff0ac2962ab8abe0c81a85eb9b75caa17d1897b619d7de986f66.json": {
+      "bytes": 362024,
+      "sha256": "62b64e06f1afb6ab8a102c12c5168166b9ee24e1e542c95f2c0874b974c9cadd"
+    },
+    "review_inputs/v3-crossref-competing-articles/1b8232c2756a13c0345b69b765767bd95d3f77ad35cbf8f6dc20e73d1c1eac49.json": {
+      "bytes": 36864,
+      "sha256": "905bc7a1709618474e556eda18885964dd7b556f946fca80169d8e1b919d99ff"
+    },
+    "review_inputs/v3-crossref-competing-articles/1eeea8e0b696915a9a2da4ab21a8c541f0c72c53d8d50fe1ca418565e2ca4252.json": {
+      "bytes": 28284,
+      "sha256": "b377957bae6b368af1ec4004e731227f55b1d47f92d9d7abccdc978bc2449f06"
+    },
+    "review_inputs/v3-crossref-competing-articles/1f87e57157f820905aa0c384add795bc5b25b418e9fac6a996aa949486907463.json": {
+      "bytes": 193667,
+      "sha256": "964ee724a762b9b7a6432205d6a78eb445301f692b705beaebf4f945bccb2f74"
+    },
+    "review_inputs/v3-crossref-competing-articles/20c47361ca247b06557eac10525d501a2b1ebd52d37cc2a011e268840576d247.json": {
+      "bytes": 47287,
+      "sha256": "ffeffd2e06ff8b48b61dfdaf0eb3241571de9150d4780af3558170dc93bcaeaa"
+    },
+    "review_inputs/v3-crossref-competing-articles/225b9eed20fa1e07134c6e45ed59e9c168346f9b67f811ead8e7b99b54336d5d.json": {
+      "bytes": 55815,
+      "sha256": "11f12af48d58ba51bd3d9e2ee9ef60edc2444c3e6a385a38b3e3af7e0adbc038"
+    },
+    "review_inputs/v3-crossref-competing-articles/22de11b0f0111c7d841abb035de2ab94606264d062cf2d865e7711be6485e2a4.json": {
+      "bytes": 30957,
+      "sha256": "614293c6cbfbfb4f3dd0e188a29f2c3db35a1007a310c3b734c92b7d4a6284ef"
+    },
+    "review_inputs/v3-crossref-competing-articles/22e8b57c79b6ec3050586d494c9d1336bc3d0ac53ec437b41e3049cc722a6b3a.json": {
+      "bytes": 23073,
+      "sha256": "0786dc3fd4301e31a76c4c839e417b0f8c87c801579edce1249c64722beb2e01"
+    },
+    "review_inputs/v3-crossref-competing-articles/25566ebeb30894d35124a96e5fb6a5c11faddcd327c4ca954ff2615183b2148b.json": {
+      "bytes": 45137,
+      "sha256": "f7f6c179494e7d771e9a68330a6609f8675af82a9305ba42c7cf6955191c1229"
+    },
+    "review_inputs/v3-crossref-competing-articles/260408e082d0229549067351c4be10de22e596e88ef2f7cadd03ca4bab63f80b.json": {
+      "bytes": 57140,
+      "sha256": "066e56061f3ba00e73136180b241c7bc5035d9ff7ae3ab9cb416abf6cc102795"
+    },
+    "review_inputs/v3-crossref-competing-articles/26b5afba9fdc890d5aff5892068712b268674bfa28689659d001dfe16038a876.json": {
+      "bytes": 58703,
+      "sha256": "8af0b7956172c3cedfe92ee31fc69c10619735e36528c39a9e908d8a33915d88"
+    },
+    "review_inputs/v3-crossref-competing-articles/2797826a93d8da7eabc6c41ffdb508fd597c87834641b8c5fe7e8facfc560a39.json": {
+      "bytes": 21155,
+      "sha256": "370ed5d3d5b11bda491d10bcc0c5d892d63e22e8550f90a23eac018a436d215a"
+    },
+    "review_inputs/v3-crossref-competing-articles/27c091a55b78c3a541229535693929b303b934323c807ce913a039a24f5e0849.json": {
+      "bytes": 37349,
+      "sha256": "e6781f0730daefc24211354882051bd2fcf72188caaa065fcdfd58261a9e2226"
+    },
+    "review_inputs/v3-crossref-competing-articles/2a180c40a4fef2ce267b9b17ab15b956201768a3c5b7f979f43819c6bbf33a55.json": {
+      "bytes": 55222,
+      "sha256": "8b0520cf892d75813199c7313468b79b09fccdbffa007b2062686c7322463baf"
+    },
+    "review_inputs/v3-crossref-competing-articles/2ac55ccbc4446b66913841445d6065c7f46785f0957e8b8d498e8a7baeb82315.json": {
+      "bytes": 57455,
+      "sha256": "27eeca9b86287f119f59491c6304456ba53b975fb02b6ad675f2f613f854514a"
+    },
+    "review_inputs/v3-crossref-competing-articles/2ba40a72b7faceefd618d1fca09e75d5e24092b1b57a21d03a8b2c2250137e56.json": {
+      "bytes": 167050,
+      "sha256": "2f7026718fe33ee28aa63caaa2f4f1db723d3c25a491fb5650197fa0d03a3dba"
+    },
+    "review_inputs/v3-crossref-competing-articles/2c5e0172c020fff6828598cc7ed8d38b594bd370d496c6f8672689097ccd4bd2.json": {
+      "bytes": 22840,
+      "sha256": "c1dbfc4d2eeccd29a48ac0a10a7d025357bc28029823c79156f460fa77ee9e87"
+    },
+    "review_inputs/v3-crossref-competing-articles/2d04e3f63accf267ee98b1d0ceafae4e8cd79708b3979d304c983e4ec1d858d9.json": {
+      "bytes": 97456,
+      "sha256": "736b4cd9ba012db64e8ea8683779304669a309e3189de5741575192cf7e24f79"
+    },
+    "review_inputs/v3-crossref-competing-articles/2d9b2cbe65d5813ce29977c978acf8e2f037a5dd8d88615294867c8314d50687.json": {
+      "bytes": 37515,
+      "sha256": "6d8ed14171ded1cafdae5c21dbb17b491dd81c1663cb229ad5c54b681031576d"
+    },
+    "review_inputs/v3-crossref-competing-articles/2dd48400bd190bab45b3a6a61536cea375819ad812d100f5aea118cd867aa6b2.json": {
+      "bytes": 50166,
+      "sha256": "708bd303778efca9bc1298ea0d7a248927bd3ea9cbcf80d3c14fb083cd593651"
+    },
+    "review_inputs/v3-crossref-competing-articles/2df51f2a0e5c081b672d334e3d7597f278ab2fd072e2f0873272a6a382f83574.json": {
+      "bytes": 41527,
+      "sha256": "464f09b275774f7effe99303cad4f9d69287cf61ce5fcbae502271d01cbb6031"
+    },
+    "review_inputs/v3-crossref-competing-articles/2e85e69ad24299b06d4561f0b6c64b0718c24e7ce752702d2197030f0b8f5835.json": {
+      "bytes": 200914,
+      "sha256": "2be37ed0c9daeca210d9e83131283becd06bcef4dc13e242c6159d310ede3059"
+    },
+    "review_inputs/v3-crossref-competing-articles/2f8e2a11a8daacbb2696a89dc8954cbaa549017b652d694d9326c45bf252a183.json": {
+      "bytes": 138499,
+      "sha256": "556ee3179d1b219d8e27166cea71cc13a7acecebccbc4f5ab935ec9893fb7e67"
+    },
+    "review_inputs/v3-crossref-competing-articles/2f967cf5b274a8012020e53be2e1a5a62f6acde0ddbb0f469ccea2be213462e3.json": {
+      "bytes": 29274,
+      "sha256": "741ac421bfdb054fd1068a768c8307363fc0a469d6305622f9ba58dcffd3b1a7"
+    },
+    "review_inputs/v3-crossref-competing-articles/3051919271bc29ce818c46c88b988e656583fe6a771be5182f4a700784fcc3c5.json": {
+      "bytes": 54046,
+      "sha256": "64b3bb389c0eb5edf51f6f76df6379ee48a7fbf17d761a13338de700db5397c1"
+    },
+    "review_inputs/v3-crossref-competing-articles/3076d018b26ad5b1540ad7c4de3b58b05370443a99951723d178c9b0abf140b8.json": {
+      "bytes": 57869,
+      "sha256": "af593d5d9decdd9dffa087a6a450be423dce8639dd27978f200d78f573b670e8"
+    },
+    "review_inputs/v3-crossref-competing-articles/325d89ed89c2fdd38f706ae2ffe1abc8262b1534c32f24c6de1d975ea50af3fc.json": {
+      "bytes": 240410,
+      "sha256": "a06a4c28d7fecee26ec40391b40d6f5ca2f572951f1c894046b5328c16cb6113"
+    },
+    "review_inputs/v3-crossref-competing-articles/328ceef61bd101afc2ff57ffd03a2a571c7ce63bb8ad9046b479ee2fd110c6d7.json": {
+      "bytes": 23257,
+      "sha256": "09f160e8e7a1b8a8a4a63790173eaad7db141262405a38b2af5141c518fe158c"
+    },
+    "review_inputs/v3-crossref-competing-articles/330bc8cabaf7a682ba8d5701fabaf16cb0a4b919e074cee4bea1a08abc3961ed.json": {
+      "bytes": 41421,
+      "sha256": "8cb167c7cf2845a61747c1d8010aae2f1df8ca68b46c31915ad9858f7bb179dd"
+    },
+    "review_inputs/v3-crossref-competing-articles/3315496af032687037c9637eeb4df8e0422f6969fc8b27415836e4c2cd78ba93.json": {
+      "bytes": 44153,
+      "sha256": "e9582006b3483ccfd0987cae1821177008f58b8319136fab0784da3b107b3f18"
+    },
+    "review_inputs/v3-crossref-competing-articles/336bf3d03f1ad54f7f5f6fd15c7cc1eb4a5870093c6d592e9d545d6590b756c7.json": {
+      "bytes": 30993,
+      "sha256": "edf41d701e4df3d45eb1d1bcb90825fbedc60fc8a955114250e1ae51d296eb93"
+    },
+    "review_inputs/v3-crossref-competing-articles/33b8615dc1386801640c72205082bf4822bd02d92d59d27ce04737b67c4f381c.json": {
+      "bytes": 30835,
+      "sha256": "761155e9c26139a3ddfce6fd3bba2d34e886df1d6783a15fe4686197f006d2d0"
+    },
+    "review_inputs/v3-crossref-competing-articles/35b1385f6849796e935acd8f99cd2a1435dfa548137302449d06a6bd9d8f79a4.json": {
+      "bytes": 61771,
+      "sha256": "1d0284fc0ec68b4f182922e105e98b0353134b832e9d745656cb91b8be463bca"
+    },
+    "review_inputs/v3-crossref-competing-articles/3633955fdd4590fa31326faa225694589c835a9fcf22f03ac6a1ecc94aff24b4.json": {
+      "bytes": 36119,
+      "sha256": "b1899558afa3851b138706e4efaf45081f0c5e9d1e0b4f057fdf191cf2a452a8"
+    },
+    "review_inputs/v3-crossref-competing-articles/36d083042a1325413d8a7fb790e2dde3d2fb0a3bd4140696dcb30be9f93bad22.json": {
+      "bytes": 40121,
+      "sha256": "83875bdbcd170d5ed4a831b576dd912981db7da3acfc93ad38d5ee57156c9c5f"
+    },
+    "review_inputs/v3-crossref-competing-articles/3706363906d15cf0c129a6d844d57ee5bf3f06c136354cc84abe94eebdb08015.json": {
+      "bytes": 47300,
+      "sha256": "c8588d655066bf5b4bea9283007dbd04240bc62c0bb86348068412fdbf4b803d"
+    },
+    "review_inputs/v3-crossref-competing-articles/3710ddcfcb86af89b1ec2150d9a304b39da2ca3703c0e9f02db15df312795526.json": {
+      "bytes": 447298,
+      "sha256": "21a3a145d7887a56772443248c1472c02ef2e04af23abb87482a5cfae98c4cab"
+    },
+    "review_inputs/v3-crossref-competing-articles/392a6af2b2aae8fe1461acd39bd5d0df6ea779e44fbeb958c887d60766dcb293.json": {
+      "bytes": 16966,
+      "sha256": "975124aee8a33519ec880f6de1291441e2f5f5391fb1fb63c3ffbdfa7cd9fc09"
+    },
+    "review_inputs/v3-crossref-competing-articles/3b16d2702d9e23a277500608ddbfd626c411461acae81f5447f66ffc234e70ad.json": {
+      "bytes": 39913,
+      "sha256": "fa1e1d0347d142ff521b5e105be90c541af8a2c9243a76f4db1c2a3fe7afa9ea"
+    },
+    "review_inputs/v3-crossref-competing-articles/3b956bdfffcfccf6ca0482126ec207d9063a76d50993fcd065c2f22bfa1f2d60.json": {
+      "bytes": 32894,
+      "sha256": "d31726f99b09edda80d6dd76388eb4bc0ed1348e78b17d266347cca6dfa1005e"
+    },
+    "review_inputs/v3-crossref-competing-articles/3cc0aa67058ed83880a15e68d6f9a4b9cf3f09df315cd22b6ce75caf4c606fa5.json": {
+      "bytes": 2164974,
+      "sha256": "033bdf70eb931b23feffd836620e69de9f77857d08be1b178f76e4c1ebb8e051"
+    },
+    "review_inputs/v3-crossref-competing-articles/3fccbf1b200c33b56bff54f6f84abbbe3003f5997e864f1e4fc31abc1beee293.json": {
+      "bytes": 768876,
+      "sha256": "563681b173bd7fe2acf99d1e4077e5ec88e6a8ffbe0e5e46b1fc050d37ad3ed5"
+    },
+    "review_inputs/v3-crossref-competing-articles/40948440453d6a29274a706e579e765352f7245c0118b38e16ed700bddf0f283.json": {
+      "bytes": 1056136,
+      "sha256": "007d9476c3c1fe831f965b82a8e0e611a9e7733f8214237d44e3fd5af9e6ad4a"
+    },
+    "review_inputs/v3-crossref-competing-articles/40ba6dbd31ea94d8a655ec81bbad10597e7c5e450a620453b4c43a5099b8a481.json": {
+      "bytes": 80472,
+      "sha256": "740f9877b9a3170c7efcba710be2ebddc8c205e7710bf7a40130190c20d262da"
+    },
+    "review_inputs/v3-crossref-competing-articles/40c3d06950b852f059972cf89a75b702a475a014609817e56d848679b7cb877a.json": {
+      "bytes": 34543,
+      "sha256": "af21d536a1d3f917403fd70705bc655160bf753752a26b2a174bd2974527a541"
+    },
+    "review_inputs/v3-crossref-competing-articles/4104aedf5be92bceefe8f10898d25c5d9da090e03e93eea955743093dab28536.json": {
+      "bytes": 63766,
+      "sha256": "ffc0bdcbfa8798fb6f3a26d16bde5d80ee04dcabd7d444c636f3612293a512c0"
+    },
+    "review_inputs/v3-crossref-competing-articles/41f3b44bf204443743460ee62b31f2cf1fc22782ed1718da72226f2f8a594a3a.json": {
+      "bytes": 40815,
+      "sha256": "7bf103808df79a205095bd56b47ce5ca42af2c482dec62cb4f0e30e2a01eed6f"
+    },
+    "review_inputs/v3-crossref-competing-articles/4348b1ae30a961d6c41c7c57244dfd372c4a7f91b24886cdef2dda75fe466d43.json": {
+      "bytes": 45711,
+      "sha256": "cc94a9132e7ef7b84f7946f816010ab576728b93775fbda5f55c5452638c1dbc"
+    },
+    "review_inputs/v3-crossref-competing-articles/449de9ea4292c2cb3d3cd2362d067ab3a123e6474c748667579096dffab2db3a.json": {
+      "bytes": 32806,
+      "sha256": "68781a99e02e281b255389ebe937ed643b3a89498ccc527933ccd110d20c6ee8"
+    },
+    "review_inputs/v3-crossref-competing-articles/44d1d17c0309112922f9d9a778867082e22dbe1935add0c1e2f864a1a8b2d746.json": {
+      "bytes": 34609,
+      "sha256": "833c477e032c6a70e37d2b6a16578712189969d31bb08aa99b690f58f4d33576"
+    },
+    "review_inputs/v3-crossref-competing-articles/44f359c5e8ef2f4ec1eb605f9bc1eeec89a6af9285cb84b3173ce10fd7bbfcdf.json": {
+      "bytes": 49159,
+      "sha256": "434c3bdda27f33f6af355b3b87d04cbf9b30bd470bb228fae581c1ae378af49d"
+    },
+    "review_inputs/v3-crossref-competing-articles/45b9d3986062d908c643190bfe0516b9779fa43a0ffd4972882d89584a067d46.json": {
+      "bytes": 44829,
+      "sha256": "f414739aaed1d845ede78a72e37ef5d69856854e99e5d4434e3c1b35e55e8fd2"
+    },
+    "review_inputs/v3-crossref-competing-articles/485080ed44525f6e7e335db44f60abd562fbe8880028b4d456b76bfc38836d03.json": {
+      "bytes": 29501,
+      "sha256": "3caf8616bce5cd1ad54a2fc173fc496536fa9a039334733ab35d299fccc5490d"
+    },
+    "review_inputs/v3-crossref-competing-articles/4b78fb2bd7df4bcce4931c26b2af29b69b817a9df45c21662a05e1ab30611f2e.json": {
+      "bytes": 69980,
+      "sha256": "15344914267869903f0cd214b87b37471f7645712fe7eff4e99bca3e9db9676d"
+    },
+    "review_inputs/v3-crossref-competing-articles/4ee38e374514052cc4c5de7b688ca7145fb08e24c57e6996835cb6a121d3f74f.json": {
+      "bytes": 34433,
+      "sha256": "d5c1f1bee816fd5fc0b01a2db16422f3e2832be7350d3e3cba6f22ffd70e0e11"
+    },
+    "review_inputs/v3-crossref-competing-articles/53191c3274d3d450886e639dbf35fa30d3a5403c83f2a6fced848cbe60de2668.json": {
+      "bytes": 695891,
+      "sha256": "3bec556c7e3cfa69bbb33954a8b4fe7ed87a817a5e7536efeef54cda22b41dbd"
+    },
+    "review_inputs/v3-crossref-competing-articles/53279bf3cb9b8a1830202744057775c574a36a9355b70a33eff568f9b58c35b6.json": {
+      "bytes": 38941,
+      "sha256": "3fa3502af37e56cff80506c7766666ca70093098a19985f94e279bfcbe3ba4c1"
+    },
+    "review_inputs/v3-crossref-competing-articles/53d4e63e138eb7524b8f54c52a59406461643488022004e35fd4c6addb1be346.json": {
+      "bytes": 26982,
+      "sha256": "5059c8ec9609405b88cfd4b6e6634e880501b715e11634eeba4de78d2dcac04d"
+    },
+    "review_inputs/v3-crossref-competing-articles/54c1a90f0f04b903ec5529e8eb86cce4afb5004e42006f2c66b0418b5672349e.json": {
+      "bytes": 79283,
+      "sha256": "b15e2278a77083868d960390d16dacea745aa0a6bafcef8da97a9b33c70ab857"
+    },
+    "review_inputs/v3-crossref-competing-articles/553b05fb7cd9e2bba44f75a697940593cc744f32ee25050ccd64bad7edefe427.json": {
+      "bytes": 24842,
+      "sha256": "b7b02dcc5d2f0d272c3527b6a567d95f55db22ec05827e9e6dc3152a5312c7a3"
+    },
+    "review_inputs/v3-crossref-competing-articles/55d756ae3844357cea2e6f856c48bdae2c1983d75ba2119e7d6cee73da59f18a.json": {
+      "bytes": 218432,
+      "sha256": "a14b3a3d8d696cc91d1bbdd44ec0e2488db588660391287f0022c3d8599677a0"
+    },
+    "review_inputs/v3-crossref-competing-articles/56b1831a9842d24968ceef98b6220a3ae96ecef06aac9c996329fa670bb5fc51.json": {
+      "bytes": 58329,
+      "sha256": "99db97d14a81cdce81602b6dd718cf2be9d7c06783eee17139f1d3e7ac0e010f"
+    },
+    "review_inputs/v3-crossref-competing-articles/56fb2b5b27e7619eee9c9f0017b7aa1d2f79ff861a883a9b699a9e1275161e27.json": {
+      "bytes": 56542,
+      "sha256": "5a48e3889ddca9be1cf32385cd2e71430ced3f108d1e46133ba7b6fd677dc7d3"
+    },
+    "review_inputs/v3-crossref-competing-articles/5af085ad23f87b948c63c42ed3ab0037932ed885bb33fca971b2852d4e95270a.json": {
+      "bytes": 170923,
+      "sha256": "61a60e4bd4212e639efa26af8fe4566aa4241e526a5d188c4d7e27d47b96cd59"
+    },
+    "review_inputs/v3-crossref-competing-articles/5f15c75d28db193904cdaed3fce7054f1f40b15b9de1092738fc73640f7f8a75.json": {
+      "bytes": 25936,
+      "sha256": "df673c381744b5d35d522b9096d1aa915fb22de169101ba64ac61e6bf1e2a453"
+    },
+    "review_inputs/v3-crossref-competing-articles/5f9de983f1a6f87507b09509f7e49d81a822b8a5bd2ba955e9a6d3f18752d44d.json": {
+      "bytes": 23660,
+      "sha256": "f9f782a89392d991be25e345171a082da78298f0a51a5bec12b0a1f2d09cf2c5"
+    },
+    "review_inputs/v3-crossref-competing-articles/60ee257597a66da5f04ef61e616082a7539329df0b61ef4a216e97c56c4e7bbb.json": {
+      "bytes": 35369,
+      "sha256": "a4daaa527e3c8943a92f691652d1a72e73dd33999839651c73399592f1b1663c"
+    },
+    "review_inputs/v3-crossref-competing-articles/622b80bd49f330ad23de3d0cfb35034a1d6640e4757e46ae9d590767c9e054dd.json": {
+      "bytes": 35216,
+      "sha256": "f68907b8e393d125915212df89b86f1b10dbe0509154d26dad48fb224e42d909"
+    },
+    "review_inputs/v3-crossref-competing-articles/62689297b5da2fd7f68f9b1453931b9d4d6df118479748be70bad2c306f8e757.json": {
+      "bytes": 497744,
+      "sha256": "108246fda858b0f6d8c75355335320f91f6533157c03d3bacd3ae1f9f32b1ebd"
+    },
+    "review_inputs/v3-crossref-competing-articles/63068e1fc86265d7f6435b262077bf0d600550441bb1c653b8868cdde2445c7a.json": {
+      "bytes": 40479,
+      "sha256": "769b17d72e1244b32654a23c8c96f27c0cc33c22551571dc10ce171de509ca6c"
+    },
+    "review_inputs/v3-crossref-competing-articles/6328ecb72c2b45f66bcf6836dfaec50c98fd31269dcdb702587f1008f7b0252a.json": {
+      "bytes": 38306,
+      "sha256": "5bf876985ddd2fac25100a05c95ba36338e0ab906c50997b99e51d1d04d7be04"
+    },
+    "review_inputs/v3-crossref-competing-articles/648bf741e29f3e6affac6e9173d7da67abe8a7f62dfed14295ac541a3045e519.json": {
+      "bytes": 645634,
+      "sha256": "6f04cef351436bf32edf6e3422141faf7995562e5e4f90a7b1226c2bf4899ecd"
+    },
+    "review_inputs/v3-crossref-competing-articles/64cb2a1ae4906ccca4f1522e08a824c822bb266ef55feb0db75670de351e9059.json": {
+      "bytes": 67103,
+      "sha256": "9f31614c2c76a3894dcd1a15dc8338378b74eb1e40a34cfd358ee09d3fdac323"
+    },
+    "review_inputs/v3-crossref-competing-articles/651acb20cba703b8731edc10d1dd1b2b1bc0a5ad1164fde2c2ca74d515a8cb04.json": {
+      "bytes": 382815,
+      "sha256": "4877d4ab877c0b7f847b43baabf3eb045d56379eb03fd5138b4f7d270eb26db2"
+    },
+    "review_inputs/v3-crossref-competing-articles/65ebc776cae21b69ccc94915d72d179a04c763b5659edcf0b19f433ff251ef7b.json": {
+      "bytes": 24731,
+      "sha256": "eb90317514ac24e8f5288892936afa92f59a70d60ae39d680dbae831bf960fa3"
+    },
+    "review_inputs/v3-crossref-competing-articles/662d095a5771440b7753735a7646f44ccccb74242dedf76d6211ef5d2f947c1c.json": {
+      "bytes": 36335,
+      "sha256": "45108a65c6cd1ea47a59430d1925bbbd489dc8fb9222328d3e59ac9f6d0704de"
+    },
+    "review_inputs/v3-crossref-competing-articles/6655539716c112a4c94a8df25b64df3a5777c19c30876f5e60178330bd327c09.json": {
+      "bytes": 89983,
+      "sha256": "e028060c0c8422736236f92b1d9359681e88f88c8f826ae0df4383769747a7d3"
+    },
+    "review_inputs/v3-crossref-competing-articles/681e2834c7a56198f81021bc90fd4ffd4736ebb0a3901425c329b24a8222bac6.json": {
+      "bytes": 17267,
+      "sha256": "ca42e6ca280bf53da43847f2fd48afd497df5f6a2159e8cf71f1bcb11353da3c"
+    },
+    "review_inputs/v3-crossref-competing-articles/682ee8e72bda66f257073b25101ed1184235377dde998808888d135b5831e055.json": {
+      "bytes": 41421,
+      "sha256": "31993a98115c5773af5309689896d58ca1b3c5f9bba9bcb19448a9578996b033"
+    },
+    "review_inputs/v3-crossref-competing-articles/6929fec128e7ec09d719159fa9f18bb534891396df6a12c1e0d213173d45336a.json": {
+      "bytes": 25465,
+      "sha256": "2ae30676a1937cecd4a0411c0bfb0c5879a4b528307fc805bc6028c95d161ca3"
+    },
+    "review_inputs/v3-crossref-competing-articles/69533461ad4c303ab86993cd8dcbc448fbf144c99b632a10d3c2241ac4fe0857.json": {
+      "bytes": 34975,
+      "sha256": "c70c956ff2b9ef834ba6ddafccdacd533ec1a0a3a5b447dd7e9ddb9af41d104e"
+    },
+    "review_inputs/v3-crossref-competing-articles/69f42bb57bf04703d02c8d90e56d9942fa8177a975c9a5f7eaafc87cd4013d81.json": {
+      "bytes": 32268,
+      "sha256": "8e114c3ee175ccc951eaf54b567173c4424b5eb39f105b61f801466e6385d908"
+    },
+    "review_inputs/v3-crossref-competing-articles/6b43758f4444b38b4c4ccafd2b388e30da9ad310fe7484fcc15c1a962869a838.json": {
+      "bytes": 67451,
+      "sha256": "183267281f8741bbfbcaaae6b8dc00b88bd72e83c9fdb96629ef839bbefe38cc"
+    },
+    "review_inputs/v3-crossref-competing-articles/6d56cd8685e2f57a9f31887733813a72599534512709be5054f0cf15cacfd974.json": {
+      "bytes": 37131,
+      "sha256": "267b4c87086530b7e25ae5f434a30ac93d8cb13b4f0685e287f5fbcc5b235afc"
+    },
+    "review_inputs/v3-crossref-competing-articles/6d863da630abc362cc5c843c67861a285232df0a7e88960c041c9a9c985a4121.json": {
+      "bytes": 34855,
+      "sha256": "fdd0c9a9999d9a416f35876ee27eb0ec013e3ac75e2c0876daea36fc886669c6"
+    },
+    "review_inputs/v3-crossref-competing-articles/6f68967066f3b9a138e190a396587b17f2aae82c88d1ad3c87a0323bb7d6fb30.json": {
+      "bytes": 34736,
+      "sha256": "1edd315c092b7cb418ef53b8d88c682e7c7b5a4ba99eb930c7ef40ce556a7661"
+    },
+    "review_inputs/v3-crossref-competing-articles/6f7eddbfd01b7fdcab06032286b0310434443015a3b41215b8c58f284a233295.json": {
+      "bytes": 30860,
+      "sha256": "fac3e4410afac77c50d1f0727bd65749f342b6ec151a22b2aeb986e5e948af06"
+    },
+    "review_inputs/v3-crossref-competing-articles/6f889adb6a681a440466b27949ddfd39fb648f53500219ee7aabd26a2e9420ee.json": {
+      "bytes": 42640,
+      "sha256": "57aa70f0274abac399cf3bad5a20c0a8f82f59c2c03688e87c00a56837332ec8"
+    },
+    "review_inputs/v3-crossref-competing-articles/6f8f47927abf44e6f72798ddbc616cdb7bcf5b269a8aebe2810afc399bf9e1a9.json": {
+      "bytes": 27525,
+      "sha256": "7bfdd35e2ff4f7c55f765dc7772e749fa17107da1c5badacbf0ec64f0c4ded92"
+    },
+    "review_inputs/v3-crossref-competing-articles/6fe8db129eee51635e2e0ecfb68e226f0c32879782d95d123d4dcd5dcf341b30.json": {
+      "bytes": 33366,
+      "sha256": "63757f6d377e8c635c3babd89312d85a1511b92520c74fcfdcdb8baa0d57d420"
+    },
+    "review_inputs/v3-crossref-competing-articles/70a2033ecc41530caba80eac26cb48109e2ebe057e5fe51f01d77fdbe94c8d1e.json": {
+      "bytes": 134509,
+      "sha256": "fafddfe4628d08eda4fea641a19b80675daa06b0e119d77a21b1dd3f750530d1"
+    },
+    "review_inputs/v3-crossref-competing-articles/71ad5668176e38eb787fbecc491ca7a04fbb7cc05343be2f80de4bbe035c0bd4.json": {
+      "bytes": 57886,
+      "sha256": "7d0b79a87b5767013c8b2627dec5fa21587c9d248b2723edb8b3de30fcbb4af5"
+    },
+    "review_inputs/v3-crossref-competing-articles/71c9a58962b00411e7e7ccdd189a9147763d8be2c547d2700e0a2c2e73f4f025.json": {
+      "bytes": 40545,
+      "sha256": "714c0e8b99610442f92dc516fb1ae08f3b30f477159641947cea502354f3bf66"
+    },
+    "review_inputs/v3-crossref-competing-articles/72f316626c066600cc8963d16491119e3f2ed7db5526ef96e94ad2927974a99a.json": {
+      "bytes": 28292,
+      "sha256": "b56361cd925326b5abfa7d55ea969c7cbb893f83830ac8c3c09f000942668583"
+    },
+    "review_inputs/v3-crossref-competing-articles/744ae7138f48d91f233bdefadf63ebdb90a5b8dc2fa251c2b306fbec399ac168.json": {
+      "bytes": 45000,
+      "sha256": "8e4272f16910e3e1e1a719b423041f721763d1d1ee0e0614bd035a70c9ebb953"
+    },
+    "review_inputs/v3-crossref-competing-articles/75bfcde92c04f53c7e0f2cd176d1579fe576d3d44e60892639326a5849a83165.json": {
+      "bytes": 38933,
+      "sha256": "04ac72e23f8c1fea58f697ffa0c57c4a800ff54de514fb750e47b904fcffce5e"
+    },
+    "review_inputs/v3-crossref-competing-articles/7950b8cda96302b653495a8ff6e9adeb08cf3e619d1708d9bd642ccae2752b99.json": {
+      "bytes": 28220,
+      "sha256": "9ddebcc173e319d328e8862854a3352fec3f9970df35acff7b38d6639e2347b5"
+    },
+    "review_inputs/v3-crossref-competing-articles/7a14cc691e282b6a45e6466f463d546dcce48a51a039db41a441212f445375e6.json": {
+      "bytes": 24481,
+      "sha256": "62fc3b04f03dc23ff8df81120426bf75340b749fb517db1ab39b595767d7ced0"
+    },
+    "review_inputs/v3-crossref-competing-articles/7ab5e5662e1f97df03ecae5205edf557bbee0763b8f3e78f966d6d5a88f8586d.json": {
+      "bytes": 49967,
+      "sha256": "cc55d52c6a0cbc40ca43a9d848abad81811dd632c7e894cbdbc90cf91cfd5e19"
+    },
+    "review_inputs/v3-crossref-competing-articles/7c89641f80cb5860dadaa18a75b7d3678d2b401061e1689f601cc2a873156f0e.json": {
+      "bytes": 182517,
+      "sha256": "d6b16227d0c50c0521cddd884f404bc742924582d0a6b3ebd1357d214c8635f9"
+    },
+    "review_inputs/v3-crossref-competing-articles/7c9a9338d4f71d819dd3e9f4463f02afa75dbaf15e6e6d6671f4d857eeb6245b.json": {
+      "bytes": 55572,
+      "sha256": "f09060b5722ab0147b8b4484ba485471a9f33e0efcd8e8863973f5f9de79c99a"
+    },
+    "review_inputs/v3-crossref-competing-articles/7cab1e9bd095176d41250aef1de770b9b00c2f2b2c60e816d0e732a6b57367d2.json": {
+      "bytes": 218154,
+      "sha256": "2a8e52276c897217439cdd53dd3069b47e49320c7840c5c29eb18fa7e6da16b6"
+    },
+    "review_inputs/v3-crossref-competing-articles/7caf4a19f90e103f01d9c68b4c68ad4fb698f559bcf98fb3dc560ad6e419123b.json": {
+      "bytes": 702223,
+      "sha256": "c24841db983ea90cbcaf45d17834932dca4d9ce35c0c9baf3061fb3537a45cb3"
+    },
+    "review_inputs/v3-crossref-competing-articles/7ce4799e47471a3d57e703260618c4a13869ba180525adf8304ce059f8c84cdd.json": {
+      "bytes": 42706,
+      "sha256": "017e4d5eabb468b6a1da67cfc847f7df2187dff07e280af8409fc7166428baa6"
+    },
+    "review_inputs/v3-crossref-competing-articles/7e2fc4f6c4d58def32f750f676d9f36daf2a92a573c7adcf6066af71a4b65191.json": {
+      "bytes": 41600,
+      "sha256": "96a23f64fe80470fc5c977670f3ef9924cc3e404c834ac96636b5aed72e1f5f9"
+    },
+    "review_inputs/v3-crossref-competing-articles/7fb8eb7251b47b61ac02c546ae290cce330925eb78b9408d8de6bac3c057e1fb.json": {
+      "bytes": 49263,
+      "sha256": "8640f7f192a26cae901adc0051aa9274742129bf79f2763119318cf1740ed8eb"
+    },
+    "review_inputs/v3-crossref-competing-articles/7fee8d263926e65de20ca8f5256536bd67016c0f2e78ffdab42b31fae4e22f1a.json": {
+      "bytes": 33556,
+      "sha256": "d33573fa531ca52796487aeb112b3973b08b59b609686ec4b99d28e7ca542193"
+    },
+    "review_inputs/v3-crossref-competing-articles/83a54dc4fb07c84287c6d0a646de142095e8f8c8d67d94a29fdd1638c9c44118.json": {
+      "bytes": 107146,
+      "sha256": "e5b3e2f1fd5c9b74113f8939f9d903bba70b0dbdc4e93aed8bf5386a33f9b847"
+    },
+    "review_inputs/v3-crossref-competing-articles/83eb0db8dc61ddc58848dd9c1b190d19c4e1da766c7b3193ee58838184c7de0c.json": {
+      "bytes": 127376,
+      "sha256": "2d3a1a7e31d1ac3f121bd05ccd1eeb7eb17bc8330f5c536ac00663e6384ccd42"
+    },
+    "review_inputs/v3-crossref-competing-articles/85e5e2396a6118068491ad76bd073c5688fb4c4f2e26dfdbd505d013238d6191.json": {
+      "bytes": 42427,
+      "sha256": "5723165724b9af73bddb4b3dad92c96f2ec4b17892d4ba73f27cea8b0b1bb934"
+    },
+    "review_inputs/v3-crossref-competing-articles/8665d53ca21123760698e53e94cdd8f8d674b2a17ac17bd705664e06c9c30076.json": {
+      "bytes": 36795,
+      "sha256": "f5068e50c0782edd78578e9ab57df4093db46dbeff3c4ee8fde3be25bcdc87d2"
+    },
+    "review_inputs/v3-crossref-competing-articles/87558d240623e9185c43efc76946131ff9ae41f75f26ca0a1d2fd21a87056f21.json": {
+      "bytes": 21526,
+      "sha256": "a21625fa98ef643d2c55604d6d85d85ce796475823a47fe85f3e090239e3dd42"
+    },
+    "review_inputs/v3-crossref-competing-articles/876f3d25e34f913d84c256cee1451209f0713eaaa33fea1f18daf2d50aef8ed0.json": {
+      "bytes": 605462,
+      "sha256": "2bf67a713e8f9754387d35bda1a76bc0280acf5f0c5ae4a1d94b666690d893fc"
+    },
+    "review_inputs/v3-crossref-competing-articles/881fc5eda4848b5790865c5c37b8693299f9384214555dce24c9506a3c128880.json": {
+      "bytes": 22989,
+      "sha256": "4e10f797bfd1d09a65b3d0af54f91a0beeec1a28a3f9cf6066375200b7084ea6"
+    },
+    "review_inputs/v3-crossref-competing-articles/88fe8314759142539f4da7eaae65866119308be0247d844bc9756381552d7de1.json": {
+      "bytes": 59170,
+      "sha256": "7d441924efa60fe2a5f830207be6a7ee58231cc88207fd66901d7d9d448617a4"
+    },
+    "review_inputs/v3-crossref-competing-articles/8942f0bc01d57a6964401843e5e03b45ad8b83fe391e2859cc9487bd7d6151ed.json": {
+      "bytes": 185509,
+      "sha256": "a6afa1e68282fc44d23674028c95302ebeaddac3f79416bfce2d4fbcbc79102e"
+    },
+    "review_inputs/v3-crossref-competing-articles/894904276da869769693af94e88ab251c86876c7bfa95dc863bd58099d29319f.json": {
+      "bytes": 61623,
+      "sha256": "acdd17a64254736bf7513e5cdb303b44b5e39151c1bee0ccc42041d3d5f7a4b3"
+    },
+    "review_inputs/v3-crossref-competing-articles/8969484326c93d98b70f2eb3f2361107faf272b8533b08b657ef3e221c77523a.json": {
+      "bytes": 36252,
+      "sha256": "81b2ce54550ead4f41905fab63c6d3b3bce3e9f831cee5905f57180c4d0b8f36"
+    },
+    "review_inputs/v3-crossref-competing-articles/8a6bb76d6fa0649c8d97de7c7a8e43547a7fa2f7615fe3f05752cb7999e13fcc.json": {
+      "bytes": 31537,
+      "sha256": "a8e776c8987852d82fdefda49919dba5db475a6c1a7dd97344e593b90f48b720"
+    },
+    "review_inputs/v3-crossref-competing-articles/8baba2318911ad9266cbd9f7d1cdc787f31b905fc8a029d03764b4418ba4246e.json": {
+      "bytes": 54676,
+      "sha256": "d2d552907723a4f4484bfe04352ce81d1b14a9d5ecd9d62bead34baf66f63652"
+    },
+    "review_inputs/v3-crossref-competing-articles/8bc5f4a7a2164c799994adb7b4b8b9bef5e64fd66f58ad869d368ffa7e961a0b.json": {
+      "bytes": 1212753,
+      "sha256": "d8a563e9d96312e4cf7190fbda1f81fef5b0f6d6a6fa02c39c396bd67c8c9bd8"
+    },
+    "review_inputs/v3-crossref-competing-articles/8d7a754c66d91b6ae23a9430429ed9fad98f532796f0d31c42d54097238b7f01.json": {
+      "bytes": 16680,
+      "sha256": "75e260dd10b2f604a7d084f0b181462c81ac8249e7c69cc06d68b4b055a7f144"
+    },
+    "review_inputs/v3-crossref-competing-articles/8ef67eb2089f41ecdfa446d7aa42d3002e6320534e60b4b44b1490dc3bf66bcb.json": {
+      "bytes": 188529,
+      "sha256": "9c38b007c9f1a29ed95f33839fbdeb8ee48245d4e1b56a73633afa46aad99baf"
+    },
+    "review_inputs/v3-crossref-competing-articles/8f0de911b1e4969a67bfa84ef24f6b83056000de03e66d5cbbd82cf1e5002cbc.json": {
+      "bytes": 53195,
+      "sha256": "51187a32d8d074003c65db73e81efed7668a0648addd81ce0c2f88a5c1bf967f"
+    },
+    "review_inputs/v3-crossref-competing-articles/914db54f2ab13a726223cc7b8f15786f0a7d0daafc62bb3ab101f0913d1fb47c.json": {
+      "bytes": 37154,
+      "sha256": "69601a4ceab763cc232b4857fb1bf8a6a4de6b315b91f5045daeb528586172cd"
+    },
+    "review_inputs/v3-crossref-competing-articles/92c9ef19f011088d1d23aca1e1c403c2f85e0fb4cfebaf58aaeb88985d5cd1d0.json": {
+      "bytes": 76764,
+      "sha256": "4b564e92cf7c7e8039b6e37d7884d1d53d5afe1a965a5be1aa209d24876eaa9e"
+    },
+    "review_inputs/v3-crossref-competing-articles/9437c3f03e08faf7e930172dec855439086baebc966c3fc2c897854696b4d395.json": {
+      "bytes": 71792,
+      "sha256": "b43f4b60c2fffe99f9787a8756a8299a68362d5f770a1af8ef37140e19c93571"
+    },
+    "review_inputs/v3-crossref-competing-articles/94c97f62eeb3547ef7246012f6560b62716e590fc8c49a66c1da5c315e4197f1.json": {
+      "bytes": 2376687,
+      "sha256": "61a8ad86d28fcf837094574c2f78a8690ac74a3da35cafb0f7fe68a2615ee32a"
+    },
+    "review_inputs/v3-crossref-competing-articles/94d43bee253441595ece708512f521f1b09d2c81578716559a7347269102ad29.json": {
+      "bytes": 35084,
+      "sha256": "4c78f4ffc60f1c964fb6a2ee93473d5c014c18282eed2f921ed516e61adf7e62"
+    },
+    "review_inputs/v3-crossref-competing-articles/953ae64332cbd555b590d3ab808c6306354623cefd925ee377088af8a6cab1dd.json": {
+      "bytes": 31583,
+      "sha256": "773711d2d9cc2fca5b344161530f82ed98d79d6980dfc570aa1cd8cbb9c38d37"
+    },
+    "review_inputs/v3-crossref-competing-articles/985419d3ea9ef3eb2412b0ffca60be790f976f432f235528a6c1b3f4d26a88a5.json": {
+      "bytes": 103871,
+      "sha256": "596117d68f22815212048e2751e177c81d421d596d26f02a0b3199dfaaa43dc5"
+    },
+    "review_inputs/v3-crossref-competing-articles/98d7b4d9c1dd6e2cbb5da9478697fac8466324a92b1fce5931ccc1d0c0d10d95.json": {
+      "bytes": 62740,
+      "sha256": "dfdd8a9a6dd9b0c872a7b5decc20c53194c2a4e3c2848ff437cb35faa661c53f"
+    },
+    "review_inputs/v3-crossref-competing-articles/9b5af6655c6b4bab564e3d8e513ecab2bda09f035397f49ba966a2c09db5d48b.json": {
+      "bytes": 193916,
+      "sha256": "77a43ee8b342d933f17cc5457549897a51520f0dcc33bfd428a86d46b1e763b1"
+    },
+    "review_inputs/v3-crossref-competing-articles/9c3049ea9fdc0ee87a1aaa9aebcd1f6f72392edb1de2c758e4d5d448cb322c80.json": {
+      "bytes": 38946,
+      "sha256": "fa82f38378bb8a7dc5f76a8a07e42f173fcb91162fe0f19f2beda2e1feccfe00"
+    },
+    "review_inputs/v3-crossref-competing-articles/9d87d0e2db7c07b29bc9519134cbbd743dde5968cfcfa76c444be3d828540119.json": {
+      "bytes": 27118,
+      "sha256": "b06df5ee3bce5519b9d2924765604bbb92be7cca75738444fd325c2ad84fc738"
+    },
+    "review_inputs/v3-crossref-competing-articles/9d96b6c37925118c9c2820d6eb906d2abcc00746379642c7591d9b65cd9fc3d5.json": {
+      "bytes": 48298,
+      "sha256": "8909aa4e553bc40f20d649a90d954d90390295b5af1467a80b4d4bfb93b45d99"
+    },
+    "review_inputs/v3-crossref-competing-articles/9e683036f21c6c4774437ed6b784a32179aca2c26501cfbf4c79fdd77b2cf4ba.json": {
+      "bytes": 28953,
+      "sha256": "a3cd4317580d3259db163cb5e522e6e9588896f7b4f2ccc6aa268fa08ca2f0c0"
+    },
+    "review_inputs/v3-crossref-competing-articles/a04cb17ee97a32c74fa8de7a56d3d1b989319eb2e4bb79afce8ca42bf6e6e3f1.json": {
+      "bytes": 60233,
+      "sha256": "d752a81ddb29fdbe470ad4c2bc5cdc564b9416319c4b451de86a13d16ab1001d"
+    },
+    "review_inputs/v3-crossref-competing-articles/a05105399a561cca7aee55baa616ce9588cf3cce9ea11336fc0985fa1f2f12ed.json": {
+      "bytes": 38395,
+      "sha256": "37c1882f5b9c0af0a253ec563f3d4b4666eb9d7d4cd32d923ba9d28c28e1c50a"
+    },
+    "review_inputs/v3-crossref-competing-articles/a0a961a045d4f19734769eb79588b906f99856c555342d9845b3259816e0aa17.json": {
+      "bytes": 48665,
+      "sha256": "a3098503cbb303f77c1efca7a63db1cd4123205ad67e38b71436328c731c671e"
+    },
+    "review_inputs/v3-crossref-competing-articles/a1124fb6d091c369945e94ba292f6fc289323da07810235e94eadd22c013e55b.json": {
+      "bytes": 73700,
+      "sha256": "c48e3b12344989e05d15b979b973cd073973cb8f3e3cd5422e5ce59a4f909937"
+    },
+    "review_inputs/v3-crossref-competing-articles/a2d25afde240328595e9a17c50b18a6161dcb026ab29410c1e419846b14ddb8b.json": {
+      "bytes": 38294,
+      "sha256": "d926fbe0d402d4c689685c83aa17900e0440758fba2a78c907705d8bbf609f98"
+    },
+    "review_inputs/v3-crossref-competing-articles/a361aeae1ccb405e0d38c22561fac4ea8c95dd757f985419cb89d3aa098150d8.json": {
+      "bytes": 26212,
+      "sha256": "4ac89c44235248608720688e7269133ff5bb7fb13305279996b6f5de6909d698"
+    },
+    "review_inputs/v3-crossref-competing-articles/a3b70711a6fc8e2ba8c975eced2f8e52f6f3a9579cbdf63b060dfd3ca037d8c5.json": {
+      "bytes": 170881,
+      "sha256": "f416533798264dcae7af481e47f1793e225ca0807d31d99f678e262e545d247f"
+    },
+    "review_inputs/v3-crossref-competing-articles/a3caaf70b545e0d46f027d6ddf995274e4f87d0c3fd770177dd643ac9211f412.json": {
+      "bytes": 38395,
+      "sha256": "ccd4582c7e061c8ca4e09b938dd935e99dda99082ceda16507f0cc69fe19d847"
+    },
+    "review_inputs/v3-crossref-competing-articles/a3f6143038a2576c6316bc082d66ad5cb06187ec44224650b57f5af3952eb13b.json": {
+      "bytes": 42628,
+      "sha256": "23fa28da15d28c076e2d97d4cdf194161fb85882ddb89337e72722a999eb7abe"
+    },
+    "review_inputs/v3-crossref-competing-articles/a76ef542f6efd50ba53756371bde7d07232b6e973f755c017dd0f997c6371f35.json": {
+      "bytes": 30021,
+      "sha256": "22c458ede2158a0a51225a26f970099471c4961f41904e0758bd895515c34fc0"
+    },
+    "review_inputs/v3-crossref-competing-articles/a8c1aa5411230db113eeb72073d77e4329aaf79d4c3a99280ef889793775d2b3.json": {
+      "bytes": 20715,
+      "sha256": "894f1ec54c87cf0bbb35f418fc08ef7981c4cb990169e2f08c939b8aa456a487"
+    },
+    "review_inputs/v3-crossref-competing-articles/a92ffa144a81010b5c3ebbd54c60c4f303226519e63e1e68479d1cacc8256f70.json": {
+      "bytes": 57070,
+      "sha256": "6256d975193d7c37cacc17fd68e3eeb0553d3e3bed665df8f486a8d8713c68cb"
+    },
+    "review_inputs/v3-crossref-competing-articles/aa7e5e734ca95bc90543016dd66a6ff177ae3a528b3c684b305b3784deb141c6.json": {
+      "bytes": 216368,
+      "sha256": "2d27288b166aa4442a37aeeb635799abfb18c45fcf0ffb82b3a0b335e7fe3d40"
+    },
+    "review_inputs/v3-crossref-competing-articles/ab0c03ff617ea25f2ba6e31c4bf60bffe6a7a575420fccc8fcd3637f7ffe4dd2.json": {
+      "bytes": 38069,
+      "sha256": "58d7d52b5248a18deb31208118b53c5ce004a3b705c61e4bd9bd7a078362020f"
+    },
+    "review_inputs/v3-crossref-competing-articles/ab6c908fe296c2910514e73a1539c8c1d45638156542347d9cdb9184930ceb0a.json": {
+      "bytes": 26055,
+      "sha256": "c20a26c6e52d5052b9b749500505265d727efbf7e34f1568ebaaaab22e2fa8ab"
+    },
+    "review_inputs/v3-crossref-competing-articles/ab85dcbf6aa630afac722db8b9889f53c9b2141a32e961d83ce427e20cce16d8.json": {
+      "bytes": 43828,
+      "sha256": "5abc8c3d6c439ce69838041bb3b3e0dd80002b9a75779a40ab96ca2db1e29834"
+    },
+    "review_inputs/v3-crossref-competing-articles/ac3c6a67f74c7ce3f7d99f019160d19df4f518a90701d302bd815b22ca74e910.json": {
+      "bytes": 55267,
+      "sha256": "f7aa5ceb0b987d1336fa22c1ee671abf523ac55cf684e298feb4e2f46efcf44b"
+    },
+    "review_inputs/v3-crossref-competing-articles/acb3cca161e21bdbb9eaa46538148643f46bf6fcea0e065aaeeda01c081d7d87.json": {
+      "bytes": 38403,
+      "sha256": "a062ea7314992ae8122a9a32d159c4e2d1a1b512d7d91fc62810d988fa199786"
+    },
+    "review_inputs/v3-crossref-competing-articles/acc8655a04542b985539792dfbb6a37178839afa4ea8a1445a984a7362117da5.json": {
+      "bytes": 670608,
+      "sha256": "463ade1c8263fc4512ea9ca3e746868cafdc3a5fff6b9d04746fed451eb4ce08"
+    },
+    "review_inputs/v3-crossref-competing-articles/adc3777e94c2dc24a32694107161c9403ae91a9fa3567015391a57636b584b12.json": {
+      "bytes": 51825,
+      "sha256": "5ec0c3bee3545a24a9782ed731f2db1c7f384318d60ff963dd80b935d03475a7"
+    },
+    "review_inputs/v3-crossref-competing-articles/b34e2edad49418d7aad2454bdea4db224277204134e0fbacb35d24c3a1c2895e.json": {
+      "bytes": 32922,
+      "sha256": "711e5a640ae37615d48f2ff56f73741c26e06dbf31b0574828f57a54548956b6"
+    },
+    "review_inputs/v3-crossref-competing-articles/b46082f029b2ebb73deba1d6ca4bade1b3cdec336d0818ce8f1df24ceb71810c.json": {
+      "bytes": 47219,
+      "sha256": "424a3ba6b68944e87f0f91eecf7aed72dd7ff0f9d9e558d0310abc74d0027094"
+    },
+    "review_inputs/v3-crossref-competing-articles/b4d8e943a4119a45c750b4c34b825f605a9d964eb9bf2b12ccbd6c79f949ed6d.json": {
+      "bytes": 170136,
+      "sha256": "cbae537efae329a24e2c0f256b0187ab7e0e36770d379efbc8c46f1b8814a78a"
+    },
+    "review_inputs/v3-crossref-competing-articles/b5aef202f74232e85707e3b438951209e88410cc3439377aa7a6c5f00dcd0c3a.json": {
+      "bytes": 22438,
+      "sha256": "29179fc65f80887b3771c868705a5f7eceec7033955c7e184f3fdfa240715864"
+    },
+    "review_inputs/v3-crossref-competing-articles/b5e51ff6111ee94d305dbc256237093de59085942fe5254c065be040e829825a.json": {
+      "bytes": 29524,
+      "sha256": "533aa2e836618e6de90df8c5c0d1b99b1159bc2e869250d0eb3e3d7152db9ab9"
+    },
+    "review_inputs/v3-crossref-competing-articles/b65530c0c5f82808637c2046348781db4a5f552fa22e7944d7c1f2cb551b6fff.json": {
+      "bytes": 132607,
+      "sha256": "1ec31beedb06c909aecd25a66d164851ce5264b37e6b4b24076e103240642483"
+    },
+    "review_inputs/v3-crossref-competing-articles/b8229bcd97583ed349fa3eeba247a9fd83e8c963cfad50e7b75fb4ab56a6c8f5.json": {
+      "bytes": 204926,
+      "sha256": "5dfde0a74e2cb921001ffbed5780bceafa9252218cacd0d699d32a2289c01e02"
+    },
+    "review_inputs/v3-crossref-competing-articles/b82742bbafab2bf707454cdacafcbc0ac0616051a12e6351dd4f76904acb7db0.json": {
+      "bytes": 35690,
+      "sha256": "5c1d072f1f7f699c0567d3af874989d794603e87866baa0786402b25c19b82b0"
+    },
+    "review_inputs/v3-crossref-competing-articles/b8a2bad1d8dc5d5083c280b78a74a834d2ce3ed8773ae2e74c66e71b835ea06f.json": {
+      "bytes": 39973,
+      "sha256": "51f640c5d919789e8d9343a02573f731f98d7f269fc6a38cf4011b5754af5722"
+    },
+    "review_inputs/v3-crossref-competing-articles/ba69bfa8e0314b560ffd2b59ce8a6a5066f01d93bef86fac8daa0e49319795e3.json": {
+      "bytes": 35357,
+      "sha256": "3e0d66dcf95b1c2f22d975d7e3b7e2c6e587d4d89db2c304cf2368f7f1595e17"
+    },
+    "review_inputs/v3-crossref-competing-articles/bc868d39bff60f9d36b69a4395e540dde9c584c11fe037bfa738590ac7c0f1ae.json": {
+      "bytes": 30182,
+      "sha256": "f5e7a86d8229de897d70a85a23de427bbf2dde6b5a76899231bc6a1dfc1b7cb3"
+    },
+    "review_inputs/v3-crossref-competing-articles/bf028d69fe960961cf22703670ae3cc11e0b91aa1f32d14295de6d693f211566.json": {
+      "bytes": 27794,
+      "sha256": "b96d800cc889671aea472a379d3ef2bbad70f015334eef3032c5a40a1f884603"
+    },
+    "review_inputs/v3-crossref-competing-articles/bff4583ed08a8dd2bda935a50cfe5a79fd66b163c0a12666f79d658f52b5994c.json": {
+      "bytes": 35661,
+      "sha256": "c99edf461f0d01cae1f5f7b9280976187adb9cc29221cd8a9a4008260c59ef83"
+    },
+    "review_inputs/v3-crossref-competing-articles/c06476760de03b6e086234c12d9e4b833eda4697d30f2de9f9314f27a7fafbc2.json": {
+      "bytes": 54023,
+      "sha256": "de903c85deeb1a7610f0d2abd7f936f2125a6a8a9639ce96f103b501b1215372"
+    },
+    "review_inputs/v3-crossref-competing-articles/c08c339a944808c5ce288310c9e35f4005677820fe380c42dfd858900454c82c.json": {
+      "bytes": 56444,
+      "sha256": "aee850fcc443bff1033f9400270c2469a1553420f13c4304a7aa6bf60d214890"
+    },
+    "review_inputs/v3-crossref-competing-articles/c11841d04d6508d63fb43e122d6c82a181f0e5d7899532672b046ef510c14c56.json": {
+      "bytes": 41518,
+      "sha256": "3d27d1775829bb3a9268d5609b0c0f24b1dd7d9812bb974ab24a87806cdf9ddb"
+    },
+    "review_inputs/v3-crossref-competing-articles/c14a33a5afbd8cd8c8f0c5efc0fd1504b3e780c01ec9e9b4d25fd7bcecd88eea.json": {
+      "bytes": 39558,
+      "sha256": "1543b6623dede81864c6be89ef484249d2572af878bf0c0138fd737946437183"
+    },
+    "review_inputs/v3-crossref-competing-articles/c524dcf7d8e1d92191c117b01e5d83ab549c7d230ad55193cca71e04325321d6.json": {
+      "bytes": 32527,
+      "sha256": "c3457d38bf4a04bd849d6c567e00bbf3a9e27eeab5ef4fee840d132682deb69c"
+    },
+    "review_inputs/v3-crossref-competing-articles/c6cdb4bb4bf1997147a83dd1de39890132e87ab4846fc021f204431816869cef.json": {
+      "bytes": 29810,
+      "sha256": "da99d13f5d37c797d759360b4a6fb3b0c3711c398e2b2bb296af528e89571bb4"
+    },
+    "review_inputs/v3-crossref-competing-articles/c6cf448468b0eb6e3014e95e3817b0d8e65c0af266380fde88986b2f5fb10702.json": {
+      "bytes": 57430,
+      "sha256": "531970c2e126819af1fe38a9cf789a3da758f4c10670d436edea3427ec8e58c9"
+    },
+    "review_inputs/v3-crossref-competing-articles/c87b32249d3702c234209af7be4f15f3ee5762e440683b7027e5988d1542971a.json": {
+      "bytes": 22064,
+      "sha256": "b364f2c0209e3f5dcd0efe9b108b8f7deb2c6c519747f202c56d98d2caef08fc"
+    },
+    "review_inputs/v3-crossref-competing-articles/ca9a23a46e7041f5d0870b5e4006d0352c9f22b87877bea96d752656a77810d2.json": {
+      "bytes": 84641,
+      "sha256": "f25f1d7fbca74cc43c08bb976e6ac499af04f1d0dbb019310e7f9e8ef6487dec"
+    },
+    "review_inputs/v3-crossref-competing-articles/cab71e28b63bae841ef23ea56af222aa34f4809ad176f297c1594873a88c8dcf.json": {
+      "bytes": 24792,
+      "sha256": "821944ab62cdc29f19b4689dac625de0280304af72739b6ec5b77274345cf9a6"
+    },
+    "review_inputs/v3-crossref-competing-articles/cb0f54b5c85dde2da8d52de0b888e01452605e8addc305a9a1c1b165ddc7afa9.json": {
+      "bytes": 109987,
+      "sha256": "3a75c664dc8b92029e8d6e9d667ad25487c7f8c884fee0267ec36313f7d4b3a5"
+    },
+    "review_inputs/v3-crossref-competing-articles/cb852c9f7f15ab88b867df6b16fe447906d0c6c34933fe114126a211d890528b.json": {
+      "bytes": 100091,
+      "sha256": "f11ac1d7dc95c7bc49caccab40d3eb5338ddab95d3058f7b73e14f79767b491c"
+    },
+    "review_inputs/v3-crossref-competing-articles/cbca0f7ab96cda277e55107f1d1a6a03469275348e190c25d36c31d5e6cd414a.json": {
+      "bytes": 20149,
+      "sha256": "9365eaa3bdf80686379a5c3f3982e041e62a69ab1d45d33751b3b0d20e2fb42c"
+    },
+    "review_inputs/v3-crossref-competing-articles/cbe9fee6b82b3e216f9a7b45844ecb73f221ed7f1df104e9003cc44281e0d7ba.json": {
+      "bytes": 56725,
+      "sha256": "6af83287525bcdf4cf967097262bb31f684728b49dd5527d54a7190cbd9c2f45"
+    },
+    "review_inputs/v3-crossref-competing-articles/cbfe5ba96bc966500a96420c8a976e3395368581e309c7dc3aee304566930a41.json": {
+      "bytes": 54223,
+      "sha256": "669120d8f3010ec1566c540decaab0eac98a6160b7bdd6ab4911961773f340ff"
+    },
+    "review_inputs/v3-crossref-competing-articles/cf03809eaf80c0754c6bb1c4fc322890c92d6c2a30514e0fa9b9365e209a916d.json": {
+      "bytes": 24346,
+      "sha256": "be0f10b3ee6e5c2a10b32cb36cb67dd38e2399d213a668eb8fe7a2731353298a"
+    },
+    "review_inputs/v3-crossref-competing-articles/crossref_metadata.json": {
+      "bytes": 20519011,
+      "sha256": "5a1a35c31d223e06dcf812168cd8903dee74f1cd7d3251fa5d3ed1b40bfcade3"
+    },
+    "review_inputs/v3-crossref-competing-articles/d0d9a8fb76a9577535263514d971edae7fc555c7901635c6a26829eeaf876103.json": {
+      "bytes": 637258,
+      "sha256": "164b89c614b04e6d1163060f3230cf8463f3660aa0f53c2ed7df715d701b4470"
+    },
+    "review_inputs/v3-crossref-competing-articles/d1788bbbac99575a5b8dd0cfaf0db80be89c32321e88c998509636418566a1bb.json": {
+      "bytes": 30817,
+      "sha256": "c5fabf4a03636ab36298b4cba9e894961a6ab543fd5ba2ca610cf5bca99979be"
+    },
+    "review_inputs/v3-crossref-competing-articles/d21b200ddda5993a44ddd5b3efcf7228494fef5afb5f9908e2bb063ebaf0d204.json": {
+      "bytes": 22880,
+      "sha256": "8c8018d87e41db78877ae67ad135b3b3ddf6717e1afe01b9f0dd997578129c9d"
+    },
+    "review_inputs/v3-crossref-competing-articles/d46ef4c413c154490c552810be4d8d2d5b8151bc35b4cd5eacf1fe326c3f3ab3.json": {
+      "bytes": 31895,
+      "sha256": "a06bf036b564074a069648fe82f69f009831fa21d5ce4cdf4c4fcaad49a408e9"
+    },
+    "review_inputs/v3-crossref-competing-articles/d649c24f71a61327536570abc9e9482eb4d1e2ee5ba88a0fdaafa71de22b26c5.json": {
+      "bytes": 17168,
+      "sha256": "41f6f9f6ca93ca14b239ef22b7fbcb72e939b9ccae20b8d440e511725aa1628a"
+    },
+    "review_inputs/v3-crossref-competing-articles/d6822ea11bfaea101911c66500e8198b5885f44f1e4c9ab5afe64318e973945b.json": {
+      "bytes": 1208436,
+      "sha256": "668ea4873d705eb351df53f4eeb4ddfbd869a037b5dd6ab09627784fe7ce583e"
+    },
+    "review_inputs/v3-crossref-competing-articles/d696486b0ee549c9d5442b8cfe34e8c7abfdd7f8695f7aec90df8e7e3c9f1ea6.json": {
+      "bytes": 51911,
+      "sha256": "f6e01ad6f63b3d68c86dc4b55b707281e977b18ab1ce8428d92896c2c58fea4a"
+    },
+    "review_inputs/v3-crossref-competing-articles/d72514ab6c7da8a019f3e33f74d19f25ec6ac4d756a9ac977195ec8a11191827.json": {
+      "bytes": 16496,
+      "sha256": "119e30d826f5b5bb29a57ca934e62890b6f2147caad55edc7cdd78150e79f663"
+    },
+    "review_inputs/v3-crossref-competing-articles/d7bec6994de33e4667aa59c57eb4a79ce1b8c68d555210cccfc71ce3014716d6.json": {
+      "bytes": 2212629,
+      "sha256": "f0185e05aeb4e500b390d5182e9a62aa0a8cf6178f543132b637b982bca39285"
+    },
+    "review_inputs/v3-crossref-competing-articles/d7c54d9d66cf195a07e1159eb5b86a08b2b22446ce90d8b3e6f0322c0a6ec8c7.json": {
+      "bytes": 63624,
+      "sha256": "eeb8d58549a4c5e470b4c40c12584e484e169dc9a6d5b2b2e60df4235e343e54"
+    },
+    "review_inputs/v3-crossref-competing-articles/d83212ddf6f7e1d7e2887db443791b415426b83f83ceeabf4041b60cfdc18842.json": {
+      "bytes": 32978,
+      "sha256": "15fdf7ac5e4ef131b3bbcdb6f650efdeef4e3af77d0d37bbd680b59091ca8d29"
+    },
+    "review_inputs/v3-crossref-competing-articles/d8ebaa80e51b26eb1e110d133e95e0a0f84876bbb51c1c5f8b1da486e2638751.json": {
+      "bytes": 53312,
+      "sha256": "4d14189b2a9a3d701600b95d658179189523943a370a004f0d11bd3023fd2425"
+    },
+    "review_inputs/v3-crossref-competing-articles/d9a45e8de825ec9fcc745bdccd89d02054ada876663d9654a872f2d54a5d87bd.json": {
+      "bytes": 50347,
+      "sha256": "56cd8f006d8bbcff52736ca710e92646a81481f2ae0205aae12e45a2d4d470ae"
+    },
+    "review_inputs/v3-crossref-competing-articles/da22b68ff88217bbfcb72a2d9ff758f8574f07b752c39af3f5284944e806f6ae.json": {
+      "bytes": 120656,
+      "sha256": "b0c67005a5664b7fb4476836ac17c80afedd92cf5b60e6fc38df452e42c13a7b"
+    },
+    "review_inputs/v3-crossref-competing-articles/da862f476317f63ba63b3cc46ff0ca31d2e37c479416744ff407b31832b8df46.json": {
+      "bytes": 54521,
+      "sha256": "69b842b8c6b8338a54527de4294098535508e48982b072b5ea87233480907382"
+    },
+    "review_inputs/v3-crossref-competing-articles/dad0641532a9717d692d17d54216bc8fbdc6d465c8387691756b67c78140f4ed.json": {
+      "bytes": 1852,
+      "sha256": "fa0774c64bf171c474e613f6f45f029e70c1357c988e45cb0b93ed3324fe860c"
+    },
+    "review_inputs/v3-crossref-competing-articles/db467e326903cfd7c40bce41569d2ceac0ddcecdeee2bcb1b020471c4fc359af.json": {
+      "bytes": 26624,
+      "sha256": "9a7ed77b9bd47b8b5d0053a60b068631a6c1f0072af00220a970fd8992aa03d0"
+    },
+    "review_inputs/v3-crossref-competing-articles/dba818be5e6c631388266af633c9a2639d3386ad4e39e58d9ecbab86a878ed84.json": {
+      "bytes": 34048,
+      "sha256": "52cd572301803690c935e5fb956737143cb76217e5597675d3c2df34951c8c35"
+    },
+    "review_inputs/v3-crossref-competing-articles/de2e0838cc312a50a3fcda5266bccb640fddebae3c30f5cf631784c5f0072ef9.json": {
+      "bytes": 31445,
+      "sha256": "bdfc9daed7d7456838e2e4f65e58fcedf18cc176b42387ebd653b597757990f0"
+    },
+    "review_inputs/v3-crossref-competing-articles/dec347a6f7889d56853b00bdc10424663fbb71211c71dd4797c0d6f1793a56d4.json": {
+      "bytes": 22569,
+      "sha256": "6735d79e4464e6f32f9ba648f261e6b7909cd8be09bb2096782fe9f1a821d758"
+    },
+    "review_inputs/v3-crossref-competing-articles/e0ff265650ba04fae158e3545a47bb70f0a1b60a931f5c28a83c602461798611.json": {
+      "bytes": 110821,
+      "sha256": "fba1b2334eca821d2b8356f390f5509c97771febc2251278f3b4c26e7ae254a5"
+    },
+    "review_inputs/v3-crossref-competing-articles/e1faf580e084f69a2b54b550078f406c182d2591ad17790292433263a8ab1f62.json": {
+      "bytes": 444783,
+      "sha256": "080f8f9faa52bccb3103cf2b3623d72990fc35cc7a5693b2ebdf165c832a8535"
+    },
+    "review_inputs/v3-crossref-competing-articles/e24866aebf039f4d7991ec3ffafeec4c5dcf150d7ef40441b1a92a498f56c816.json": {
+      "bytes": 59147,
+      "sha256": "ba5352c70f86878903165e0d81d20d6cc859356bbb649c05ca4a759e09211cd7"
+    },
+    "review_inputs/v3-crossref-competing-articles/e2c6fb8f308bb245ea093a96d848e37e4a3acc3c7824fe885629eb7ff361e122.json": {
+      "bytes": 95979,
+      "sha256": "c4b7d19d90a2913e11d91d280aabf0757f2d0d2709f170fe1941995aaf40ac42"
+    },
+    "review_inputs/v3-crossref-competing-articles/e32e7739303b5074655007a2006c9f4aca33c9c7950933006d10db2a8e938705.json": {
+      "bytes": 36825,
+      "sha256": "ae9312b4a14d7b33899ed338a9d3e5573ec0ba10c70bc5708b1f7e2f1ce3ac92"
+    },
+    "review_inputs/v3-crossref-competing-articles/e515dca596738418508b1a7f38e561167c3a32efd1fd940c8a4648b98a4978ee.json": {
+      "bytes": 14604,
+      "sha256": "f56ab04006db0c55165b3cad76fa6acd8d9bff44855fec321fce8e9c00b2fefa"
+    },
+    "review_inputs/v3-crossref-competing-articles/e5f7b4fc78cb2f3c798cbb45ff2dfc486451de71f5402e80fc47643bbdc87558.json": {
+      "bytes": 21110,
+      "sha256": "2bba2c3834917e488087d4665f57896d2d1cc9ffe93d16d4a2fa245ceca61a0d"
+    },
+    "review_inputs/v3-crossref-competing-articles/e61cc98be5fd8bc44cbbeb76f7266d9b248d73cdea1c83db13f0dec7d319f293.json": {
+      "bytes": 740700,
+      "sha256": "74f10e19e29d2dbd3cfb4ee95a21c3e00cf038d654c74b740c39a1c914628c32"
+    },
+    "review_inputs/v3-crossref-competing-articles/e67f886c379329e244403b020aa4d3b3854b4e461c4e152ef40b335b643d83ff.json": {
+      "bytes": 55087,
+      "sha256": "bc1af8237d28594c5005cadb25bd157afd207758e762fd42cc654fb0a9886380"
+    },
+    "review_inputs/v3-crossref-competing-articles/e84bb6b9e1860cbae124fbb0fb239d08a86457c2ef8681067a1cc66a7d0c9172.json": {
+      "bytes": 35418,
+      "sha256": "4839f414da003a3fb8a47f1de8aef3fa56c75192e2cd31d4112ce60ebfdf3fa3"
+    },
+    "review_inputs/v3-crossref-competing-articles/ea3fd6abcea4904e0fa115a5d62fc6b6a5bdc728edadbdca19da4a8c1a20ffcd.json": {
+      "bytes": 145165,
+      "sha256": "26638ffde3a2835f3955e9fbc354ab86c5bc4efb3aa4f66da544a8953062d004"
+    },
+    "review_inputs/v3-crossref-competing-articles/eabd07958bd8eccaa89a59ff12dd19414f1c6168e1dd1c4ffe2725a0ce293b14.json": {
+      "bytes": 29475,
+      "sha256": "b619855e07d49a9cca3f9aa576b17855a4fc030d6e8dab39ba043cb07b5a8111"
+    },
+    "review_inputs/v3-crossref-competing-articles/ebd294de75df19c35ba212d1fb7cddb98f1a8fa223cea07fdfcd6c2449a8fdd4.json": {
+      "bytes": 34795,
+      "sha256": "524ba5b8bf397c766fab3a3d1d56c6bb03834aa5c9a3389695475d5de35a372e"
+    },
+    "review_inputs/v3-crossref-competing-articles/ebdce305a8e51c557230ce6bde450c67bb5e09c9ae46d5a04394515ee6599aec.json": {
+      "bytes": 59008,
+      "sha256": "934b89a3426be8e126c4df737ff71e03b183f37ae80277a605546c6c13d9a33d"
+    },
+    "review_inputs/v3-crossref-competing-articles/ec5e53a6c1c6679a231853e71b0ee450562f8be542dfdf3d4181b4b26767f6d8.json": {
+      "bytes": 1731,
+      "sha256": "6d167fd8844b49c0ca21fced0e90293df26e5b4a235acc43604190a08e017c7f"
+    },
+    "review_inputs/v3-crossref-competing-articles/ecb3ae59008adb8f36cf79bf8640084643bf3624fea82d3214ec3252582724db.json": {
+      "bytes": 31181,
+      "sha256": "3ab28e5e54687447576137e65318a31037d51a17e9d27356a20ff5c1bdcd5077"
+    },
+    "review_inputs/v3-crossref-competing-articles/ecd8ba5c48bddd8b9120d8591c24ff2a1121078db4cc12e995889f265b298cdd.json": {
+      "bytes": 72710,
+      "sha256": "fb751a500b778bc8e36b8b8d41c3442effb4765128c0f9f591eb67d653d6aa73"
+    },
+    "review_inputs/v3-crossref-competing-articles/ecf5591930e1e64a9799ba11cdb404be8ad121cc03ef493ddae4f27af6b2b412.json": {
+      "bytes": 30591,
+      "sha256": "655973d7c6a833929c73787367e1f64193fbe1d80e9e0cc158fce6bcde96b0fb"
+    },
+    "review_inputs/v3-crossref-competing-articles/ed71a2be956c270bd8297ee4f622b9c86e00b0f0160f322bcee7a78e55443a08.json": {
+      "bytes": 52100,
+      "sha256": "845f972409df9c1cf7114abd433b1d60d806dafb002b4c1ddd5d5718f70d8dec"
+    },
+    "review_inputs/v3-crossref-competing-articles/f00219bf88b9035361a1598263a4602c7d3a689f605432fb2596be30ee3c0793.json": {
+      "bytes": 51417,
+      "sha256": "bb1d23f9dc0d5853dbf767b5b2b01a3b0faa7099ec132cc40f1929de67df5c9a"
+    },
+    "review_inputs/v3-crossref-competing-articles/f00b44aff1e7eb9cf7b74dbcb6eee358920dc5ee7a9158c00b82edb83ac2e222.json": {
+      "bytes": 34550,
+      "sha256": "372f6861c7e86749884f87030cb5372244d38952b0fc4a677fe58750394502a3"
+    },
+    "review_inputs/v3-crossref-competing-articles/f0bef76e7d726d6cfb4d73ecbdfae7cff6273e43518d6881e8206caf9c6594ca.json": {
+      "bytes": 36625,
+      "sha256": "579c35af9a6b1a2532dde0d7223746f4a046a9cabe24d34f8eccdc48f0de1c23"
+    },
+    "review_inputs/v3-crossref-competing-articles/f14d6dc878da5a1314d4a3784d77c0ef18bdf19f1ac1e6f826dd73b2a08d930c.json": {
+      "bytes": 56062,
+      "sha256": "a7d799d277e2e091dda3e958110fd402ee350a6c18cd07968f03bc075d77b77b"
+    },
+    "review_inputs/v3-crossref-competing-articles/f176a567b5f991bb401c65d413fe587e96397df3a3216a0fe6ba607f104d867d.json": {
+      "bytes": 153515,
+      "sha256": "b9f979bfc121da2c431fdb733bd6e9b50be38c6d57315c858150ad5aaa6f237d"
+    },
+    "review_inputs/v3-crossref-competing-articles/f21a84b2652df70240e2ee38fedd58a8de6b5ecea7b7be11cbe4b5887bad6088.json": {
+      "bytes": 32258,
+      "sha256": "1e223de6d8bbc611a2f60e2832eec685a39480cf7e35a0e5a37f2e2fc3c07ad0"
+    },
+    "review_inputs/v3-crossref-competing-articles/f2964336fc2e702cd5fc9eb89f18f0b8f0e81837454d576a39c570e6b26d735c.json": {
+      "bytes": 38063,
+      "sha256": "3d1faa3917ecfdbe0ffb2b0e2418eee8dc54e312b8239d8ef35494ed554937c8"
+    },
+    "review_inputs/v3-crossref-competing-articles/f358d19b968a94514afe4259521bca9f9bb890ce711d30bb7c4b620d3682e350.json": {
+      "bytes": 47931,
+      "sha256": "329cdfe88602a856e631a9e963aecedbae413ebd3f560666aada1b29b455aa17"
+    },
+    "review_inputs/v3-crossref-competing-articles/f404732d0054a3de4fb811caffafe457cbe9650c2ed91cb3e0b121ec6b8b86db.json": {
+      "bytes": 335174,
+      "sha256": "1b5547d39966ba1ce261fe0277db0560e236a86fa099100eca35e26a49422e61"
+    },
+    "review_inputs/v3-crossref-competing-articles/f461a600c92d679bd16acf70347fc5fe827db7663e86bf5107b9b0b6aaca84fc.json": {
+      "bytes": 36029,
+      "sha256": "473e74a7dfccc93286bb400e4a67429db40fa3fe3e35997fdb7fe012508ef165"
+    },
+    "review_inputs/v3-crossref-competing-articles/f4f48698a9a3ac9cbd4c3663ec66ddfb161792187d5b38c436ce442ddc7828d6.json": {
+      "bytes": 77523,
+      "sha256": "a59660785c9635891cbcbc830c36beec624d0a39cc201a4d1802baecf1700196"
+    },
+    "review_inputs/v3-crossref-competing-articles/fbb0b07594b90a845c61f02352425062f337a09109a05878556adf5aa54bd95f.json": {
+      "bytes": 61294,
+      "sha256": "e4bdbc4d9b0a618220182b3fc4ff6f47907bb2fbed3fd51b76e4b01a324949ae"
+    },
+    "review_inputs/v3-crossref-competing-articles/fbddc0fd45e63dae91c27eea15134bc90d76318d2cd72590a597d5e4235b8324.json": {
+      "bytes": 31991,
+      "sha256": "b3743d3ac863dce9b8fb80df2c15106d6c5b763c15e7ad135d4bd84e0b4b3f33"
+    },
+    "review_inputs/v3-crossref-competing-articles/fbe0b222efae8437d757e7d4fefce368d9c8b02469fd1a64941d3e63f631ce5f.json": {
+      "bytes": 73939,
+      "sha256": "d9c6ee1541ba35572934a71e7097069544119936acec9549788228f59a0b60b2"
+    },
+    "review_inputs/v3-crossref-competing-articles/fe4855f1c8c82376014286f481aecb6672ce5aea7a73ce8f5abbfc6bfe5a669b.json": {
+      "bytes": 108352,
+      "sha256": "7cab194e983f8aea22315bb9850683c4243fb378ee38329e1e0f0ca1318b49cc"
+    },
+    "review_inputs/v3-crossref-competing-articles/fe79e82b1abf9961d3c15b1db7c906cfa617488f8ec7a97647911e55ceaae14b.json": {
+      "bytes": 36219,
+      "sha256": "9bd6617a32b148025f17084d544de72864e208e0aa37cdef2656dd10cfea7c7e"
+    },
+    "review_inputs/v3-crossref-competing-articles/fecded52e7ba4f16507f9fb3c1b27bed5d5d81da6b959dbcea4668f74433d62a.json": {
+      "bytes": 35720,
+      "sha256": "2bbb23e3f2162ebf6c929f197c1d5e0ed6e07a7a3a1068e678506315a04159c9"
+    },
+    "review_inputs/v3-crossref-competing-articles/fee04dc2358608719d88acb55331358650f0e2a52a355e4c77a96689b188f9cd.json": {
+      "bytes": 76873,
+      "sha256": "54fc407c4ce6979826a9b9e657cc592a738edb8e4a76a48ac128206c2b46cd35"
+    },
+    "review_inputs/v3-crossref-competing-articles/ff9276ae92637bc59d0dcae89722ff21bad75a9c8985a09cb1dc0159e2252a45.json": {
+      "bytes": 29475,
+      "sha256": "001af3ca3c910fd6b699e3cc381eba183e275d1c84ad2b3738e09e77303f4b10"
+    },
+    "review_inputs/v3-crossref-competing-articles/manifest.json": {
+      "bytes": 412882,
+      "sha256": "59dcc7ac0a7cc19a28816750cf8627a2c5ae74e7973f3506e89a04a7afad6aef"
     },
     "review_inputs/v3-crossref-official-normalized/014452fe4d75acb8369a4b2f1a048169dad167822eda333c0ffa88c174e52dcb.json": {
       "bytes": 43738,
@@ -3360,6 +4448,22 @@
       "bytes": 166731,
       "sha256": "e902d6858d82489a2c63a2af223d67c9d19dc09cfb18afe7f4d98786c470f8dd"
     },
+    "review_inputs/v3-tex-identifier-capture/manifest.json": {
+      "bytes": 362,
+      "sha256": "3a3f279b63457e74aaa08b88e00a5cff6c6a6a31cc82a2744519cf5d9dac065b"
+    },
+    "review_inputs/v3-tex-identifier-capture/source_recovery.jsonl": {
+      "bytes": 124732,
+      "sha256": "ade975f7e5d6d4e479c19e36f7e893066395739ad83dc76e424513d60a9c9e12"
+    },
+    "review_inputs/v3-tex-source-confirmation/manifest.json": {
+      "bytes": 365,
+      "sha256": "e4a0122b685c6618ef694d442e483f341360a7b17ad3be19b9e1556523dac4f0"
+    },
+    "review_inputs/v3-tex-source-confirmation/source_recovery.jsonl": {
+      "bytes": 14376775,
+      "sha256": "c2903af4f8e11798c17273069c16a9513bc23b72b6a05593e232bf8c38f3d1c5"
+    },
     "source_manifest.json": {
       "bytes": 690326,
       "sha256": "1b815cb683682030c83c3fa90a7b9f2c8f52937d1b922490fc51a2637f0133ed"
@@ -3367,18 +4471,18 @@
   },
   "automatic_status": {
     "MATCH": 35475,
-    "NO_MATCH": 39800,
-    "PENDING": 14725
+    "NO_MATCH": 41952,
+    "PENDING": 12573
   },
   "disputed_groups": {
     "cited_id_outside_pool": {
-      "NO_MATCH": 575,
-      "PENDING": 2409
+      "NO_MATCH": 934,
+      "PENDING": 2050
     },
     "unresolved_citation_no_candidate_in_pool": {
       "MATCH": 164,
-      "NO_MATCH": 241,
-      "PENDING": 3799
+      "NO_MATCH": 494,
+      "PENDING": 3546
     }
   },
   "final_acceptance": false,

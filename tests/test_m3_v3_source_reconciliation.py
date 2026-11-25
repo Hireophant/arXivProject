@@ -85,12 +85,15 @@ def test_reference_correction_preserves_locked_identity_and_checks_original():
     ref = dict(arxiv_id=PID, ref_arxiv_id=TARGET, ref_title='Old conflated title',
                ref_authors=['Old Author'], ref_s2_id='archived', ref_submission_date='2020-01-01')
     patch = dict(arxiv_id=PID, ref_arxiv_id=TARGET, expected_ref_title=ref['ref_title'],
+                 expected_ref_authors=ref['ref_authors'],
                  ref_title=TITLE, ref_authors=[AUTHOR], source_url=f'https://arxiv.org/abs/{TARGET}')
     assert _correct_references([ref], [patch]) == {
         (PID, TARGET): dict(ref, ref_title=TITLE, ref_authors=[AUTHOR]),
     }
     with pytest.raises(ValueError, match='does not match'):
         _correct_references([ref], [dict(patch, expected_ref_title='Wrong original title')])
+    with pytest.raises(ValueError, match='does not match'):
+        _correct_references([ref], [dict(patch, expected_ref_authors=['Wrong original author'])])
     with pytest.raises(ValueError, match='does not match'):
         _correct_references([ref], [dict(patch, source_url=f'https://arxiv.org/abs/{ALT}')])
 
@@ -271,4 +274,58 @@ def test_two_corroborated_dois_in_locked_bibliography_can_exclude_related_title(
     })
     assert result is None
     result, _ = adjudicate(*args, bibliography={rival_doi: [dict(sibling, title=title)]})
+    assert result is None
+
+
+def test_short_candidate_title_needs_an_official_record_for_exclusion():
+    work = _m1(None, 'work', TITLE, AUTHOR, DOI)
+    rival = _m1(ALT, 'rival', 'Matrix Computation', 'Grace Hopper', None)
+    official = dict(rival, source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    args = (_entry(), [_pool(rival)], [work, rival], {DOI: [work]})
+    result, _ = adjudicate(*args)
+    assert result is None
+    result, _ = adjudicate(*args, official_arxiv={ALT: official})
+    assert result['status'] == 'NO_MATCH'
+    assert json.loads(result['evidence'])['candidate_source_links'][0]['response_sha256'] == 'b' * 64
+
+    unresolved = dict(rival, title='Dense Molecular')
+    result, _ = adjudicate(_entry(), [_pool(unresolved)], [work, unresolved], {DOI: [work]},
+                           official_arxiv={ALT: dict(official, title=unresolved['title'])})
+    assert result is None
+
+
+def test_distinct_publisher_article_and_arxiv_metadata_exclude_one_candidate():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    work = _m1(None, 'published-journal', title, AUTHOR, DOI)
+    rival = _m1(ALT, 'arxiv-modeling', rival_title, 'Grace Hopper', None)
+    official = dict(rival, source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    published = dict(work, publication_type='proceedings-article', is_update=False,
+                     related_dois=[], source_url=f'https://api.crossref.org/works/{DOI}', response_sha256='c' * 64)
+    args = (_entry(title=title), [_pool(rival)], [work, rival], {DOI: [work]})
+    options = dict(official_arxiv={ALT: official}, publisher_articles={DOI: published})
+    result, _ = adjudicate(*args, **options)
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['candidate_source_links'][0]['independent_primary_records']
+    assert proof['publisher']['doi'] == DOI and proof['arxiv']['arxiv_id'] == ALT
+    options['publisher_articles'][DOI] = dict(published, related_dois=[f'10.48550/arxiv.{ALT}'])
+    result, _ = adjudicate(*args, **options)
+    assert result is None
+
+
+def test_short_citation_title_requires_pinned_doi_title_and_author():
+    entry = _entry(title='Matrix Computation')
+    corroborated = dict(archive_sha256='a' * 64, versions=[dict(entry, version='v1', root='references.bib')])
+    publisher = dict(doi=DOI, arxiv_ids=[], s2_id=None, title=entry['title'],
+                     authors=[AUTHOR], source_url=f'https://api.crossref.org/works/{DOI}')
+    rival = _m1(ALT, 'unrelated', 'An optical approach to gravitational lensing', 'Grace Hopper', None)
+    args = (entry, [_pool(rival)], [rival], {})
+    options = dict(official_dois={DOI: publisher}, archive_sha='a' * 64)
+    result, _ = adjudicate(*args, **options)
+    assert result is None
+    result, route = adjudicate(*args, **options, tex_link_confirmation=corroborated)
+    assert route == 'pinned_tex_and_publisher_short_title'
+    assert result['status'] == 'NO_MATCH'
+    stale = dict(corroborated, versions=[dict(corroborated['versions'][0], doi='10.1234/different')])
+    result, _ = adjudicate(*args, **options, tex_link_confirmation=stale)
     assert result is None
