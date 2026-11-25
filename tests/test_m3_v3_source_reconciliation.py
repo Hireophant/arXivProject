@@ -5,7 +5,8 @@ import pytest
 
 from scripts.fetch_m3_doi_evidence import _record as crossref_record
 from scripts.reconcile_m3_v3_m1 import (
-    _record, _registered_metadata, adjudicate, bibliography_lead_signature, bibliography_signature,
+    _candidate_from_official_pool_identity, _publisher_link, _record, _registered_metadata,
+    _select_reference_corrections, adjudicate, bibliography_lead_signature, bibliography_signature,
     journal_bibliography_coordinates, journal_coordinate_signature,
 )
 from scripts.recover_m3_v3_m2_bibtex import _recover
@@ -544,3 +545,82 @@ def test_primary_record_can_restore_duplicate_candidate_archive_rows():
     result, _ = adjudicate(_entry(), [ref], [work, rival, conflict], {DOI: [work]},
                            official_arxiv={ALT: official})
     assert result is None
+
+
+def test_null_s2_id_on_work_and_rival_does_not_block_independent_records():
+    rival = _m1(ALT, None, 'Quantum Phase Transitions in Ultracold Atomic Gases', 'Grace Hopper', None)
+    work = dict(_m1(None, None, TITLE, AUTHOR, DOI), source_url=f'https://api.crossref.org/works/{DOI}',
+                response_sha256='e' * 64)
+    result, _ = adjudicate(_entry(), [_pool(rival)], [rival], {}, official_dois={DOI: work})
+    assert result['status'] == 'NO_MATCH'
+
+    work_title = 'Neural Scaling Laws for Quantum Phase Matter'
+    rival_title = 'Quantum Neural Scaling Methods for Spin Systems'
+    work_arxiv = _m1('2001.00300', None, work_title, AUTHOR, None)
+    rival_arxiv = _m1(ALT, None, rival_title, 'Grace Hopper', None)
+    official = {
+        '2001.00300': dict(work_arxiv, source_url='https://arxiv.org/abs/2001.00300',
+                            response_sha256='c' * 64),
+        ALT: dict(rival_arxiv, source_url=f'https://arxiv.org/abs/{ALT}',
+                  response_sha256='d' * 64),
+    }
+    entry = _entry(title=work_title, doi=None, url='https://arxiv.org/abs/2001.00300')
+    tx = dict(archive_sha256='a' * 64, versions=[dict(entry, version='v1', root='main.tex')])
+    result, route = adjudicate(entry, [_pool(rival_arxiv)], [rival_arxiv], {}, archive_sha='a' * 64,
+                               official_arxiv=official, tex_link_confirmation=tx)
+    assert result['status'] == 'NO_MATCH' and route == 'official_arxiv_with_citation_title_and_authors'
+    links = json.loads(result['evidence'])['candidate_source_links']
+    assert 'independent_arxiv' in links[0]
+
+    shared_rival = dict(rival_arxiv, s2_id='shared')
+    official_shared = {k: dict(v, s2_id='shared') for k, v in official.items()}
+    assert adjudicate(entry, [_pool(shared_rival)], [shared_rival], {}, archive_sha='a' * 64,
+                      official_arxiv=official_shared, tex_link_confirmation=tx) == (
+        None, 'alternative_in_pool_not_excluded')
+
+
+def test_nullable_ref_authors_and_authors_none_safe():
+    work = _m1(None, 'cited-work', TITLE, AUTHOR, DOI)
+    rival = _m1(ALT, 'record-a', 'Executive Summary Only', 'Grace Hopper', None)
+    official = dict(rival, title='Convergence Methods for Differentiable Optimization',
+                    source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    ref = dict(_pool(rival), ref_authors=None)
+    assert _candidate_from_official_pool_identity(ref, official, [rival], work, {}) is None
+    assert _publisher_link(dict(work, arxiv_ids=[], authors=None), ref, official) is False
+    confirmation = dict(archive_sha256='a' * 64, versions=[
+        dict(_entry(), authors=None, bibitems=[{'body': 'A. Lovelace, J. Comput. Phys. 531 (2025) 113922.'}]),
+    ])
+    assert journal_bibliography_coordinates(confirmation) is None
+    assert bibliography_signature(dict(title=TITLE, authors=None)) is None
+    assert bibliography_lead_signature(dict(title=TITLE, authors=None, year=2025)) is None
+    assert adjudicate(_entry(), [ref], [work, rival, dict(rival, s2_id='record-b')], {DOI: [work]},
+                      official_arxiv={ALT: official}) == (
+        None, 'candidate_archive_metadata_missing_or_conflicting')
+
+
+def test_candidate_correction_handles_patched_pool_duplicate_records_and_sha_selection():
+    work = _m1(None, 'cited-work', TITLE, AUTHOR, DOI)
+    conflated = _m1(ALT, 'conflated-s2', 'Executive Summary Only', AUTHOR, None)
+    official = dict(_m1(ALT, None, 'Quantum Phase Transitions in Ultracold Atomic Gases', 'Grace Hopper', None),
+                    source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64, year=2021)
+    patched_pool = dict(_pool(conflated), ref_title=official['title'], ref_authors=official['authors'])
+    result, _ = adjudicate(_entry(), [patched_pool], [work, conflated], {DOI: [work]},
+                           official_arxiv={ALT: official}, candidate_corrections={ALT: official})
+    assert result['status'] == 'NO_MATCH'
+
+    result_dup, _ = adjudicate(_entry(), [_pool(conflated)],
+                               [work, conflated, dict(conflated, s2_id='dup')], {DOI: [work]},
+                               official_arxiv={ALT: official}, candidate_corrections={ALT: official})
+    assert result_dup['status'] == 'NO_MATCH'
+    links = json.loads(result_dup['evidence'])['candidate_source_links']
+    assert links[0]['archive_record_count'] == 2
+
+    refs = [dict(_pool(conflated), arxiv_id=PID, ref_authors=[AUTHOR], ref_submission_date='2025-01-01')]
+    base_row = dict(arxiv_id=PID, ref_arxiv_id=ALT, expected_ref_title=conflated['title'],
+                    expected_ref_authors=[AUTHOR], ref_title=official['title'], ref_authors=official['authors'],
+                    source_url=official['source_url'])
+    selected = _select_reference_corrections([dict(base_row, response_sha256='b' * 64)], {PID}, refs, {ALT: official})
+    assert selected[PID][ALT] == official
+    assert _select_reference_corrections([dict(base_row, response_sha256='f' * 64)], {PID}, refs, {ALT: official}) == {}
+    with pytest.raises(ValueError, match='Candidate correction differs'):
+        _select_reference_corrections([dict(base_row, source_response_sha256='f' * 64)], {PID}, refs, {ALT: official})

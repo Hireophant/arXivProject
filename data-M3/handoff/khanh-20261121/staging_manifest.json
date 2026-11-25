@@ -2,19 +2,19 @@
   "artifacts": {
     "automatic-v3-review-manifest.json": {
       "bytes": 605,
-      "sha256": "ac91c4bba43dfdd11c3f1717f7d26440a936be68d186006e52f499a0d2434056"
+      "sha256": "9600d70fcef921475be9c4c54140ad08ce624c90f9e1caf9215fd56e78116196"
     },
     "automatic-v3-review.zip": {
-      "bytes": 5702618,
-      "sha256": "062d665375e8e889898b5b773f9faf20e4e932500ea0619fa6dec9998316112c"
+      "bytes": 5702723,
+      "sha256": "dead8b9f8c73672a7b7472caebf89804018dab3179061017382c22013ae5ed7e"
     },
     "automatic_labels.jsonl": {
-      "bytes": 79048746,
-      "sha256": "ce527ed959782ec49397fded88e6dda8a74be9eae00a1fc179019c3d240a1684"
+      "bytes": 79049328,
+      "sha256": "724256c1cd6d413bb2bf459b9c112e7312bbd76578cd9bbca1ab382f22fdac4c"
     },
     "combined_labels.jsonl": {
-      "bytes": 79200778,
-      "sha256": "f745a8353c73ba6c2e41a367240c6081e62801bdaaf02972b5cd2feb868f2d7c"
+      "bytes": 79201360,
+      "sha256": "0b34df9570e2b40d409fc05f6b1755cdcf5efc57e212ff03508ed7bd206a2d57"
     },
     "common_inventory.csv": {
       "bytes": 8151254,
@@ -197,12 +197,12 @@
       "sha256": "f40ab2c1ca2859e033e7fad41cf7fb4aa6f7a4e8d68f9632880152503ea70b08"
     },
     "pending_reviews.jsonl": {
-      "bytes": 52801637,
-      "sha256": "4f38c0827f5a30cd5369bab5d7eac81689ff16b26b9847c62180884b1138491e"
+      "bytes": 52801352,
+      "sha256": "2fc2bb1dac12f271292717a0b0236db50e21e1e4cd2d06aa51f92d44b1ebd9ee"
     },
     "review_inputs/archive_reviews.jsonl": {
-      "bytes": 23107931,
-      "sha256": "26be225a82b07d5fe54873e36b60dba9ed35d3f9cdfff7c23e5a8748ac041e01"
+      "bytes": 23108441,
+      "sha256": "2194e61cb7aea4c16cb1fc0439c930f72999907f873109db3621283420b78dec"
     },
     "review_inputs/automatic-v3-final-manifest.json": {
       "bytes": 1272,
@@ -222,7 +222,7 @@
     },
     "review_inputs/manifest.json": {
       "bytes": 2603,
-      "sha256": "d3565dcf20042aa9eb994b2a492d9b816eca3a6df032cdd182cb16ad26f8fe11"
+      "sha256": "ccf31c8a21854e3668e2a5d6982116d9b29a51d909377628ca5b84d4ac8907ee"
     },
     "review_inputs/original_reference_shards/Danh-acc01.parquet": {
       "bytes": 4605450,
@@ -257,8 +257,8 @@
       "sha256": "f343b3fb160ab95e479217ca9ea2e6ad2ac5400232c2b432263534898d752504"
     },
     "review_inputs/remaining.jsonl": {
-      "bytes": 52100099,
-      "sha256": "ae55f6e7f777b34f4a80206b0e03207359aa3cc111da13a1121bd6d40de73669"
+      "bytes": 52099411,
+      "sha256": "9f8238db22eff952dc2f326a8ec71895d19afaba060ef38b4221708af6315d60"
     },
     "review_inputs/source_recovery.jsonl": {
       "bytes": 1138727,

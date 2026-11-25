@@ -29,6 +29,23 @@ SELECTION_FILES = ('publications.csv', 'manual_entries.csv', 'selection_manifest
 REVIEW_STATUS = 'REVIEW_REQUIRED'
 
 
+def _pending_evidence(label, entries, partitions, queue):
+    key = _key(label)
+    if partitions[key[0]] != 'train' or not queue:
+        return None
+    if key in queue:
+        return queue[key]
+    entry = entries[key]
+    evidence = json.loads(label['evidence'])
+    return dict(
+        arxiv_id=label['arxiv_id'], citation_key=label['citation_key'],
+        reason=evidence['rule'], published_rule=evidence.get('published_rule'),
+        title=entry['title'], authors=entry['authors'],
+        doi=entry['doi'], url=entry['url'], year=entry['year'],
+        candidate_evidence=evidence,
+    )
+
+
 def _write_jsonl(path, rows):
     with path.open('w', encoding='utf-8', newline='\n') as stream:
         for row in rows:
@@ -289,7 +306,7 @@ def _build_staged_package(source, root, archive_name, manual_labels, queue):
     _write_jsonl(root / 'pending_reviews.jsonl', (
         dict(arxiv_id=label['arxiv_id'], citation_key=label['citation_key'],
              partition=partitions[label['arxiv_id']],
-             evidence=queue.get(_key(label)) if partitions[label['arxiv_id']] == 'train' else None)
+             evidence=_pending_evidence(label, entries, partitions, queue))
         for label in labels if label['status'] == 'PENDING'
     ))
     pred_path = root / 'data' / 'predictions' / 'part-00000.parquet'

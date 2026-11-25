@@ -145,6 +145,32 @@ def test_coverage_rejects_duplicate_prediction_or_label_keys():
         validate_prediction_coverage([row_a, row_b], [row_a, dict(row_a)], partitions)
 
 
+def test_pending_reviews_fallback_evidence_for_train_removed_match_and_heldout_null():
+    row = entry('removed')
+    entries = {(PID, 'removed'): row, (PID, 'queued'): entry('queued'), ('2606.10002', 'val_cite'): entry('val_cite', arxiv_id='2606.10002')}
+    partitions = {PID: 'train', '2606.10002': 'valid'}
+    queue = {(PID, 'queued'): {'reason': 'source_identity_missing'}}
+    removed_label = dict(
+        arxiv_id=PID, citation_key='removed', status='PENDING', groundtruth_arxiv_id=None,
+        evidence=json.dumps({'rule': 'review_removed_match', 'published_rule': 'exact_title_and_author',
+                             'runner_evidence': {'rule': 'no_match'}}),
+    )
+    queued_label = dict(arxiv_id=PID, citation_key='queued', status='PENDING', groundtruth_arxiv_id=None,
+                        evidence=json.dumps({'rule': 'review_weak_no_match'}))
+    valid_label = dict(arxiv_id='2606.10002', citation_key='val_cite', status='PENDING', groundtruth_arxiv_id=None,
+                       evidence=json.dumps({'rule': 'review_weak_no_match'}))
+
+    fallback = run_m3_export_v3._pending_evidence(removed_label, entries, partitions, queue)
+    assert fallback['reason'] == 'review_removed_match'
+    assert fallback['published_rule'] == 'exact_title_and_author'
+    assert fallback['title'] == row['title']
+    assert fallback['authors'] == row['authors']
+    assert fallback['candidate_evidence']['rule'] == 'review_removed_match'
+    assert run_m3_export_v3._pending_evidence(queued_label, entries, partitions, queue) == queue[(PID, 'queued')]
+    assert run_m3_export_v3._pending_evidence(valid_label, entries, partitions, queue) is None
+    assert run_m3_export_v3._pending_evidence(removed_label, entries, partitions, {}) is None
+
+
 def test_real_package_when_supplied():
     path = os.environ.get('M3_V3_REVIEW_PACKAGE')
     if not path:
