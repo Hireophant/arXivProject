@@ -1,6 +1,6 @@
 # M3.2 — Khánh chốt nhãn automatic
 
-Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và chốt nhãn automatic. Nguyên tự rà pool automatic để phát hiện và xử lý lỗi dữ liệu M1/M2, rồi bàn giao bản đã kiểm cho Khánh chạy lại nhãn. Khánh vẫn gửi danh sách lỗi M3 để hai bên đối chiếu theo key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
+Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic M3. Khánh tiếp quản đối chiếu và sửa dữ liệu M1/M2, ghi bằng chứng theo từng key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Phân công M1/M2 ban đầu](nguyen_task_2211.md)
 
 ## Gói v3 đã đối chiếu nguồn
 
