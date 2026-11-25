@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import pyarrow.parquet as pq
 
 from scripts.prepare_m3_train_rule_review import write_json
-from scripts.reconcile_m3_v3_m1 import _authors, _title
+from scripts.reconcile_m3_v3_m1 import _authors, _registered_metadata, _title
 from scripts.review_m3_v3_train import _key, _read_jsonl
 from src.matching.cleaning import _cited_ids
 from src.matching.contracts import normalize_arxiv_id
@@ -53,7 +53,8 @@ def _download_batch(url):
             delay = max(delay * 2, int(retry_after) if retry_after.isdigit() else 0)
 
 
-def run(package, remaining, directory, *, candidate_metadata=False, all_blocking_candidates=False):
+def run(package, remaining, directory, *, candidate_metadata=False, all_blocking_candidates=False,
+        known_metadata=()):
     directory.mkdir(exist_ok=True, parents=True)
     queue = _read_jsonl(remaining)
     if candidate_metadata or all_blocking_candidates:
@@ -67,6 +68,13 @@ def run(package, remaining, directory, *, candidate_metadata=False, all_blocking
                 ids.add(candidate)
             if all_blocking_candidates:
                 ids.update((detail.get('identified_work') or {}).get('arxiv_ids', []))
+                for alternative in detail.get('alternatives', []):
+                    other = alternative.get('ref_arxiv_id') or (alternative.get('staged_candidate') or {}).get('ref_arxiv_id')
+                    if other:
+                        ids.add(other)
+                cited = _cited_ids(item)
+                if len(cited) == 1:
+                    ids.add(cited[0])
     else:
         target_ids = sorted({pid for pid, _ in queue})
         entries = pq.read_table(package / 'data/bibtex', filters=[('arxiv_id', 'in', target_ids)]).to_pylist()
@@ -77,7 +85,9 @@ def run(package, remaining, directory, *, candidate_metadata=False, all_blocking
                 cited = _cited_ids(entry)
                 if len(cited) == 1:
                     ids.add(cited[0])
-    ids = sorted(ids)
+    known = {identifier for path in known_metadata for identifier in _registered_metadata(path)}
+    cached = len(ids & known)
+    ids = sorted(ids - known)
     records = {}
     fetched = []
     for start in range(0, len(ids), 50):
@@ -99,6 +109,7 @@ def run(package, remaining, directory, *, candidate_metadata=False, all_blocking
         fetched.append(dict(path=path.name, url=url, sha256=sha256(body).hexdigest(), records=len(batch_records)))
     write_json(directory / 'arxiv_metadata.json', records)
     write_json(directory / 'manifest.json', dict(requested=len(ids), retrieved=len(records), responses=fetched,
+                                                 already_registered=cached,
                                                  metadata_sha256=sha256((directory / 'arxiv_metadata.json').read_bytes()).hexdigest()))
     print(f'Retrieved official arXiv metadata for {len(records)}/{len(ids)} public IDs', flush=True)
 
@@ -110,6 +121,7 @@ if __name__ == '__main__':
     candidate_mode = parser.add_mutually_exclusive_group()
     candidate_mode.add_argument('--candidate-metadata', action='store_true')
     candidate_mode.add_argument('--all-blocking-candidates', action='store_true')
+    parser.add_argument('--known-metadata', type=Path, action='append', default=[])
     args = parser.parse_args()
     run(args.package, args.remaining, args.directory, candidate_metadata=args.candidate_metadata,
-        all_blocking_candidates=args.all_blocking_candidates)
+        all_blocking_candidates=args.all_blocking_candidates, known_metadata=args.known_metadata)

@@ -17,6 +17,7 @@ import pyarrow.parquet as pq
 
 from scripts.prepare_m3_train_rule_review import write_json
 from scripts.review_m3_v3_train import _index, _key, _load_overlays, _read_jsonl
+from scripts.run_m3_export_v3 import _correct_references
 from src.m2.bib import latex_to_text
 from src.matching.cleaning import _author_key, _cited_ids, _text
 from src.matching.contracts import normalize_arxiv_id
@@ -202,6 +203,34 @@ def bibliography_signature(entry):
     return json.dumps([_title(entry['title']), sorted(names)], ensure_ascii=False)
 
 
+def bibliography_lead_signature(entry):
+    title = _title(entry['title'])
+    lead = _name_initials(tuple(entry['authors'][:1]))
+    year = entry.get('year')
+    if len(title.split()) >= 5 and lead and type(year) is int:
+        return json.dumps([title, sorted(lead), year], ensure_ascii=False)
+    return None
+
+
+def _bibliographic_deposit(entry, work, confirmation, archive_sha, registry):
+    if work['doi'] or work['arxiv_ids'] or any(_citation_identifiers(entry)):
+        return None
+    signature = bibliography_lead_signature(entry)
+    deposit = registry.get(signature)
+    if not deposit or bibliography_lead_signature(work) != signature:
+        return None
+    pinned = _work_from_tex(entry, confirmation, archive_sha)
+    if not pinned or bibliography_lead_signature(deposit) != signature:
+        return None
+    if any(version['year'] != entry['year'] for version in confirmation['versions']):
+        return None
+    authors = _name_initials(tuple(entry['authors']))
+    if not authors or not authors <= _name_initials(tuple(deposit['authors'])):
+        return None
+    return dict(work, doi=deposit['doi'], publisher_source_url=deposit['source_url'],
+                publisher_response_sha256=deposit['response_sha256'])
+
+
 def _work_from_registry(entry, official_arxiv, official_dois, tex_confirmation=None, archive_sha=None):
     cited = set(_cited_ids(entry))
     doi_values = {_doi(entry['doi']), _doi(entry['url'])} - {None}
@@ -279,17 +308,22 @@ def _arxiv_work_from_tex_link(entry, confirmation, archive_sha, official_arxiv):
     except ValueError:
         # Keep the citation pending if either source has unparseable LaTeX.
         return None
-    if len(title.split()) < 4 or not names:
+    if not title or not names:
         return None
+    short_title = len(title.split()) < 4
+    lead = _name_initials(tuple(work['authors'][:1]))
     permitted_dois = {_doi(work['doi']), f'10.48550/arxiv.{ids[0]}'}
     for row, raw_title, raw_authors in sources:
         if _cited_ids(row) != ids:
             return None
         dois = {_doi(row['doi']), _doi(row['url'])} - {None}
-        if ((raw_title and raw_title != title) or (raw_authors and not raw_authors & names)
+        identifier_in_title = _id(row['title']) == ids[0]
+        if (short_title or identifier_in_title) and (not lead or _name_initials(tuple(row['authors'][:1])) != lead):
+            return None
+        if ((raw_title and raw_title != title and not identifier_in_title) or (raw_authors and not raw_authors & names)
                 or dois - permitted_dois):
             return None
-    return dict(work, archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
+    return dict(work, short_title_verified=short_title, archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
                 occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
 
 
@@ -361,6 +395,23 @@ def _fill_candidate_metadata(candidate, official, identifier, publisher=None):
     if people and len(title.split()) >= 3:
         return candidate
     return dict(candidate, title=official['title'], authors=official['authors'],
+                author_source=official['source_url'], response_sha256=official['response_sha256'])
+
+
+def _correct_candidate_metadata(archived, correction, official, publisher_articles):
+    if not official or official['arxiv_ids'] != correction['arxiv_ids']:
+        raise ValueError('Candidate correction needs the official arXiv record')
+    if (official['response_sha256'] != correction['response_sha256']
+            or correction['title'] != official['title'] or correction['authors'] != official['authors']):
+        raise ValueError('Candidate correction differs from the pinned arXiv response')
+    # Discard the legacy DOI on a corrected identity unless the deposit confirms this work.
+    doi = _doi(official['doi'])
+    deposit = publisher_articles.get(doi)
+    lead = _name_initials(tuple(official['authors'][:1]))
+    if not (deposit and lead and _title(deposit['title']) == _title(official['title'])
+            and lead == _name_initials(tuple(deposit['authors'][:1]))):
+        doi = None
+    return dict(archived, title=official['title'], authors=official['authors'], doi=doi,
                 author_source=official['source_url'], response_sha256=official['response_sha256'])
 
 
@@ -437,7 +488,19 @@ def _separate_bibliography_entry(entry, work, rival, bibliography, official_arxi
     return None
 
 
-def _distinct_arxiv_records(work, rival, registry):
+def _distinct_author_roles(left, right):
+    left_surnames, right_surnames = _authors(left), _authors(right)
+    if not left_surnames or not right_surnames:
+        return False
+    if not left_surnames & right_surnames:
+        return True
+    left_names, right_names = _name_initials(tuple(left)), _name_initials(tuple(right))
+    left_lead, right_lead = _name_initials(tuple(left[:1])), _name_initials(tuple(right[:1]))
+    return bool(left_names and right_names and left_lead and right_lead
+                and not (left_lead & right_names or right_lead & left_names))
+
+
+def _distinct_arxiv_records(work, rival, registry, publisher_articles=None):
     if len(work['arxiv_ids']) != 1 or len(rival['arxiv_ids']) != 1:
         return None
     left_id, right_id = work['arxiv_ids'][0], rival['arxiv_ids'][0]
@@ -448,20 +511,24 @@ def _distinct_arxiv_records(work, rival, registry):
     right_dois = {_doi(right['doi']), rival['doi']} - {None}
     if left_dois & right_dois or not _separate_title_words(left['title'], right['title']):
         return None
+    for dois, other_dois, other_id in ((left_dois, right_dois, right_id), (right_dois, left_dois, left_id)):
+        for doi in dois:
+            deposit = (publisher_articles or {}).get(doi)
+            if deposit and (other_id in deposit['arxiv_ids'] or other_dois & set(deposit['related_dois'])):
+                return None
     for archived, official in ((work, left), (rival, right)):
         lead = _name_initials(tuple(official['authors'][:1]))
         if (archived['arxiv_ids'] != official['arxiv_ids']
                 or _title(archived['title']) != _title(official['title'])
                 or not lead or lead != _name_initials(tuple(archived['authors'][:1]))):
             return None
-    left_authors, right_authors = _authors(left['authors']), _authors(right['authors'])
-    if not left_authors or not right_authors or left_authors & right_authors:
+    if not _distinct_author_roles(left['authors'], right['authors']):
         return None
     return [dict(arxiv_id=record['arxiv_ids'][0], url=record['source_url'],
                  response_sha256=record['response_sha256']) for record in (left, right)]
 
 
-def _distinct_published_articles(work, rival, registry, official_rival):
+def _distinct_published_articles(work, rival, registry, official_rival, official_work=None):
     left, right = registry.get(work['doi']), registry.get(rival['doi'])
     if not left or not right or left['doi'] == right['doi']:
         return None
@@ -487,13 +554,28 @@ def _distinct_published_articles(work, rival, registry, official_rival):
         return None
     left_lead = _authors(left['authors'][:1])
     right_lead = _authors(right['authors'][:1])
-    if (not left_lead or not right_lead
-            or not _separate_title_words(left['title'], right['title'])
-            or left_lead.intersection(_authors(right['authors']))
-            or right_lead.intersection(_authors(left['authors']))):
+    if not left_lead or not right_lead or not _separate_title_words(left['title'], right['title']):
         return None
-    return [dict(doi=record['doi'], url=record['source_url'], response_sha256=record['response_sha256'])
-            for record in (left, right)]
+    evidence = [dict(doi=record['doi'], url=record['source_url'], response_sha256=record['response_sha256'])
+                for record in (left, right)]
+    if not (left_lead & _authors(right['authors']) or right_lead & _authors(left['authors'])):
+        return evidence
+    # Shared authors need two independently corroborated article/preprint pairs.
+    if not official_work or not official_rival:
+        return None
+    for archived, published, official, proof in (
+            (work, left, official_work, evidence[0]), (rival, right, official_rival, evidence[1])):
+        ids = archived['arxiv_ids']
+        if (len(ids) != 1 or ids != official['arxiv_ids']
+                or _doi(official['doi']) != published['doi']
+                or _title(official['title']) != _title(published['title'])
+                or not _authors(official['authors']) & _authors(published['authors'])):
+            return None
+        proof['arxiv'] = dict(arxiv_id=ids[0], url=official['source_url'],
+                              response_sha256=official['response_sha256'])
+    if work['arxiv_ids'] == rival['arxiv_ids']:
+        return None
+    return evidence
 
 
 def _distinct_publisher_and_arxiv(work, rival, publisher, official_rival):
@@ -516,8 +598,7 @@ def _distinct_publisher_and_arxiv(work, rival, publisher, official_rival):
             if (not lead or lead != _name_initials(tuple(archived['authors'][:1]))
                     or _title(primary['title']) != _title(archived['title'])):
                 return None
-        work_authors, rival_authors = _authors(publisher['authors']), _authors(official_rival['authors'])
-        if (not work_authors or not rival_authors or work_authors & rival_authors
+        if (not _distinct_author_roles(publisher['authors'], official_rival['authors'])
                 or not _separate_title_words(publisher['title'], official_rival['title'])):
             return None
     except ValueError:
@@ -531,7 +612,8 @@ def _distinct_publisher_and_arxiv(work, rival, publisher, official_rival):
 def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None,
                tex_confirmation=None, archive_sha=None, official_arxiv=None, official_dois=None,
                blocked_candidate=None, bibliographic_metadata=None, publisher_articles=None,
-               tex_link_confirmation=None, bibliography=None):
+               tex_link_confirmation=None, bibliography=None, candidate_corrections=None,
+               abbreviated_bibliography=None, collect_all_blockers=False):
     work, method = _find_work(entry, own_records, by_doi, by_title or {}, by_arxiv or {})
     if not work:
         certified, official_method = _work_from_registry(
@@ -546,7 +628,9 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                 and len(publisher['arxiv_ids']) <= 1
                 and bibliography_signature(publisher) == signature):
             work, method = publisher, 'publisher_bibliographic_identity'
-    if not work and method == 'source_identity_missing':
+    if not work and method in {
+            'source_identity_missing', 'citation_text_does_not_corroborate_archive', 'incomplete_archived_work',
+    }:
         work = _arxiv_work_from_tex_link(entry, tex_link_confirmation, archive_sha, official_arxiv or {})
         if work:
             method = 'pinned_tex_and_official_arxiv_identifier'
@@ -554,13 +638,19 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
         work = _work_from_bibliography_coordinates(entry, tex_link_confirmation, archive_sha, publisher_articles)
         if work:
             method = 'pinned_tex_and_publisher_coordinates'
-    if not work and method == 'source_identity_missing':
+    if not work and (method == 'source_identity_missing' or (
+            method == 'citation_text_does_not_corroborate_archive'
+            and _citation_identifiers(entry) == (set(), set()))):
         work = _work_from_tex(entry, tex_confirmation, archive_sha)
         if work:
             method = 'confirmed_tex_citation_and_verified_pool_exclusion'
     if not work:
         return None, method
+    if abbreviated_bibliography:
+        work = _bibliographic_deposit(entry, work, tex_confirmation, archive_sha,
+                                      abbreviated_bibliography) or work
     pool_by_id = {r['ref_arxiv_id']: r for r in pool}
+    corrections = candidate_corrections or {}
     in_pool = sorted(set(work['arxiv_ids']).intersection(pool_by_id))
     archived_by_id = defaultdict(list)
     if not in_pool:
@@ -572,6 +662,9 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
     candidate_source_links = []
     if not work['arxiv_ids']:
         for identifier, candidate in pool_by_id.items():
+            if identifier in corrections:
+                corrected = corrections[identifier]
+                candidate = dict(candidate, ref_title=corrected['title'], ref_authors=corrected['authors'])
             records = archived_by_id[identifier]
             if (work['s2_id'] and len(records) == 1
                     and records[0]['s2_id'] == work['s2_id'] == candidate['ref_s2_id']
@@ -587,6 +680,10 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
         return None, 'multiple_registered_ids_in_pool'
     if in_pool:
         candidate = pool_by_id[in_pool[0]]
+        if corrected := corrections.get(in_pool[0]):
+            candidate = dict(candidate, ref_title=corrected['title'], ref_authors=corrected['authors'])
+            candidate_source_links.append(dict(ref_arxiv_id=in_pool[0], url=corrected['source_url'],
+                                               response_sha256=corrected['response_sha256']))
         if in_pool[0] in publisher_links:
             candidate_identity = True
         elif work['s2_id']:
@@ -597,16 +694,22 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
             return None, 'archived_identity_and_candidate_metadata_conflict'
         result = dict(status='MATCH', groundtruth_arxiv_id=in_pool[0])
     else:
+        blockers = []
         for identifier, candidate in pool_by_id.items():
             records = archived_by_id[identifier]
             if (len(records) != 1 or records[0]['s2_id'] != candidate['ref_s2_id']
                     or _title(records[0]['title']) != _title(candidate['ref_title'])):
-                if blocked_candidate is not None:
-                    blocked_candidate.update(identified_work=work, staged_candidate=candidate, archive_records=records)
-                return None, 'candidate_archive_metadata_missing_or_conflicting'
+                blockers.append(('candidate_archive_metadata_missing_or_conflicting',
+                                 dict(staged_candidate=candidate, archive_records=records)))
+                if not collect_all_blockers:
+                    break
+                continue
             official_rival = (official_arxiv or {}).get(identifier)
-            deposit = (publisher_articles or {}).get(records[0]['doi'])
-            rival = _fill_candidate_metadata(records[0], official_rival, identifier, deposit)
+            if corrected := corrections.get(identifier):
+                rival = _correct_candidate_metadata(records[0], corrected, official_rival, publisher_articles or {})
+            else:
+                deposit = (publisher_articles or {}).get(records[0]['doi'])
+                rival = _fill_candidate_metadata(records[0], official_rival, identifier, deposit)
             if rival.get('author_source'):
                 source_link = dict(ref_arxiv_id=identifier, url=rival['author_source'],
                                    response_sha256=rival['response_sha256'])
@@ -617,11 +720,14 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
             if (rival['s2_id'] == work['s2_id'] or (work['doi'] and rival['doi'] == work['doi'])
                     or not _different_work(work, rival)):
                 if rival['s2_id'] != work['s2_id']:
-                    if official_arxiv and (arxiv_links := _distinct_arxiv_records(work, rival, official_arxiv)):
+                    if official_arxiv and (arxiv_links := _distinct_arxiv_records(
+                            work, rival, official_arxiv, publisher_articles)):
                         candidate_source_links.append(dict(ref_arxiv_id=identifier, independent_arxiv=arxiv_links))
                         continue
+                    work_ids = work['arxiv_ids']
+                    official_work = (official_arxiv or {}).get(work_ids[0]) if len(work_ids) == 1 else None
                     if publisher_articles and (articles := _distinct_published_articles(
-                            work, rival, publisher_articles, official_rival)):
+                            work, rival, publisher_articles, official_rival, official_work)):
                         candidate_source_links.append(dict(ref_arxiv_id=identifier, independent_articles=articles))
                         continue
                     if publisher_articles and (mixed := _distinct_publisher_and_arxiv(
@@ -632,15 +738,21 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                             entry, work, rival, bibliography, official_arxiv or {}, official_dois or {})):
                         candidate_source_links.append(dict(ref_arxiv_id=identifier, separate_bibliography_entry=sibling))
                         continue
-                if blocked_candidate is not None:
-                    tokens, grams = _title_parts(_title(work['title']))
-                    other_tokens, other_grams = _title_parts(_title(rival['title']))
-                    blocked_candidate.update(
-                        identified_work=work, candidate=rival, ref_arxiv_id=identifier,
-                        title_token_overlap=_jaccard(tokens, other_tokens), title_trigram_overlap=_jaccard(grams, other_grams),
-                        shared_author_surnames=sorted(_authors(work['authors']).intersection(_authors(rival['authors']))),
-                    )
-                return None, 'alternative_in_pool_not_excluded'
+                tokens, grams = _title_parts(_title(work['title']))
+                other_tokens, other_grams = _title_parts(_title(rival['title']))
+                detail = dict(candidate=rival, ref_arxiv_id=identifier, title_token_overlap=_jaccard(tokens, other_tokens),
+                              title_trigram_overlap=_jaccard(grams, other_grams),
+                              shared_author_surnames=sorted(_authors(work['authors']) & _authors(rival['authors'])))
+                blockers.append(('alternative_in_pool_not_excluded', detail))
+                if not collect_all_blockers:
+                    break
+        if blockers:
+            reason, detail = blockers[0]
+            if blocked_candidate is not None:
+                blocked_candidate.update(identified_work=work, **detail)
+                if collect_all_blockers:
+                    blocked_candidate['alternatives'] = [dict(item, reason=kind) for kind, item in blockers]
+            return None, reason
         result = dict(status='NO_MATCH', groundtruth_arxiv_id=None)
     result.update(arxiv_id=entry['arxiv_id'], citation_key=entry['citation_key'],
                   reviewer='OpenAI Codex (M1 archive reconciliation)',
@@ -731,7 +843,8 @@ def _tex_source_rows(path):
 def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_audit=False,
         tex_confirmations=None, arxiv_metadata=None, doi_metadata=None, arxiv_candidate_metadata=(),
         bibliographic_metadata=None, candidate_doi_metadata=(), tex_identifier_confirmations=(),
-        use_linked_bibliography=False):
+        use_linked_bibliography=False, reference_corrections=None, abbreviated_bibliographic_metadata=None,
+        collect_all_blockers=False):
     if output.exists():
         raise FileExistsError(output)
     accounts = _archive_path(accounts)
@@ -772,7 +885,8 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
     if entries.keys() != pending.keys():
         raise ValueError('Pending labels differ from citation registry')
     pools = defaultdict(list)
-    for ref in pq.read_table(package / 'data' / 'references', filters=filters).to_pylist():
+    references = pq.read_table(package / 'data' / 'references', filters=filters).to_pylist()
+    for ref in references:
         pools[ref['arxiv_id']].append(ref)
 
     records_by_pub, by_doi = {}, defaultdict(list)
@@ -818,11 +932,28 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
     official_arxiv = _registered_metadata(arxiv_metadata)
     for path in arxiv_candidate_metadata:
         official_arxiv.update(_registered_metadata(path))
+    corrections = defaultdict(dict)
+    if reference_corrections:
+        rows = [json.loads(line) for line in reference_corrections.read_text(encoding='utf-8').splitlines() if line.strip()]
+        selected = [row for row in rows if row['arxiv_id'] in targets and row.get('source_response_sha256')]
+        validated = _correct_references(references, selected)
+        for row in selected:
+            pid, identifier = row['arxiv_id'], row['ref_arxiv_id']
+            candidate = validated[pid, identifier]
+            official = official_arxiv.get(identifier)
+            if (not official or official['source_url'] != row['source_url']
+                    or official['response_sha256'] != row['source_response_sha256']
+                    or official['title'] != candidate['ref_title'] or official['authors'] != candidate['ref_authors']):
+                raise ValueError(f'Candidate correction differs from the official record: {(pid, identifier)!r}')
+            corrections[pid][identifier] = official
     official_dois = _registered_metadata(doi_metadata)
     official_bibliography = _registered_metadata(bibliographic_metadata)
+    abbreviated_bibliography = _registered_metadata(abbreviated_bibliographic_metadata)
     publisher_articles = {}
     for path in candidate_doi_metadata:
         publisher_articles.update(_registered_metadata(path))
+    for deposit in abbreviated_bibliography.values():
+        publisher_articles.setdefault(deposit['doi'], deposit)
     tex_links = {}
     for path in tex_identifier_confirmations:
         tex_links.update(_tex_source_rows(path))
@@ -850,6 +981,9 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                         bibliographic_metadata=official_bibliography, publisher_articles=publisher_articles,
                         tex_link_confirmation=tex_links.get(key),
                         bibliography=bibliographies.get(pid),
+                        candidate_corrections=corrections.get(pid),
+                        abbreviated_bibliography=abbreviated_bibliography,
+                        collect_all_blockers=collect_all_blockers,
                     )
                 if decision:
                     counts[f"{decision['status']} / {route}"] += 1
@@ -867,7 +1001,8 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                     queue.write(json.dumps(dict(arxiv_id=pid, citation_key=key[1], owner=inventory[pid]['owner'],
                                                 account=inventory[pid]['account'], reason=route,
                                                 title=entry['title'], authors=entry['authors'], doi=entry['doi'],
-                                                url=entry['url'], candidate_evidence=candidate_evidence or None),
+                                                url=entry['url'], year=entry['year'],
+                                                candidate_evidence=candidate_evidence or None),
                                            ensure_ascii=False) + '\n')
         if manual_audit:
             write_json(stage / 'manual_train_disagreements.json', disagreements)
@@ -880,9 +1015,11 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                    m2_overlay_rows=len(overlays), tex_confirmation_rows=len(confirmations),
                    official_arxiv_records=len(official_arxiv), official_doi_records=len(official_dois),
                    official_bibliographic_records=len(official_bibliography),
+                   abbreviated_bibliographic_records=len(abbreviated_bibliography),
                    publisher_article_records=len(publisher_articles),
                    tex_identifier_confirmation_rows=len(tex_links),
                    linked_bibliographies=len(bibliographies),
+                   reference_correction_rows=sum(map(len, corrections.values())),
                    files_sha256={path.name: compute_content_sha256(path) for path in stage.iterdir()}))
         stage.rename(output)
     print(f'Reconciled {sum(counts.values())} of {len(pending)} {pool} train keys; {sum(unresolved.values())} remain')
@@ -897,10 +1034,13 @@ if __name__ == '__main__':
     parser.add_argument('--tex-confirmations', type=Path)
     parser.add_argument('--tex-identifier-confirmations', type=Path, action='append', default=[])
     parser.add_argument('--use-linked-bibliography', action='store_true')
+    parser.add_argument('--collect-all-blockers', action='store_true')
+    parser.add_argument('--reference-corrections', type=Path)
     parser.add_argument('--arxiv-metadata', type=Path)
     parser.add_argument('--arxiv-candidate-metadata', type=Path, action='append', default=[])
     parser.add_argument('--doi-metadata', type=Path)
     parser.add_argument('--bibliographic-metadata', type=Path)
+    parser.add_argument('--abbreviated-bibliographic-metadata', type=Path)
     parser.add_argument('--candidate-doi-metadata', type=Path, action='append', default=[])
     parser.add_argument('--m2-overlays', type=Path, nargs='*', default=[])
     args = parser.parse_args()
@@ -909,4 +1049,6 @@ if __name__ == '__main__':
         arxiv_metadata=args.arxiv_metadata, doi_metadata=args.doi_metadata,
         arxiv_candidate_metadata=args.arxiv_candidate_metadata, bibliographic_metadata=args.bibliographic_metadata,
         candidate_doi_metadata=args.candidate_doi_metadata, tex_identifier_confirmations=args.tex_identifier_confirmations,
-        use_linked_bibliography=args.use_linked_bibliography)
+        use_linked_bibliography=args.use_linked_bibliography, reference_corrections=args.reference_corrections,
+        abbreviated_bibliographic_metadata=args.abbreviated_bibliographic_metadata,
+        collect_all_blockers=args.collect_all_blockers)

@@ -12,7 +12,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from scripts.prepare_m3_train_rule_review import write_json
-from scripts.reconcile_m3_v3_m1 import _doi, _id, _title, bibliography_signature
+from scripts.reconcile_m3_v3_m1 import (
+    _doi, _id, _registered_metadata, _title, bibliography_lead_signature, bibliography_signature,
+)
 from src.matching.cleaning import _cited_ids
 from scripts.review_m3_v3_train import _read_jsonl
 
@@ -48,17 +50,21 @@ def _record(work):
                 volume=work.get('volume'), page=work.get('page'), article_number=work.get('article-number'))
 
 
-def run(queue, directory, *, candidate_dois=False):
+def run(queue, directory, *, candidate_dois=False, known_metadata=()):
     directory.mkdir(exist_ok=True, parents=True)
     rows = _read_jsonl(queue)
     if candidate_dois:
-        works = (work for row in rows.values() for field in ('identified_work', 'candidate')
-                 if (work := (row.get('candidate_evidence') or {}).get(field)))
-        dois = sorted({value for work in works if (value := _doi(work.get('doi'))) and ',' not in value
-                       and not value.startswith('10.48550/arxiv.')})
+        details = (row.get('candidate_evidence') or {} for row in rows.values())
+        works = (work for detail in details for item in [detail, *detail.get('alternatives', [])]
+                 for field in ('identified_work', 'candidate') if (work := item.get(field)))
+        dois = {value for work in works if (value := _doi(work.get('doi'))) and ',' not in value
+                and not value.startswith('10.48550/arxiv.')}
     else:
-        dois = sorted({value for row in rows.values() for field in ('doi', 'url')
-                       if (value := _doi(row[field])) and ',' not in value})
+        dois = {value for row in rows.values() for field in ('doi', 'url')
+                if (value := _doi(row[field])) and ',' not in value}
+    known = {doi for path in known_metadata for doi in _registered_metadata(path)}
+    cached = len(dois & known)
+    dois = sorted(dois - known)
     records = {}
     inventory = []
     rejected = []
@@ -94,20 +100,23 @@ def run(queue, directory, *, candidate_dois=False):
         inventory.append(dict(path=path.name, url=url, sha256=digest, records=len(items)))
     write_json(directory / 'crossref_metadata.json', records)
     write_json(directory / 'manifest.json', dict(requested=len(dois), retrieved=len(records), responses=inventory,
+                                                 already_registered=cached,
                                                  rejected=rejected, metadata_sha256=sha256((directory / 'crossref_metadata.json').read_bytes()).hexdigest()))
     print(f'Retrieved Crossref metadata for {len(records)}/{len(dois)} registered DOI strings', flush=True)
 
 
-def run_bibliographic_search(queue, directory, limit):
+def run_bibliographic_search(queue, directory, limit, *, abbreviated_authors=False):
     directory.mkdir(exist_ok=True, parents=True)
     rows = _read_jsonl(queue)
     candidates = {}
     occurrences = Counter()
+    reason = 'alternative_in_pool_not_excluded' if abbreviated_authors else 'source_identity_missing'
+    signature = bibliography_lead_signature if abbreviated_authors else bibliography_signature
     for row in rows.values():
-        if (row['reason'] != 'source_identity_missing' or _doi(row['doi']) or _doi(row['url'])
+        if (row['reason'] != reason or _doi(row['doi']) or _doi(row['url'])
                 or _cited_ids(row) or len(_title(row['title']).split()) < 4):
             continue
-        key = bibliography_signature(row)
+        key = signature(row)
         if key is None:
             continue
         candidates[key] = row
@@ -116,8 +125,12 @@ def run_bibliographic_search(queue, directory, limit):
     records, inventory = {}, []
     for key in ordered:
         row = candidates[key]
-        query = urlencode({'query.bibliographic': ' '.join((row['title'], *row['authors'][:3])),
-                           'rows': 5, 'select': PUBLISHER_FIELDS})
+        terms = [row['title'], *row['authors'][:3]]
+        if abbreviated_authors:
+            terms = [row['title'], row['authors'][0], str(row['year'])]
+        query = urlencode({'query.bibliographic': ' '.join(terms),
+                           'rows': 10 if abbreviated_authors else 5,
+                           'select': ARTICLE_FIELDS if abbreviated_authors else PUBLISHER_FIELDS})
         url = f'https://api.crossref.org/works?{query}'
         path = directory / f'{sha256(url.encode()).hexdigest()}.json'
         if path.exists():
@@ -131,7 +144,7 @@ def run_bibliographic_search(queue, directory, limit):
         matching = {}
         for result in json.loads(content)['message']['items']:
             work = _record(result)
-            if work['doi'] and bibliography_signature(work) == key:
+            if work['doi'] and signature(work) == key:
                 matching[work['doi']] = work
         if len(matching) == 1:
             records[key] = dict(next(iter(matching.values())), api_query=url, response_sha256=digest)
@@ -150,8 +163,15 @@ if __name__ == '__main__':
     lookup = parser.add_mutually_exclusive_group()
     lookup.add_argument('--bibliographic-limit', type=int)
     lookup.add_argument('--candidate-dois', action='store_true')
+    parser.add_argument('--abbreviated-authors', action='store_true')
+    parser.add_argument('--known-metadata', type=Path, action='append', default=[])
     args = parser.parse_args()
     if args.bibliographic_limit:
-        run_bibliographic_search(args.queue, args.directory, args.bibliographic_limit)
+        if args.known_metadata:
+            parser.error('--known-metadata expects exact DOI lookup')
+        run_bibliographic_search(args.queue, args.directory, args.bibliographic_limit,
+                                 abbreviated_authors=args.abbreviated_authors)
     else:
-        run(args.queue, args.directory, candidate_dois=args.candidate_dois)
+        if args.abbreviated_authors:
+            parser.error('--abbreviated-authors requires --bibliographic-limit')
+        run(args.queue, args.directory, candidate_dois=args.candidate_dois, known_metadata=args.known_metadata)

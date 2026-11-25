@@ -4,7 +4,9 @@ import json
 import pytest
 
 from scripts.fetch_m3_doi_evidence import _record as crossref_record
-from scripts.reconcile_m3_v3_m1 import _record, _registered_metadata, adjudicate, bibliography_signature
+from scripts.reconcile_m3_v3_m1 import (
+    _record, _registered_metadata, adjudicate, bibliography_lead_signature, bibliography_signature,
+)
 from scripts.recover_m3_v3_m2_bibtex import _recover
 from scripts.run_m3_export_v3 import _correct_references
 from src.matching.inputs import compute_content_sha256
@@ -349,4 +351,139 @@ def test_publisher_coordinates_must_confirm_pinned_aps_citation():
     proof = json.loads(result['evidence'])['identified_work']
     assert proof['source_publication'] == arxiv_id and proof['bibliography_coordinates']['page'] == '1825'
     result, _ = adjudicate(*args, **options, publisher_articles={doi: dict(publisher, volume='45')})
+    assert result is None
+
+
+def test_shared_authors_need_both_journal_preprint_pairs():
+    first_title = 'Finite element solutions of nonlinear diffusion with adaptive mesh interpolation'
+    second_title = 'Topology preserving numerical integration of partial differential equations'
+    second_doi = '10.1234/topology'
+    work = _m1(TARGET, 'source', first_title, AUTHOR, DOI)
+    rival = _m1(ALT, 'rival', second_title, AUTHOR, second_doi)
+    entry = _entry(title=first_title)
+    verified = dict(publication_type='journal-article', is_update=False, journal_issns=['0000-1234'],
+                    volume='10', article_number=None, related_dois=[], response_sha256='c' * 64)
+    published = {item['doi']: dict(item, **verified, page=page,
+                                   source_url=f'https://api.crossref.org/works/{item["doi"]}')
+                 for item, page in ((work, '10'), (rival, '40'))}
+    arxiv = {identifier: dict(item, source_url=f'https://arxiv.org/abs/{identifier}', response_sha256='b' * 64)
+             for identifier, item in ((TARGET, work), (ALT, rival))}
+    args = (entry, [_pool(rival)], [work, rival], {DOI: [work]})
+    result, _ = adjudicate(*args, official_arxiv={ALT: arxiv[ALT]}, publisher_articles=published)
+    assert result is None
+    result, _ = adjudicate(*args, official_arxiv=arxiv, publisher_articles=published)
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['candidate_source_links'][0]['independent_articles']
+    assert [row['arxiv']['arxiv_id'] for row in proof] == [TARGET, ALT]
+    published[DOI]['related_dois'] = [second_doi]
+    result, _ = adjudicate(*args, official_arxiv=arxiv, publisher_articles=published)
+    assert result is None
+
+
+def test_pinned_bibliography_identifies_citation_after_archived_title_collision():
+    entry = _entry(title='Nonlinear study of dust near a rotating star', doi=None, year=2024)
+    collision = _m1(None, 'title-collision', entry['title'], 'Grace Hopper', None)
+    rival = _m1(ALT, 'another-work', 'Discrete spectral graph theory', 'Alan Turing', None)
+    confirmation = dict(reason='source_confirmed', archive_sha256='a' * 64,
+                        versions=[dict(entry, version='v1', root='references.bib')])
+    args = (entry, [_pool(rival)], [collision, rival], {})
+    result, _ = adjudicate(*args)
+    assert result is None
+    result, route = adjudicate(*args, tex_confirmation=confirmation, archive_sha='a' * 64)
+    assert result['status'] == 'NO_MATCH' and route == 'confirmed_tex_citation_and_verified_pool_exclusion'
+    actual_rival = _m1(ALT, 'potential-match', entry['title'], AUTHOR, None)
+    result, _ = adjudicate(entry, [_pool(actual_rival)], [collision, actual_rival], {},
+                           tex_confirmation=confirmation, archive_sha='a' * 64)
+    assert result is None
+
+
+def test_scoped_candidate_correction_keeps_pool_id_and_drops_wrong_doi():
+    work = _m1(None, 'work', TITLE, AUTHOR, DOI)
+    legacy = _m1(ALT, 'rival', 'Matrix Computation', AUTHOR, DOI)
+    official = dict(legacy, authors=['Grace Hopper'], doi=None,
+                    source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    args = (_entry(), [_pool(legacy)], [work, legacy], {DOI: [work]})
+    result, _ = adjudicate(*args, official_arxiv={ALT: official})
+    assert result is None
+    result, _ = adjudicate(*args, official_arxiv={ALT: official}, candidate_corrections={ALT: official})
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])
+    assert proof['candidate_ids'] == [ALT]
+    assert proof['candidate_source_links'][0]['response_sha256'] == 'b' * 64
+
+
+def test_primary_arxiv_records_can_distinguish_works_with_a_shared_coauthor():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    work = dict(_m1(TARGET, 'observations', title, AUTHOR, None), authors=[AUTHOR, 'Alan Turing'])
+    rival = dict(_m1(ALT, 'simulations', rival_title, 'Grace Hopper', None),
+                 authors=['Grace Hopper', 'Alan Turing'])
+    arxiv = {identifier: dict(row, source_url=f'https://arxiv.org/abs/{identifier}', response_sha256='b' * 64)
+             for identifier, row in ((TARGET, work), (ALT, rival))}
+    args = (_entry(title=title, doi=None, url=f'https://arxiv.org/abs/{TARGET}'),
+            [_pool(rival)], [work, rival], {})
+    result, _ = adjudicate(*args)
+    assert result is None
+    result, _ = adjudicate(*args, official_arxiv=arxiv)
+    assert result['status'] == 'NO_MATCH'
+    assert json.loads(result['evidence'])['candidate_source_links'][0]['independent_arxiv'][0]['arxiv_id'] == TARGET
+    arxiv[ALT]['authors'] = ['Grace Hopper', AUTHOR]
+    result, _ = adjudicate(*args, official_arxiv=arxiv)
+    assert result is None
+
+
+def test_publisher_deposit_requires_pinned_year_and_all_named_authors():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    entry = _entry(title=title, doi=None, authors=[AUTHOR, 'Alan Turing'], year=2024)
+    tex = dict(reason='source_confirmed', archive_sha256='a' * 64,
+               versions=[dict(entry, version='v1', root='main.tex')])
+    published = dict(_m1(None, None, title, AUTHOR, DOI), year=2024,
+                     authors=[AUTHOR, 'Alan Turing', 'Katherine Johnson'],
+                     publication_type='journal-article', is_update=False, related_dois=[],
+                     source_url=f'https://api.crossref.org/works/{DOI}', response_sha256='c' * 64)
+    rival = dict(_m1(ALT, 'simulations', rival_title, 'Grace Hopper', None), authors=['Grace Hopper', 'Alan Turing'])
+    arxiv = dict(rival, source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    opts = dict(tex_confirmation=tex, archive_sha='a' * 64, official_arxiv={ALT: arxiv},
+                publisher_articles={DOI: published})
+    cases = {bibliography_lead_signature(entry): published}
+    result, _ = adjudicate(entry, [_pool(rival)], [rival], {}, **opts, abbreviated_bibliography=cases)
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['identified_work']
+    assert proof['publisher_response_sha256'] == 'c' * 64
+    for changes in (dict(year=2023), dict(authors=[AUTHOR, 'Katherine Johnson'])):
+        invalid = {bibliography_lead_signature(entry): dict(published, **changes)}
+        result, _ = adjudicate(entry, [_pool(rival)], [rival], {}, **opts, abbreviated_bibliography=invalid)
+        assert result is None
+
+
+def test_collecting_all_blockers_preserves_pending_decision_and_candidate_ids():
+    work = _m1(None, 'work', TITLE, AUTHOR, DOI)
+    rival = _m1(ALT, 'related-version', TITLE, AUTHOR, None)
+    additional = _m1(TARGET, 'extra-reference', 'Unresolved title alone', AUTHOR, None)
+    args = (_entry(), [_pool(rival), _pool(additional)], [work, rival], {DOI: [work]})
+    details = {}
+    assert adjudicate(*args, blocked_candidate=details) == (None, 'alternative_in_pool_not_excluded')
+    assert 'alternatives' not in details
+    complete = {}
+    assert adjudicate(*args, blocked_candidate=complete, collect_all_blockers=True) == (
+        None, 'alternative_in_pool_not_excluded')
+    blockers = complete['alternatives']
+    assert blockers[0]['ref_arxiv_id'] == ALT
+    assert blockers[1]['staged_candidate']['ref_arxiv_id'] == TARGET
+
+
+@pytest.mark.parametrize('citation_title', ['Matrix Computation', f'https://arxiv.org/abs/{TARGET}'])
+def test_short_arxiv_title_needs_pinned_identifier_and_lead_author(citation_title):
+    work = _m1(TARGET, 'old-record', 'Matrix Computation', AUTHOR, None)
+    arxiv = dict(work, s2_id=None, source_url=f'https://arxiv.org/abs/{TARGET}')
+    entry = _entry(title=citation_title, doi=None, url=f'https://arxiv.org/abs/{TARGET}')
+    ref = dict(_pool(work), ref_authors=[AUTHOR])
+    tex = dict(archive_sha256='a' * 64, versions=[dict(entry, version='v1', root='main.tex')])
+    options = dict(archive_sha='a' * 64, official_arxiv={TARGET: arxiv}, tex_link_confirmation=tex)
+    result, route = adjudicate(entry, [ref], [work], {}, **options)
+    assert (result['status'], result['groundtruth_arxiv_id']) == ('MATCH', TARGET)
+    assert route == 'pinned_tex_and_official_arxiv_identifier'
+    tex['versions'][0]['authors'] = ['Grace Hopper']
+    result, _ = adjudicate(entry, [ref], [work], {}, **options)
     assert result is None
