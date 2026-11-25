@@ -17,6 +17,7 @@ from scripts.reconcile_m3_v3_m1 import _archive_path, _authors, _doi, _title
 from scripts.review_m3_v3_train import _read_jsonl
 from src.m2 import bib, gather, normalize
 from src.m2.run_m2 import _entry_to_dict
+from src.matching.cleaning import _cited_ids
 from src.matching.inputs import compute_content_sha256
 
 
@@ -83,7 +84,7 @@ def _confirm(entry, versions):
                                    for row in versions)
 
 
-def run(package, accounts, queue, output, *, confirm_existing=False):
+def run(package, accounts, queue, output, *, confirm_existing=False, capture_identifiers=False):
     if output.exists():
         raise FileExistsError(output)
     accounts = _archive_path(accounts)
@@ -91,7 +92,11 @@ def run(package, accounts, queue, output, *, confirm_existing=False):
     keys_by_pub = defaultdict(set)
     for key, row in pending.items():
         incomplete = not row['title'] or not row['authors']
-        if (confirm_existing and not incomplete) or (not confirm_existing and incomplete):
+        if capture_identifiers:
+            include = len(_cited_ids(row)) == 1
+        else:
+            include = (confirm_existing and not incomplete) or (not confirm_existing and incomplete)
+        if include:
             keys_by_pub[key[0]].add(key[1])
     inventory_path = package / 'common_inventory.csv'
     with inventory_path.open(encoding='utf-8-sig', newline='') as stream:
@@ -134,7 +139,12 @@ def run(package, accounts, queue, output, *, confirm_existing=False):
                     key = row['citation_key']
                     if key in keys:
                         versions = source.get(key, []) if source is not None else []
-                        if confirm_existing:
+                        if capture_identifiers:
+                            fields = {}
+                            ids = _cited_ids(pending[(pid, key)])
+                            confirmed = versions and all(_cited_ids(version) == ids for version in versions)
+                            reason = 'identifier_confirmed' if confirmed else 'identifier_unconfirmed'
+                        elif confirm_existing:
                             fields = {}
                             reason = 'source_confirmed' if _confirm(row, versions) else 'confirmation_unavailable'
                         else:
@@ -164,6 +174,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('package', 'accounts', 'queue', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--confirm-existing', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--confirm-existing', action='store_true')
+    modes.add_argument('--capture-identifiers', action='store_true')
     args = parser.parse_args()
-    run(args.package, args.accounts, args.queue, args.output, confirm_existing=args.confirm_existing)
+    run(args.package, args.accounts, args.queue, args.output, confirm_existing=args.confirm_existing,
+        capture_identifiers=args.capture_identifiers)

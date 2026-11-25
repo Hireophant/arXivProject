@@ -223,3 +223,52 @@ def test_crossref_accepts_case_insensitive_arxiv_doi_relation():
                                            'references': [dict(id=f'10.48550/arXiv.{ALT}')]}))
     assert record['arxiv_ids'] == [TARGET]
     assert record['related_dois'] == [f'10.48550/arxiv.{TARGET}', f'10.48550/arxiv.{ALT}']
+
+
+def test_pinned_tex_arxiv_link_can_identify_a_citation_with_missing_fields():
+    entry = _entry(title=None, authors=[], doi=None, url=f'https://arxiv.org/abs/{TARGET}')
+    source = dict(entry, version='v1', root='references.bbl')
+    confirmation = dict(archive_sha256='a' * 64, versions=[source])
+    work = dict(_m1(TARGET, None, TITLE, AUTHOR, None),
+                source_url=f'https://arxiv.org/abs/{TARGET}')
+    ref = dict(_pool(work), ref_authors=[AUTHOR], ref_s2_id='locked-candidate')
+    rivals = [_m1(ALT, 'related', TITLE, AUTHOR, None)]
+    opts = dict(official_arxiv={TARGET: work}, archive_sha='a' * 64)
+    result, route = adjudicate(entry, [ref], [], {}, **opts, tex_link_confirmation=confirmation)
+    assert route == 'pinned_tex_and_official_arxiv_identifier'
+    assert (result['status'], result['groundtruth_arxiv_id']) == ('MATCH', TARGET)
+
+    result, _ = adjudicate(entry, [_pool(rivals[0])], rivals, {}, **opts, tex_link_confirmation=confirmation)
+    assert result is None
+    stale = dict(confirmation, versions=[source, dict(source, url=f'https://arxiv.org/abs/{ALT}')])
+    result, _ = adjudicate(entry, [ref], [], {}, **opts, tex_link_confirmation=stale)
+    assert result is None
+
+    malformed = dict(work, authors=[r"Ada \'{abc} Lovelace"])
+    bad_opts = opts | {'official_arxiv': {TARGET: malformed}}
+    result, _ = adjudicate(entry, [ref], [], {}, **bad_opts, tex_link_confirmation=confirmation)
+    assert result is None
+
+
+def test_two_corroborated_dois_in_locked_bibliography_can_exclude_related_title():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    rival_doi = '10.1234/molecular-fluids'
+    work = _m1(None, 'verified-journal', title, AUTHOR, DOI)
+    rival = _m1(ALT, 'modeling-journal', rival_title, AUTHOR, rival_doi)
+    entry = _entry(title=title)
+    sibling = _entry(citation_key='fluid-models', title=rival_title, doi=rival_doi)
+    args = (entry, [_pool(rival)], [work, rival], {DOI: [work]})
+    result, _ = adjudicate(*args)
+    assert result is None
+    bibliography = {rival_doi: [sibling]}
+    result, _ = adjudicate(*args, bibliography=bibliography)
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['candidate_source_links'][0]['separate_bibliography_entry']
+    assert proof['citation_key'] == 'fluid-models'
+    result, _ = adjudicate(*args, bibliography=bibliography, official_dois={
+        DOI: dict(work, arxiv_ids=[ALT]),
+    })
+    assert result is None
+    result, _ = adjudicate(*args, bibliography={rival_doi: [dict(sibling, title=title)]})
+    assert result is None
