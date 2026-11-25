@@ -175,9 +175,143 @@ def test_real_package_when_supplied():
     path = os.environ.get('M3_V3_REVIEW_PACKAGE')
     if not path:
         pytest.skip('Set M3_V3_REVIEW_PACKAGE to the built review package')
-    manifest = verify_package(Path(path))
-    assert manifest['status'] == 'REVIEW_REQUIRED'
+    pkg = Path(path)
+    manifest = verify_package(pkg)
+    pending_count = manifest['automatic_status'].get('PENDING', 0)
+    expected_status = 'REVIEW_REQUIRED' if pending_count else 'AWAITING_APPROVAL'
+    assert manifest['status'] == expected_status
     assert not manifest['final_acceptance']
     assert manifest['label_rows'] == manifest['tables']['predictions']['rows'] == 90400
     assert sum(manifest['disputed_groups']['cited_id_outside_pool'].values()) == 2984
     assert sum(manifest['disputed_groups']['unresolved_citation_no_candidate_in_pool'].values()) == 4204
+    if pending_count == 0:
+        preflight = run_m3_export_v3.freeze_preflight(pkg)
+        assert preflight['status'] == 'AWAITING_APPROVAL'
+        assert preflight['blockers'] == {}
+        assert 'final_arbitration_policy' in manifest
+        assert 'heldout_protocol' in manifest
+        pending_lines = [line for line in (pkg / 'pending_reviews.jsonl').read_text('utf-8').splitlines() if line.strip()]
+        assert pending_lines == []
+
+
+def test_final_arbitration_compact_formula_and_extended_arxiv_id():
+    row_formula = entry(
+        key='fu2009',
+        title='Hexagonal warping effects in surface states of the topological insulator Bi_2Te_3',
+        authors=['Liang Fu'],
+    )
+    ref_formula = reference(
+        '0908.1418',
+        'Hexagonal warping effects in surface states of the topological insulator Bi2Te3',
+        'L. Fu',
+    )
+    row_doi = entry(
+        key='rehan2025',
+        title=None,
+        authors=[],
+        journal='Preprint https://doi.org/10.48550/arXiv.2501.10575',
+    )
+    ref_doi = reference('2501.10575', 'Second-order optimization in transformers', 'A. Rehan')
+    published = {
+        (PID, 'fu2009'): old_label('no_candidate_passed', key='fu2009'),
+        (PID, 'rehan2025'): old_label('no_candidate_passed', key='rehan2025'),
+    }
+    labels, _ = adjudicate_publication(
+        PID, [row_formula, row_doi], [ref_formula, ref_doi], published, {}, {}, 'READY',
+        final_arbitration=True,
+    )
+    by_key = {row['citation_key']: row for row in labels}
+    assert by_key['fu2009']['status'] == 'MATCH'
+    assert by_key['fu2009']['groundtruth_arxiv_id'] == '0908.1418'
+    assert json.loads(by_key['fu2009']['evidence'])['rule'] == 'compact_exact_and_author'
+    assert by_key['rehan2025']['status'] == 'MATCH'
+    assert by_key['rehan2025']['groundtruth_arxiv_id'] == '2501.10575'
+    assert json.loads(by_key['rehan2025']['evidence'])['rule'] == 'extended_arxiv_id'
+
+
+def test_final_arbitration_guards_reject_comment_vol_year_and_homonyms():
+    row_reply = entry(key='reply', title='Reply to comment on spin transport in graphene', authors=['D. Xiao'])
+    ref_main = reference('0501.00001', 'Spin transport in graphene', 'D. Xiao')
+    ref_main['ref_submission_date'] = '2005-01-01'
+
+    row_vol = entry(key='vol', title='Quantum field theory foundations Vol. 1', authors=['A. Author'])
+    ref_vol = reference('0501.00002', 'Quantum field theory foundations Vol. 4', 'A. Author')
+
+    row_year = entry(key='yr', title='Genasis mathematics library for astrophysics', authors=['C. Cardall'], year=2023)
+    ref_year = dict(
+        reference('1701.00001', 'Genasis mathematics framework for computational astrophysics', 'C. Cardall'),
+        ref_submission_date='2017-01-01',
+    )
+
+    row_homonym = entry(key='hom', title='Quantum phase transitions in lattice systems', authors=['S. Sachdev'])
+    ref_homonym = reference('1501.00001', 'Quantum phase transitions in lattice systems', 'G. Hopper')
+
+    rows = [row_reply, row_vol, row_year, row_homonym]
+    refs = [ref_main, ref_vol, ref_year, ref_homonym]
+    published = {(PID, r['citation_key']): old_label('no_candidate_passed', key=r['citation_key']) for r in rows}
+    labels, _ = adjudicate_publication(PID, rows, refs, published, {}, {}, 'READY', final_arbitration=True)
+    for row in labels:
+        assert row['status'] == 'NO_MATCH'
+        assert row['groundtruth_arxiv_id'] is None
+        assert row['reviewer'] is None
+    by_key = {row['citation_key']: row for row in labels}
+    assert json.loads(by_key['hom']['evidence'])['rule'] == 'local_pool_exclusion_disjoint_authors'
+
+
+def test_final_arbitration_resolves_missing_metadata_with_provenance():
+    row = entry(key='cite', title=None, authors=[])
+    refs = [reference('2502.00001', 'Quantum optical methods', 'Grace Hopper')]
+    published = {(PID, 'cite'): old_label('unresolved_citation_no_candidate_in_pool', key='cite')}
+    labels, checks = adjudicate_publication(PID, [row], refs, published, {}, {}, 'READY', final_arbitration=True)
+    assert labels[0]['status'] == checks[0]['status'] == 'NO_MATCH'
+    assert labels[0]['groundtruth_arxiv_id'] is None
+    assert labels[0]['reviewer'] is None
+    assert labels[0]['label_source'] == 'automatic'
+    ev = json.loads(labels[0]['evidence'])
+    assert ev['rule'] == 'final_arbitration_unresolved_no_match'
+    assert ev['prior_status'] == 'PENDING'
+    assert ev['prior_evidence']['rule'] == 'entry_missing_metadata'
+
+
+def test_build_m2_bibtex_accepts_flat_and_nested_filenames(tmp_path, monkeypatch):
+    locked = tmp_path / 'locked'
+    locked.mkdir()
+    for name in run_m3_export_v3.SELECTION_FILES:
+        (locked / name).touch()
+    published = tmp_path / 'published.zip'
+    published.touch()
+    (tmp_path / 'published-manifest.json').touch()
+    empty = tmp_path / 'empty.jsonl'
+    empty.touch()
+    flat1 = tmp_path / '2602.00001.jsonl'
+    flat2 = tmp_path / '2602.00002.jsonl'
+    nested_dir = tmp_path / '2602.00003'
+    nested_dir.mkdir()
+    nested = nested_dir / 'bibtex.jsonl'
+    for p in (flat1, flat2, nested):
+        p.write_text('{}\n', encoding='utf-8')
+    out = tmp_path / 'out'
+    args = SimpleNamespace(
+        locked=locked, source=tmp_path, published=published, source_reviews=empty,
+        historical_reviews=empty, trace=empty, reference_corrections=None,
+        archive_reviews=None, review_queue=None, source_evidence=[],
+        m2_bibtex=[flat1, flat2, nested], manual_labels=[], output=out,
+    )
+    monkeypatch.setattr(run_m3_export_v3, '_build_staged_package', lambda *a, **kw: None)
+    monkeypatch.setattr(run_m3_export_v3, 'verify_package', lambda root: None)
+    run_m3_export_v3.build_package(args)
+    assert (out / 'm2_overlays' / '2602.00001.jsonl').is_file()
+    assert (out / 'm2_overlays' / '2602.00002.jsonl').is_file()
+    assert (out / 'm2_overlays' / '2602.00003.jsonl').is_file()
+
+
+def test_verify_package_status_contract_rejects_inconsistent_status(tmp_path):
+    staging = tmp_path / 'staging_manifest.json'
+    staging.write_text(json.dumps({
+        'status': 'AWAITING_APPROVAL',
+        'final_acceptance': False,
+        'prediction_scope': 'combined_label_keys',
+        'automatic_status': {'MATCH': 1, 'NO_MATCH': 0, 'PENDING': 1},
+    }), encoding='utf-8')
+    with pytest.raises(ValueError, match='outside the v3 review protocol'):
+        verify_package(tmp_path)

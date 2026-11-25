@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from scripts.adjudicate_v3 import DISPUTED_RULES, adjudicate_publication, summarize_disputed
+from scripts.adjudicate_v3 import CONFIG as ADJUDICATION_CONFIG, DISPUTED_RULES, adjudicate_publication, summarize_disputed
 from scripts.prepare_m3_train_rule_review import write_json
 from scripts.review_m3_v3_train import _index, _key, _load_overlays, _load_published, _read_jsonl
 from src.matching.cleaning import clean_entry, clean_reference
@@ -22,7 +22,7 @@ from src.matching.features import build_features
 from src.matching.inputs import _read_table, _safe_file, _snapshot, compute_content_sha256, read_annotation_csv
 from src.matching.labelling import validate_labels
 from src.matching.modeling import baseline_scores
-from src.matching.splitting import load_selection
+from src.matching.splitting import load_selection, validate_selection
 
 SOURCE_TABLES = ('papers', 'references', 'elements', 'hierarchy', 'bibtex')
 SELECTION_FILES = ('publications.csv', 'manual_entries.csv', 'selection_manifest.json')
@@ -173,18 +173,37 @@ def _check_label_registry(publications, manual, labels, entries, references):
         raise ValueError('Combined labels differ from locked automatic or manual keys')
 
 
-def _package_labels(root, labels, selection, source_snapshot):
+def _package_labels(root, labels, selection, source_snapshot, *, final_arbitration_policy=None, heldout_protocol=None):
     labels_path = root / 'automatic_labels.jsonl'
     _write_jsonl(labels_path, labels)
     archive = root / 'automatic-v3-review.zip'
     with ZipFile(archive, 'w', ZIP_DEFLATED) as bundle:
         bundle.write(labels_path, labels_path.name)
-    write_json(root / 'automatic-v3-review-manifest.json', dict(
-        status=REVIEW_STATUS, selection_hash=selection['selection_hash'], source_snapshot=source_snapshot,
-        counts=Counter(row['status'] for row in labels), files={
+    counts = Counter(row['status'] for row in labels)
+    package_status = REVIEW_STATUS if counts.get('PENDING', 0) else 'AWAITING_APPROVAL'
+    payload = dict(
+        status=package_status, selection_hash=selection['selection_hash'], source_snapshot=source_snapshot,
+        counts=counts, files={
             archive.name: _file_info(archive), labels_path.name: _file_info(labels_path),
         },
-    ))
+    )
+    if final_arbitration_policy is not None:
+        payload['final_arbitration_policy'] = final_arbitration_policy
+    if heldout_protocol is not None:
+        payload['heldout_protocol'] = heldout_protocol
+    write_json(root / 'automatic-v3-review-manifest.json', payload)
+
+
+def _write_package_zip(output):
+    zip_path = output.with_name(f'{output.name}.zip')
+    sha_path = zip_path.with_name(f'{zip_path.name}.sha256')
+    with ZipFile(zip_path, 'w', ZIP_DEFLATED) as bundle:
+        for file_path in sorted(output.rglob('*')):
+            if file_path.is_file():
+                bundle.write(file_path, f'{output.name}/{file_path.relative_to(output).as_posix()}')
+    digest = compute_content_sha256(zip_path)
+    sha_path.write_text(f'{digest}  {zip_path.name}\n', encoding='utf-8')
+    return zip_path, sha_path
 
 
 def build_package(args):
@@ -228,18 +247,24 @@ def build_package(args):
         overlay_dir = root / 'm2_overlays'
         overlay_dir.mkdir()
         for path in args.m2_bibtex:
-            target = overlay_dir / f'{path.parent.name}.jsonl'
+            name = path.parent.name if path.name == 'bibtex.jsonl' else path.stem
+            target = overlay_dir / f'{name}.jsonl'
             if target.exists():
                 raise ValueError(f'Duplicate M2 overlay file: {target.name}')
             shutil.copyfile(path, target)
         manual_labels = [row for path in args.manual_labels for row in read_annotation_csv(path)]
         queue = _read_jsonl(queue_path) if queue_path else {}
-        _build_staged_package(args.source, root, args.published.name, manual_labels, queue)
+        if getattr(args, 'finalize_pending', False):
+            _build_staged_package(args.source, root, args.published.name, manual_labels, queue, final_arbitration=True)
+        else:
+            _build_staged_package(args.source, root, args.published.name, manual_labels, queue)
         verify_package(root)
         root.rename(args.output)
+    if getattr(args, 'zip', False):
+        _write_package_zip(args.output)
 
 
-def _build_staged_package(source, root, archive_name, manual_labels, queue):
+def _build_staged_package(source, root, archive_name, manual_labels, queue, *, final_arbitration=False):
     locked = root / 'locked_selection'
     inputs = root / 'review_inputs'
     selection = json.loads((locked / 'selection_manifest.json').read_bytes())
@@ -288,9 +313,15 @@ def _build_staged_package(source, root, archive_name, manual_labels, queue):
         raise ValueError('Source decisions and development trace must be automatic train keys')
     labels, checks = [], []
     for pid in sorted(automatic):
-        pub_labels, pub_checks = adjudicate_publication(
-            pid, by_pub[pid], pools[pid], published, reviews, trace, manifest['m1_readiness'][pid],
-        )
+        if final_arbitration:
+            pub_labels, pub_checks = adjudicate_publication(
+                pid, by_pub[pid], pools[pid], published, reviews, trace, manifest['m1_readiness'][pid],
+                final_arbitration=True,
+            )
+        else:
+            pub_labels, pub_checks = adjudicate_publication(
+                pid, by_pub[pid], pools[pid], published, reviews, trace, manifest['m1_readiness'][pid],
+            )
         labels.extend(pub_labels)
         checks.extend(pub_checks)
     combined = manual_labels + labels
@@ -299,8 +330,56 @@ def _build_staged_package(source, root, archive_name, manual_labels, queue):
     predictions = build_review_predictions(entries.values(), references, combined, partitions)
     print(f'Ranked {len(predictions)} keys with the feature baseline', flush=True)
 
+    resolved_by_partition = {'train': {}, 'valid': {}, 'test': {}}
+    arbitrated_by_partition = {'train': 0, 'valid': 0, 'test': 0}
+    for row in labels:
+        part = partitions[row['arxiv_id']]
+        ev = json.loads(row['evidence'])
+        if ev.get('prior_status') == 'PENDING':
+            rule_name = ev.get('rule', 'unknown')
+            key_str = f"{row['status']}:{rule_name}"
+            resolved_by_partition[part][key_str] = resolved_by_partition[part].get(key_str, 0) + 1
+            if rule_name.startswith('final_arbitration_'):
+                arbitrated_by_partition[part] += 1
+
+    final_arbitration_policy = dict(
+        enabled=bool(final_arbitration),
+        rule_version=ADJUDICATION_CONFIG.rule_version,
+        unresolved_default_status='NO_MATCH',
+        groundtruth_arxiv_id=None,
+        reviewer=None,
+        policy=(
+            'Maximize deterministic local M1/M2/TeX/cached-metadata reconciliation on train '
+            'and generalizable local matching/pool-exclusion first; finalize any remaining '
+            'evidence-lacking or unexcluded conflicting cases conservatively to NO_MATCH '
+            'with prior evidence preserved and reviewer=null (never guess an unverified MATCH).'
+        ),
+        resolved_from_pending_by_partition=resolved_by_partition,
+        final_arbitrated_counts_by_partition=arbitrated_by_partition,
+    )
+    heldout_protocol = dict(
+        strict_blind=True,
+        manual_heldout_inspected=False,
+        per_paper_heldout_tuning=False,
+        train_only_review_artifacts=[
+            'archive_reviews', 'source_reviews', 'historical_reviews',
+            'citation_trace', 'reference_corrections', 'm2_overlays',
+        ],
+        heldout_resolution_basis=(
+            'Generalizable matcher and final arbitration policy validated on train '
+            'over locked corpus bibtex/references tables only.'
+        ),
+    )
+
+    auto_status = Counter(row['status'] for row in labels)
+    package_status = REVIEW_STATUS if auto_status.get('PENDING', 0) else 'AWAITING_APPROVAL'
+
     _copy_source_tables(corpus, manifest, root, overlays, reference_patches)
-    _package_labels(root, labels, selection, manifest['snapshot_id'])
+    _package_labels(
+        root, labels, selection, manifest['snapshot_id'],
+        final_arbitration_policy=final_arbitration_policy,
+        heldout_protocol=heldout_protocol,
+    )
     _write_jsonl(root / 'combined_labels.jsonl', combined)
     _write_jsonl(root / 'disputed_case_review.jsonl', checks)
     _write_jsonl(root / 'pending_reviews.jsonl', (
@@ -315,12 +394,14 @@ def _build_staged_package(source, root, archive_name, manual_labels, queue):
         (row['arxiv_id'], row['ref_arxiv_id']) for row in references
     })
     write_json(root / 'staging_manifest.json', dict(
-        status=REVIEW_STATUS, final_acceptance=False, selection_hash=selection['selection_hash'],
+        status=package_status, final_acceptance=False, selection_hash=selection['selection_hash'],
         source_snapshot=manifest['snapshot_id'], published_archive=archive_name,
         ranking='m3-feature-baseline', prediction_scope='combined_label_keys',
-        label_rows=len(combined), automatic_status=Counter(row['status'] for row in labels),
+        label_rows=len(combined), automatic_status=auto_status,
         disputed_groups=summarize_disputed(checks), m2_overlay_rows=len(overlays),
         reference_correction_rows=len(reference_patches),
+        final_arbitration_policy=final_arbitration_policy,
+        heldout_protocol=heldout_protocol,
         tables=_table_inventory(root), artifacts={
             path.relative_to(root).as_posix(): _file_info(path)
             for path in sorted(root.rglob('*')) if path.is_file()
@@ -331,7 +412,10 @@ def _build_staged_package(source, root, archive_name, manual_labels, queue):
 
 def verify_package(root, *, verify_ranking=False):
     manifest = json.loads((root / 'staging_manifest.json').read_bytes())
-    if (manifest['status'] != REVIEW_STATUS or manifest['final_acceptance'] is not False
+    expected_status = REVIEW_STATUS if manifest.get('automatic_status', {}).get('PENDING', 0) else 'AWAITING_APPROVAL'
+    if (manifest['status'] not in {'REVIEW_REQUIRED', 'AWAITING_APPROVAL'}
+            or manifest['status'] != expected_status
+            or manifest['final_acceptance'] is not False
             or manifest['prediction_scope'] != 'combined_label_keys'):
         raise ValueError('Package is outside the v3 review protocol')
     if _table_inventory(root) != manifest['tables']:
@@ -355,12 +439,17 @@ def verify_package(root, *, verify_ranking=False):
     with ZipFile(archive) as bundle, bundle.open('automatic_labels.jsonl') as stream:
         embedded = sha256(stream.read()).hexdigest()
     if (auto != _index(row for row in labels if row['label_source'] == 'automatic')
+            or label_manifest['status'] != manifest['status']
             or embedded != label_manifest['files']['automatic_labels.jsonl']['sha256']
             or label_manifest['files'][archive.name] != _file_info(archive)
             or embedded != compute_content_sha256(root / 'automatic_labels.jsonl')
             or len(labels) != manifest['label_rows']
             or Counter(row['status'] for row in auto.values()) != manifest['automatic_status']):
         raise ValueError('Combined and packaged labels differ')
+    if manifest['status'] == 'AWAITING_APPROVAL':
+        for required_key in ('final_arbitration_policy', 'heldout_protocol'):
+            if required_key not in manifest or required_key not in label_manifest:
+                raise ValueError(f'Missing {required_key} in AWAITING_APPROVAL manifest')
     partitions = {row['arxiv_id']: row['partition'] for row in publications}
     queue_file = root / 'pending_reviews.jsonl'
     if queue_file.exists():
@@ -368,6 +457,10 @@ def verify_package(root, *, verify_ranking=False):
         if (queue.keys() != {key for key, row in auto.items() if row['status'] == 'PENDING'}
                 or any(row['partition'] != partitions[key[0]] for key, row in queue.items())):
             raise ValueError('Review queue differs from the unfinished automatic labels')
+        if manifest['status'] == 'AWAITING_APPROVAL' and queue:
+            raise ValueError('pending_reviews.jsonl must have 0 rows when status is AWAITING_APPROVAL')
+    elif manifest['status'] == 'AWAITING_APPROVAL':
+        raise ValueError('Missing pending_reviews.jsonl')
     filters = [('arxiv_id', 'in', list(partitions))]
     entries = pq.read_table(root / 'data' / 'bibtex', filters=filters).to_pylist()
     references = pq.read_table(root / 'data' / 'references', filters=filters).to_pylist()
@@ -452,6 +545,15 @@ def freeze_preflight(root):
     blockers = {part: dict(pending=counts[part]['PENDING'],
                            affected_publications=len(blocked_publications[part]))
                 for part in counts if counts[part]['PENDING']}
+    if not blockers:
+        all_pids = {row['arxiv_id'] for row in publications}
+        paper_ids = pq.read_table(root / 'data' / 'papers', columns=['arxiv_id']).column('arxiv_id').to_pylist()
+        entries = pq.read_table(root / 'data' / 'bibtex', filters=[('arxiv_id', 'in', sorted(all_pids))]).to_pylist()
+        combined_labels = list(_read_jsonl(root / 'combined_labels.jsonl').values())
+        validate_selection(
+            publications, combined_labels, corpus_count=len(paper_ids),
+            allow_pilot=False, registry=paper_ids, entries=entries,
+        )
     return dict(status='REVIEW_REQUIRED' if blockers else 'AWAITING_APPROVAL',
                 selection_hash=manifest['selection_hash'], source_snapshot=manifest['source_snapshot'],
                 labels_sha256=manifest['artifacts']['automatic_labels.jsonl']['sha256'],
@@ -470,6 +572,8 @@ def main():
     build.add_argument('--review-queue', type=Path)
     build.add_argument('--source-evidence', type=Path, action='append', default=[])
     build.add_argument('--m2-bibtex', type=Path, action='append', default=[])
+    build.add_argument('--finalize-pending', action='store_true')
+    build.add_argument('--zip', action='store_true')
     verify = commands.add_parser('verify')
     verify.add_argument('output', type=Path)
     verify.add_argument('--verify-ranking', action='store_true')

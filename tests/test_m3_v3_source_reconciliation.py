@@ -624,3 +624,12 @@ def test_candidate_correction_handles_patched_pool_duplicate_records_and_sha_sel
     assert _select_reference_corrections([dict(base_row, response_sha256='f' * 64)], {PID}, refs, {ALT: official}) == {}
     with pytest.raises(ValueError, match='Candidate correction differs'):
         _select_reference_corrections([dict(base_row, source_response_sha256='f' * 64)], {PID}, refs, {ALT: official})
+
+
+def test_archive_doi_links_candidate_with_matching_doi_and_author():
+    work = _m1(None, 'publisher-s2', TITLE, AUTHOR, DOI)
+    candidate = _m1(TARGET, 'preprint-s2', TITLE, 'A. Lovelace', DOI)
+    ref = dict(_pool(candidate), ref_authors=['A. Lovelace'])
+    result, _ = adjudicate(_entry(), [ref], [work, candidate], {DOI: [work]})
+    assert (result['status'], result['groundtruth_arxiv_id']) == ('MATCH', TARGET)
+    assert TARGET in json.loads(result['evidence'])['doi_links']
