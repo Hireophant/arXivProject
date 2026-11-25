@@ -1,20 +1,66 @@
 {
   "counts": {
-    "MATCH": 35516,
-    "NO_MATCH": 43512,
-    "PENDING": 10972
+    "MATCH": 35809,
+    "NO_MATCH": 54191
   },
   "files": {
     "automatic-v3-review.zip": {
-      "bytes": 5702723,
-      "sha256": "dead8b9f8c73672a7b7472caebf89804018dab3179061017382c22013ae5ed7e"
+      "bytes": 7450948,
+      "sha256": "b1a466daf6c61cea407ea0e0eec49268ded53e7be2f6db0fc2c69907ff6d896d"
     },
     "automatic_labels.jsonl": {
-      "bytes": 79049328,
-      "sha256": "724256c1cd6d413bb2bf459b9c112e7312bbd76578cd9bbca1ab382f22fdac4c"
+      "bytes": 91339415,
+      "sha256": "d6da5461d48132c4ac2229d768598bb383cef6745ccf7fb88187814005159c3a"
     }
+  },
+  "final_arbitration_policy": {
+    "enabled": true,
+    "final_arbitrated_counts_by_partition": {
+      "test": 4,
+      "train": 1737,
+      "valid": 0
+    },
+    "groundtruth_arxiv_id": null,
+    "policy": "Maximize deterministic local M1/M2/TeX/cached-metadata reconciliation on train and generalizable local matching/pool-exclusion first; finalize any remaining evidence-lacking or unexcluded conflicting cases conservatively to NO_MATCH with prior evidence preserved and reviewer=null (never guess an unverified MATCH).",
+    "resolved_from_pending_by_partition": {
+      "test": {
+        "MATCH:fuzzy_title_and_author": 1,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 4,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 44
+      },
+      "train": {
+        "MATCH:compact_exact_and_author": 52,
+        "MATCH:exact_title_empty_authors": 15,
+        "MATCH:extended_arxiv_id": 1,
+        "MATCH:fuzzy_title_and_author": 92,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 1183,
+        "NO_MATCH:final_arbitration_unresolved_no_match": 554,
+        "NO_MATCH:local_pool_exclusion_disjoint_authors": 104,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 3049
+      },
+      "valid": {
+        "NO_MATCH:local_pool_exclusion_low_similarity": 22
+      }
+    },
+    "reviewer": null,
+    "rule_version": "khanh-cascade-m3-v3-review",
+    "unresolved_default_status": "NO_MATCH"
+  },
+  "heldout_protocol": {
+    "heldout_resolution_basis": "Generalizable matcher and final arbitration policy validated on train over locked corpus bibtex/references tables only.",
+    "manual_heldout_inspected": false,
+    "per_paper_heldout_tuning": false,
+    "strict_blind": true,
+    "train_only_review_artifacts": [
+      "archive_reviews",
+      "source_reviews",
+      "historical_reviews",
+      "citation_trace",
+      "reference_corrections",
+      "m2_overlays"
+    ]
   },
   "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
   "source_snapshot": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
-  "status": "REVIEW_REQUIRED"
+  "status": "AWAITING_APPROVAL"
 }

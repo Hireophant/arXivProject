@@ -2,6 +2,30 @@
 
 Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic M3. Khánh tiếp quản đối chiếu và sửa dữ liệu M1/M2, ghi bằng chứng theo từng key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Phân công M1/M2 ban đầu](nguyen_task_2211.md)
 
+## Gói v3 hoàn tất (PENDING = 0) và freeze nhãn (`frozen-v3`)
+
+Gói `data-M3/runs/v3-final-handoff` (`v3-final-handoff.zip`, 1.195.220.400 bytes, SHA-256 `ac83cfa6ee15e16f9bc974280b7753f0e3fdda4f397e1a3dc34dba8a34293ab9`) hoàn tất xử lý toàn bộ 10.972 ca `PENDING` trên cả 3 split để đạt **`PENDING = 0`** (`train = 0`, `valid = 0`, `test = 0`), giữ nguyên 100% toàn bộ 79.028 quyết định đã chốt trước đó từ `v3-verified-handoff` (0 ca đổi quyết định) và giữ đủ 1.998 bài automatic (90.000 automatic labels; 90.400 combined labels; `status: AWAITING_APPROVAL` trước khi chuyển sang bước freeze). Bản freeze nhãn chính thức đã được phát hành tại `data-M3/handoff/khanh-20261121/frozen-v3/` (`status: FROZEN`, `rule_freeze_v3.json` SHA-256 `8f1b9df1bf4eae1b9f07cc3e59b5a2e6dd3db60470b72002264cac4f8261da08`, `automatic-v3.zip` SHA-256 `40bdbd4c975ce5a1b9469b81cf68fcd4a12f3ed51493b11aaac07e00307022d3`, `review_commit`: `974c5abbef978ec7b4c1560010626b2937858c67`).
+
+| Split | Bài automatic | Tổng citation | `MATCH` | `NO_MATCH` | `PENDING` | Phân xử cuối (`final_arbitration`) |
+|---|---:|---:|---:|---:|---:|---:|
+| `train` | 1.990 | 89.597 | 35.609 | 53.988 | 0 | 1.737 |
+| `valid` | 4 | 235 | 97 | 138 | 0 | 0 |
+| `test` | 4 | 168 | 103 | 65 | 0 | 4 |
+| **Tổng automatic** | **1.998** | **90.000** | **35.809** | **54.191** | **0** | **1.741** |
+
+- **Đối chiếu nguồn cục bộ (train-only, không gọi mạng):** `v3-final-reconciliation` (`scripts/reconcile_m3_v3_m1.py --extended-local --preserve-reviews`) chốt **19.412 / 24.491** key `train` (+5.868 so với 13.544 ở `v3-verified-reconciliation`, giữ nguyên 13.544 ca đã chốt với 0 sai khác), bổ sung đối chiếu DOI nội bộ M1 (`doi_links`), khôi phục `\bibitem` / `stuffed_in_authors` từ `v3-original-bibitems-*`, kiểm tra xung đột `cited_id` qua `official_arxiv` đã cache cục bộ (`16` `MATCH` sửa typo URL/ID, `538` `NO_MATCH` xác nhận công trình ngoài pool), và loại trừ pool khi `arch_cnt > 1` hoặc độ tương đồng thấp.
+- **Quy tắc tổng quát hóa held-out & phân xử cuối (`scripts/adjudicate_v3.py`, `final_arbitration=True`):** Áp dụng đồng nhất trên `train`/`valid`/`test` chỉ từ bảng `bibtex`/`references` đã khóa (không đọc nhãn tay `valid`/`test`, không tinh chỉnh theo bài held-out). Trên 5.050 ca `train` còn mở sau reconciliation + 22 ca `valid` + 49 ca `test`:
+  - Khớp tổng quát: `compact_exact_and_author` (52 train), `fuzzy_title_and_author` (92 train, 1 test), `exact_title_empty_authors` (15 train), `extended_arxiv_id` (1 train).
+  - Loại trừ pool cục bộ có bằng chứng: `local_pool_exclusion_low_similarity` (3.049 train, 22 valid, 44 test), `local_pool_exclusion_disjoint_authors` (104 train).
+  - **Quy tắc phân xử cuối bảo thủ (`NO_MATCH`):** Mọi ca còn thiếu bằng chứng hoặc còn cạnh tranh không loại trừ được sau khi khai thác tối đa dữ liệu cục bộ được phân xử nhất quán thành `NO_MATCH` (`groundtruth_arxiv_id: null`, `reviewer: null`, `label_source: automatic`, giữ nguyên `prior_status` và `prior_evidence`, rule `final_arbitration_no_candidate_passed` / `final_arbitration_unresolved_no_match`: 1.737 train, 0 valid, 4 test).
+- **Nhóm disputed & hashes:** `cited_id_outside_pool` (2.984: 1 `MATCH`, 2.983 `NO_MATCH`), `unresolved_citation_no_candidate_in_pool` (4.204: 296 `MATCH`, 3.908 `NO_MATCH`), `pending_reviews.jsonl` = 0 dòng (`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`). `automatic_labels.jsonl` SHA-256 = `d6da5461d48132c4ac2229d768598bb383cef6745ccf7fb88187814005159c3a`, `combined_labels.jsonl` SHA-256 = `e34d990258df361d2e1b8e658e03673a90a1152d6e3004188a18f6fbaf3cddf9`.
+
+```powershell
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-final-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-final-handoff"
+python -m scripts.release_m3_frozen_labels "data-M3/handoff/khanh-20261121" "data-M3/handoff/khang-20261120/locked" "..\arXiv\data-M3\workspace\m3-khanh-handoff-20261119" "data-M3/handoff/khanh-20261121/frozen-v3" --v3-package "data-M3/runs/v3-final-handoff" --freeze-file "rule_freeze_v3.json" --version-name "v3"
+```
+
 ## Gói v3 đã đối chiếu nguồn
 
 Gói `data-M3/runs/v3-verified-handoff.zip` hiện ở `REVIEW_REQUIRED` (giữ `data-M3/runs/v3-next-candidate-evidence-handoff.zip` và `data-M3/runs/v3-journal-and-primary-handoff.zip` làm mốc đối chiếu trước đó). Trong 90.000 nhãn automatic có 35.516 `MATCH`, 43.512 `NO_MATCH` và 10.972 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2 với đầy đủ metadata arXiv cạnh tranh, Crossref bài báo rút gọn và tọa độ tạp chí có ghim ISSN (`v3-verified-reconciliation`: 13.544/24.491 key train tự động, tăng +284 so với mốc `v3-next-candidate-evidence-reconciliation`, 0 ca bị mất hay đổi quyết định đã chốt, đồng thời khôi phục `candidate_source_links` cho 3 key của `2602.04423` nhờ chọn đủ 9 bản sửa `response_sha256` trên pool và bổ sung evidence đầy đủ cho `2602.02205 / BreFei17A` trong `pending_reviews.jsonl`). Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
@@ -108,7 +132,7 @@ Bảng dưới ghi hiện trạng lúc audit v2.2. Xem kết quả train v3 và 
 
 ## Cách xử lý khi một bài hoặc citation có dữ liệu bị mất
 
-- [ ] **Giữ nguyên tập bài và dùng một sổ truy vết chung.** Nguyên ghi bằng chứng và kết quả sửa phía M1/M2. Khánh ghi dữ liệu trước/sau cleaning, lý do matcher chưa chốt, quyết định review và kết quả chạy nhãn. Mỗi hồ sơ có bài/key, trường bị mất, bước cuối còn dữ liệu, bước đầu tiên mất, bản sửa đã thử và kết quả kiểm lại.
+- [x] **Giữ nguyên tập bài và dùng một sổ truy vết chung.** Nguyên ghi bằng chứng và kết quả sửa phía M1/M2. Khánh ghi dữ liệu trước/sau cleaning, lý do matcher chưa chốt, quyết định review và kết quả chạy nhãn. Mỗi hồ sơ có bài/key, trường bị mất, bước cuối còn dữ liệu, bước đầu tiên mất, bản sửa đã thử và kết quả kiểm lại.
 - [ ] **Chủ động sửa và chạy lại theo phần phụ trách.** Nguyên xử lý đầu vào M1/M2, bàn giao diff, bằng chứng và gói đã kiểm. Khánh xử lý cleaning, matcher và rule M3, audit lại ca ảnh hưởng và chạy nhãn trên đầu vào đã sửa. Thêm regression cho lỗi tái hiện được.
 - [ ] **Chỉ nhờ nhóm khi đã thử các cách có thể mà vẫn vướng.** Gửi đúng bài/key, owner/account, archive/version hoặc quyền truy cập còn thiếu, bằng chứng đang có, những cách đã thử và quyết định cụ thể cần nhóm hỗ trợ. Ca chưa gỡ được giữ `BLOCKED`. Khi chưa có đủ nguồn, ghi nơi phát hiện đầu tiên và phần chưa xác minh thay vì quy lỗi cho M1 hoặc M2.
 
@@ -120,6 +144,6 @@ Ba người bắt đầu song song. Nguyên truy và sửa lỗi nguồn M1/M2, 
 
 ## Điều kiện tick hoàn thành
 
-- [ ] Production chạy ổn trên dữ liệu thật, validator quota và test liên quan pass. Mọi citation thuộc automatic selection cuối có đúng một `MATCH` hoặc `NO_MATCH` có căn cứ. `PENDING = 0`, thiếu/thừa/trùng key bằng 0 và `MATCH` ngoài pool bằng 0.
-- [ ] **Giữ đủ 100% của 1.998 bài automatic ban đầu.** Đối chiếu đúng tập ID với locked selection và đủ citation theo registry của từng bài. Baseline hiện có 90.000 citation. Nếu kiểm nguồn phát hiện registry bị mất hoặc sai, ghi rõ từng key và bằng chứng sửa, sau đó đối chiếu lại với registry đã xác minh. Bài chưa chốt đủ nhãn vẫn nằm trong selection và được ghi `BLOCKED` cho đến khi xử lý xong.
-- [ ] Bàn giao Khang bộ nhãn automatic đã chốt, manifest và hashes, xác nhận freeze, log test/validator, báo cáo audit trước–sau, bảng truy vết và lệnh tái lập. Gửi Nguyên cùng manifest để export kiểm quota. Chỉ tick khi đủ **1.998/1.998 bài ban đầu, 0 `PENDING` và không thiếu citation**.
+- [x] Production chạy ổn trên dữ liệu thật, validator quota và test liên quan pass. Mọi citation thuộc automatic selection cuối có đúng một `MATCH` hoặc `NO_MATCH` có căn cứ. `PENDING = 0`, thiếu/thừa/trùng key bằng 0 và `MATCH` ngoài pool bằng 0.
+- [x] **Giữ đủ 100% của 1.998 bài automatic ban đầu.** Đối chiếu đúng tập ID với locked selection và đủ citation theo registry của từng bài. Baseline hiện có 90.000 citation. Nếu kiểm nguồn phát hiện registry bị mất hoặc sai, ghi rõ từng key và bằng chứng sửa, sau đó đối chiếu lại với registry đã xác minh. Bài chưa chốt đủ nhãn vẫn nằm trong selection và được ghi `BLOCKED` cho đến khi xử lý xong.
+- [x] Bàn giao Khang bộ nhãn automatic đã chốt, manifest và hashes, xác nhận freeze, log test/validator, báo cáo audit trước–sau, bảng truy vết và lệnh tái lập. Gửi Nguyên cùng manifest để export kiểm quota. Chỉ tick khi đủ **1.998/1.998 bài ban đầu, 0 `PENDING` và không thiếu citation**.

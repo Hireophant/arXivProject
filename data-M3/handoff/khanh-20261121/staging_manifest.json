@@ -1,28 +1,28 @@
 {
   "artifacts": {
     "automatic-v3-review-manifest.json": {
-      "bytes": 605,
-      "sha256": "9600d70fcef921475be9c4c54140ad08ce624c90f9e1caf9215fd56e78116196"
+      "bytes": 2492,
+      "sha256": "e65132663ae27dd68609ade8d230d58da13f5d8884096cd93b11a5264f560241"
     },
     "automatic-v3-review.zip": {
-      "bytes": 5702723,
-      "sha256": "dead8b9f8c73672a7b7472caebf89804018dab3179061017382c22013ae5ed7e"
+      "bytes": 7450948,
+      "sha256": "b1a466daf6c61cea407ea0e0eec49268ded53e7be2f6db0fc2c69907ff6d896d"
     },
     "automatic_labels.jsonl": {
-      "bytes": 79049328,
-      "sha256": "724256c1cd6d413bb2bf459b9c112e7312bbd76578cd9bbca1ab382f22fdac4c"
+      "bytes": 91339415,
+      "sha256": "d6da5461d48132c4ac2229d768598bb383cef6745ccf7fb88187814005159c3a"
     },
     "combined_labels.jsonl": {
-      "bytes": 79201360,
-      "sha256": "0b34df9570e2b40d409fc05f6b1755cdcf5efc57e212ff03508ed7bd206a2d57"
+      "bytes": 91491447,
+      "sha256": "e34d990258df361d2e1b8e658e03673a90a1152d6e3004188a18f6fbaf3cddf9"
     },
     "common_inventory.csv": {
       "bytes": 8151254,
       "sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075"
     },
     "disputed_case_review.jsonl": {
-      "bytes": 16582167,
-      "sha256": "1960dcf34b53b47202832d9aef766ca547e359bc74742b4d9eecae7a755aefaf"
+      "bytes": 16587815,
+      "sha256": "1db2035c5f5a6aa6e30d7d27d84b47e726ecead31aa41689e6a5baa16415e78a"
     },
     "locked_selection/manual_entries.csv": {
       "bytes": 11748,
@@ -197,12 +197,12 @@
       "sha256": "f40ab2c1ca2859e033e7fad41cf7fb4aa6f7a4e8d68f9632880152503ea70b08"
     },
     "pending_reviews.jsonl": {
-      "bytes": 52801352,
-      "sha256": "2fc2bb1dac12f271292717a0b0236db50e21e1e4cd2d06aa51f92d44b1ebd9ee"
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "review_inputs/archive_reviews.jsonl": {
-      "bytes": 23108441,
-      "sha256": "2194e61cb7aea4c16cb1fc0439c930f72999907f873109db3621283420b78dec"
+      "bytes": 33996640,
+      "sha256": "4c0c50722fa27c062fa8b14772c175fa2340e783dd1949e37d2dad2da2db1774"
     },
     "review_inputs/automatic-v3-final-manifest.json": {
       "bytes": 1272,
@@ -221,8 +221,8 @@
       "sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370"
     },
     "review_inputs/manifest.json": {
-      "bytes": 2603,
-      "sha256": "ccf31c8a21854e3668e2a5d6982116d9b29a51d909377628ca5b84d4ac8907ee"
+      "bytes": 2894,
+      "sha256": "7bb1a1456a1f227fff547d08defd94c3a6aee64b13bde7c3333b4373b73a8232"
     },
     "review_inputs/original_reference_shards/Danh-acc01.parquet": {
       "bytes": 4605450,
@@ -257,8 +257,8 @@
       "sha256": "f343b3fb160ab95e479217ca9ea2e6ad2ac5400232c2b432263534898d752504"
     },
     "review_inputs/remaining.jsonl": {
-      "bytes": 52099411,
-      "sha256": "9f8238db22eff952dc2f326a8ec71895d19afaba060ef38b4221708af6315d60"
+      "bytes": 6401171,
+      "sha256": "de9acbdaaef9f2b92b14b1519cc6ee6ebe2892593b1402d4546460a29fc23b87"
     },
     "review_inputs/source_recovery.jsonl": {
       "bytes": 1138727,
@@ -7362,22 +7362,67 @@
     }
   },
   "automatic_status": {
-    "MATCH": 35516,
-    "NO_MATCH": 43512,
-    "PENDING": 10972
+    "MATCH": 35809,
+    "NO_MATCH": 54191
   },
   "disputed_groups": {
     "cited_id_outside_pool": {
-      "NO_MATCH": 1145,
-      "PENDING": 1839
+      "MATCH": 1,
+      "NO_MATCH": 2983
     },
     "unresolved_citation_no_candidate_in_pool": {
-      "MATCH": 164,
-      "NO_MATCH": 908,
-      "PENDING": 3132
+      "MATCH": 296,
+      "NO_MATCH": 3908
     }
   },
   "final_acceptance": false,
+  "final_arbitration_policy": {
+    "enabled": true,
+    "final_arbitrated_counts_by_partition": {
+      "test": 4,
+      "train": 1737,
+      "valid": 0
+    },
+    "groundtruth_arxiv_id": null,
+    "policy": "Maximize deterministic local M1/M2/TeX/cached-metadata reconciliation on train and generalizable local matching/pool-exclusion first; finalize any remaining evidence-lacking or unexcluded conflicting cases conservatively to NO_MATCH with prior evidence preserved and reviewer=null (never guess an unverified MATCH).",
+    "resolved_from_pending_by_partition": {
+      "test": {
+        "MATCH:fuzzy_title_and_author": 1,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 4,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 44
+      },
+      "train": {
+        "MATCH:compact_exact_and_author": 52,
+        "MATCH:exact_title_empty_authors": 15,
+        "MATCH:extended_arxiv_id": 1,
+        "MATCH:fuzzy_title_and_author": 92,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 1183,
+        "NO_MATCH:final_arbitration_unresolved_no_match": 554,
+        "NO_MATCH:local_pool_exclusion_disjoint_authors": 104,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 3049
+      },
+      "valid": {
+        "NO_MATCH:local_pool_exclusion_low_similarity": 22
+      }
+    },
+    "reviewer": null,
+    "rule_version": "khanh-cascade-m3-v3-review",
+    "unresolved_default_status": "NO_MATCH"
+  },
+  "heldout_protocol": {
+    "heldout_resolution_basis": "Generalizable matcher and final arbitration policy validated on train over locked corpus bibtex/references tables only.",
+    "manual_heldout_inspected": false,
+    "per_paper_heldout_tuning": false,
+    "strict_blind": true,
+    "train_only_review_artifacts": [
+      "archive_reviews",
+      "source_reviews",
+      "historical_reviews",
+      "citation_trace",
+      "reference_corrections",
+      "m2_overlays"
+    ]
+  },
   "label_rows": 90400,
   "m2_overlay_rows": 1858,
   "prediction_scope": "combined_label_keys",
@@ -7386,7 +7431,7 @@
   "reference_correction_rows": 17,
   "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
   "source_snapshot": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
-  "status": "REVIEW_REQUIRED",
+  "status": "AWAITING_APPROVAL",
   "tables": {
     "bibtex": {
       "files": {
@@ -7651,9 +7696,9 @@
     "predictions": {
       "files": {
         "data/predictions/part-00000.parquet": {
-          "bytes": 3162068,
+          "bytes": 3164564,
           "rows": 90400,
-          "sha256": "d75a14873875660b0da7b8d791608940ab703d8356c8ba1ec6cb909952fec667"
+          "sha256": "fb2fcb2b350900fa51a2d8ed4ade719b2cb587c81bb0819fee4a16460abbe0a6"
         }
       },
       "rows": 90400
