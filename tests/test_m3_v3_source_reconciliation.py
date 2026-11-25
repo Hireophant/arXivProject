@@ -3,9 +3,10 @@ import json
 
 import pytest
 
-from scripts.reconcile_m3_v3_m1 import _record, adjudicate, bibliography_signature
+from scripts.reconcile_m3_v3_m1 import _record, _registered_metadata, adjudicate, bibliography_signature
 from scripts.recover_m3_v3_m2_bibtex import _recover
 from scripts.run_m3_export_v3 import _correct_references
+from src.matching.inputs import compute_content_sha256
 
 
 PID = '2606.16216'
@@ -131,3 +132,85 @@ def test_publisher_bibliography_requires_author_initials_and_does_not_override_i
     result, _ = adjudicate(dict(entry, url=f'https://arxiv.org/abs/{ALT}'), [_pool(rival)], [], {},
                            bibliographic_metadata={signature: work})
     assert result is None
+
+
+def test_official_arxiv_publisher_doi_links_distinct_archive_records():
+    work = _m1(None, 'publisher', TITLE, AUTHOR, DOI)
+    candidate = _m1(TARGET, 'preprint', TITLE, AUTHOR, '10.48550/arxiv.2001.00200')
+    ref = dict(_pool(candidate), ref_authors=['A. Lovelace'])
+    registered = dict(candidate, doi=DOI, source_url=f'https://arxiv.org/abs/{TARGET}',
+                      response_sha256='b' * 64)
+    result, _ = adjudicate(_entry(), [ref], [work, candidate], {DOI: [work]},
+                           official_arxiv={TARGET: registered})
+    assert (result['status'], result['groundtruth_arxiv_id']) == ('MATCH', TARGET)
+    assert json.loads(result['evidence'])['publisher_links'][TARGET]['doi'] == DOI
+    result, _ = adjudicate(_entry(), [dict(ref, ref_authors=['Bea Lovelace'])], [work, candidate], {DOI: [work]},
+                           official_arxiv={TARGET: registered})
+    assert result is None
+
+
+def test_deposited_articles_can_exclude_topically_similar_candidate():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    work = _m1(None, 'primary-journal', title, AUTHOR, DOI)
+    candidate_doi = '10.1234/unrelated'
+    rival = _m1(ALT, 'second-journal', rival_title, 'Grace Hopper', candidate_doi)
+    meta = dict(publication_type='journal-article', is_update=False, journal_issns=['0000-0001'],
+                volume='1', article_number=None, related_dois=[], source_url='https://api.crossref.org/works',
+                response_sha256='b' * 64)
+    confirmed = {DOI: dict(work, page='10', **meta), candidate_doi: dict(rival, page='40', **meta)}
+    args = (_entry(title=title), [_pool(rival)], [work, rival], {DOI: [work]})
+    result, _ = adjudicate(*args)
+    assert result is None
+    result, _ = adjudicate(*args, publisher_articles=confirmed)
+    assert result['status'] == 'NO_MATCH'
+    links = json.loads(result['evidence'])['candidate_source_links'][0]['independent_articles']
+    assert [link['doi'] for link in links] == [DOI, candidate_doi]
+
+    for updates in ({'page': '10'}, {'related_dois': [DOI]}, {'is_update': True},
+                    {'authors': ['Grace Hopper', AUTHOR]}, {'publication_type': 'posted-content'}):
+        registry = confirmed | {candidate_doi: confirmed[candidate_doi] | updates}
+        result, _ = adjudicate(*args, publisher_articles=registry)
+        assert result is None
+
+
+def test_outside_id_with_two_official_titles_and_disjoint_authors():
+    title = 'Experimental investigation of dense molecular clouds with long-baseline infrared interferometry'
+    rival_title = 'Experimental investigation of dense molecular clouds with numerical fluid models'
+    work = _m1(TARGET, 'observation', title, AUTHOR, None)
+    rival = _m1(ALT, 'simulation', rival_title, 'Grace Hopper', None)
+    registry = {identifier: dict(row, source_url=f'https://arxiv.org/abs/{identifier}', response_sha256='b' * 64)
+                for identifier, row in ((TARGET, work), (ALT, rival))}
+    args = (_entry(title=title, doi=None, url=f'https://arxiv.org/abs/{TARGET}'),
+            [_pool(rival)], [work, rival], {})
+    result, _ = adjudicate(*args, official_arxiv={TARGET: registry[TARGET]})
+    assert result is None
+    result, _ = adjudicate(*args, official_arxiv=registry)
+    assert result['status'] == 'NO_MATCH'
+    links = json.loads(result['evidence'])['candidate_source_links'][0]['independent_arxiv']
+    assert [link['arxiv_id'] for link in links] == [TARGET, ALT]
+
+    changed = registry | {ALT: dict(registry[ALT], authors=['Grace Hopper', AUTHOR])}
+    result, _ = adjudicate(*args, official_arxiv=changed)
+    assert result is None
+
+    changed = {identifier: dict(row, doi=DOI) for identifier, row in registry.items()}
+    result, _ = adjudicate(*args, official_arxiv=changed)
+    assert result is None
+
+
+def test_registered_metadata_requires_original_response_bytes(tmp_path):
+    raw = tmp_path / 'source.xml'
+    raw.write_bytes(b'<feed/>')
+    digest = compute_content_sha256(raw)
+    source = 'https://export.arxiv.org/api/query'
+    registry = {TARGET: dict(api_query=source, response_sha256=digest)}
+    metadata = tmp_path / 'registry.json'
+    metadata.write_text(json.dumps(registry), encoding='utf-8')
+    manifest = dict(metadata_sha256=compute_content_sha256(metadata), retrieved=1,
+                    responses=[dict(path=raw.name, url=source, sha256=digest)])
+    (tmp_path / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+    assert _registered_metadata(metadata) == registry
+    raw.write_bytes(b'<changed/>')
+    with pytest.raises(ValueError, match='Source response differs'):
+        _registered_metadata(metadata)

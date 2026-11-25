@@ -16,6 +16,9 @@ from scripts.reconcile_m3_v3_m1 import _doi, _id, _title, bibliography_signature
 from src.matching.cleaning import _cited_ids
 from scripts.review_m3_v3_train import _read_jsonl
 
+PUBLISHER_FIELDS = 'DOI,title,author,published,type,relation'
+ARTICLE_FIELDS = PUBLISHER_FIELDS + ',ISSN,volume,page,article-number,update-to'
+
 
 def _record(work):
     doi = _doi(work['DOI'])
@@ -25,24 +28,36 @@ def _record(work):
                or author.get('name', '') for author in work.get('author', [])]
     dates = work.get('published', {}).get('date-parts', [])
     related_arxiv = set()
+    related_dois = set()
     for name, links in work.get('relation', {}).items():
-        if name not in {'has-preprint', 'is-preprint-of', 'is-identical-to'}:
-            continue
         for link in links:
             raw = link.get('id', '')
+            if related_doi := _doi(raw):
+                related_dois.add(related_doi)
+            if name not in {'has-preprint', 'is-preprint-of', 'is-identical-to'}:
+                continue
             candidate = _id(raw.removeprefix('10.48550/arxiv.'))
             if candidate:
                 related_arxiv.add(candidate)
     return dict(doi=doi, title=title, authors=[name for name in authors if name],
                 year=dates[0][0] if dates and dates[0] else None, arxiv_ids=sorted(related_arxiv),
-                s2_id=None, source_url=f'https://api.crossref.org/works/{doi}')
+                s2_id=None, source_url=f'https://api.crossref.org/works/{doi}',
+                related_dois=sorted(related_dois), is_update=bool(work.get('update-to')),
+                publication_type=work.get('type'), journal_issns=sorted(work.get('ISSN') or []),
+                volume=work.get('volume'), page=work.get('page'), article_number=work.get('article-number'))
 
 
-def run(queue, directory):
+def run(queue, directory, *, candidate_dois=False):
     directory.mkdir(exist_ok=True, parents=True)
     rows = _read_jsonl(queue)
-    dois = sorted({value for row in rows.values() for field in ('doi', 'url')
-                   if (value := _doi(row[field])) and ',' not in value})
+    if candidate_dois:
+        works = (work for row in rows.values() for field in ('identified_work', 'candidate')
+                 if (work := (row.get('candidate_evidence') or {}).get(field)))
+        dois = sorted({value for work in works if (value := _doi(work.get('doi'))) and ',' not in value
+                       and not value.startswith('10.48550/arxiv.')})
+    else:
+        dois = sorted({value for row in rows.values() for field in ('doi', 'url')
+                       if (value := _doi(row[field])) and ',' not in value})
     records = {}
     inventory = []
     rejected = []
@@ -50,7 +65,7 @@ def run(queue, directory):
     for start in range(0, len(dois), 32):
         batch = dois[start:start + 32]
         query = urlencode({'filter': ','.join(f'doi:{doi}' for doi in batch), 'rows': len(batch),
-                           'select': 'DOI,title,author,published,type,relation'})
+                           'select': ARTICLE_FIELDS if candidate_dois else PUBLISHER_FIELDS})
         url = f'https://api.crossref.org/works?{query}'
         path = directory / f'{sha256(url.encode()).hexdigest()}.json'
         if path.exists():
@@ -61,6 +76,8 @@ def run(queue, directory):
                 with urlopen(Request(url, headers={'User-Agent': 'arXivProject-M3-citation-audit/3'}), timeout=20) as response:
                     content = response.read()
             except HTTPError as exc:
+                if candidate_dois and exc.code == 400:
+                    raise ValueError(f'Could not read article fields from Crossref: {exc.read()!r}') from exc
                 if exc.code in {400, 404}:
                     rejected.extend(batch)
                     continue
@@ -99,7 +116,7 @@ def run_bibliographic_search(queue, directory, limit):
     for key in ordered:
         row = candidates[key]
         query = urlencode({'query.bibliographic': ' '.join((row['title'], *row['authors'][:3])),
-                           'rows': 5, 'select': 'DOI,title,author,published,type,relation'})
+                           'rows': 5, 'select': PUBLISHER_FIELDS})
         url = f'https://api.crossref.org/works?{query}'
         path = directory / f'{sha256(url.encode()).hexdigest()}.json'
         if path.exists():
@@ -129,9 +146,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('queue', type=Path)
     parser.add_argument('directory', type=Path)
-    parser.add_argument('--bibliographic-limit', type=int)
+    lookup = parser.add_mutually_exclusive_group()
+    lookup.add_argument('--bibliographic-limit', type=int)
+    lookup.add_argument('--candidate-dois', action='store_true')
     args = parser.parse_args()
     if args.bibliographic_limit:
         run_bibliographic_search(args.queue, args.directory, args.bibliographic_limit)
     else:
-        run(args.queue, args.directory)
+        run(args.queue, args.directory, candidate_dois=args.candidate_dois)
