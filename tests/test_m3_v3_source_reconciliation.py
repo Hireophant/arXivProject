@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from scripts.reconcile_m3_v3_m1 import _record, adjudicate
+from scripts.reconcile_m3_v3_m1 import _record, adjudicate, bibliography_signature
 from scripts.recover_m3_v3_m2_bibtex import _recover
 from scripts.run_m3_export_v3 import _correct_references
 
@@ -115,3 +115,19 @@ def test_source_record_and_candidate_share_verified_semantic_scholar_identity():
     result, _ = adjudicate(_entry(), [_pool(candidate)], [work, candidate], {DOI: [work]})
     assert (result['status'], result['groundtruth_arxiv_id']) == ('MATCH', TARGET)
     assert json.loads(result['evidence'])['archive_links'] == [TARGET]
+
+
+def test_publisher_bibliography_requires_author_initials_and_does_not_override_ids():
+    entry = _entry(doi=None, authors=['A. Lovelace'])
+    work = dict(entry, authors=[AUTHOR], doi=DOI, arxiv_ids=[], s2_id=None,
+                source_url=f'https://api.crossref.org/works/{DOI}')
+    rival = _m1(ALT, 'unrelated', 'An Efficient Algorithm for Convex Optimization',
+                'Grace Hopper', '10.1234/unrelated')
+    signature = bibliography_signature(entry)
+    for metadata, expected in [(work, 'NO_MATCH'), (dict(work, authors=['Bea Lovelace']), None)]:
+        result, _ = adjudicate(entry, [_pool(rival)], [rival], {},
+                               bibliographic_metadata={signature: metadata})
+        assert (result and result['status']) == expected
+    result, _ = adjudicate(dict(entry, url=f'https://arxiv.org/abs/{ALT}'), [_pool(rival)], [], {},
+                           bibliographic_metadata={signature: work})
+    assert result is None

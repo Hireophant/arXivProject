@@ -2,6 +2,24 @@
 
 Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và chốt nhãn automatic. Nguyên tự rà pool automatic để phát hiện và xử lý lỗi dữ liệu M1/M2, rồi bàn giao bản đã kiểm cho Khánh chạy lại nhãn. Khánh vẫn gửi danh sách lỗi M3 để hai bên đối chiếu theo key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
 
+## Gói v3 đã đối chiếu nguồn
+
+Gói `data-M3/runs/v3-source-audited-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.466 `MATCH`, 39.697 `NO_MATCH` và 14.837 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
+
+| Nhóm gốc | Tổng | MATCH | NO_MATCH | PENDING |
+|---|---:|---:|---:|---:|
+| ID trích dẫn ngoài pool | 2.984 | 0 | 533 | 2.451 |
+| Fallback thiếu ứng viên | 4.204 | 161 | 241 | 3.802 |
+
+Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 14.766 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 9 ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+
+Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `8070ecbf68ee25d1bcb3b446800b3f5132efce1fe37d53a016d997213f9e2b5e`.
+
+```powershell
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-source-audited-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-source-audited-handoff"
+```
+
 ## Đối chiếu archive M1 và nguồn TeX
 
 Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 165 ca đủ bằng chứng và cả 165 đều khớp nhãn tay.
@@ -10,7 +28,7 @@ Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và 
 
 Runner lưu nguồn định danh và ứng viên chưa loại được theo từng key. `freeze-preflight` kiểm chứng gói và báo số ca `PENDING` mỗi split. Gói giữ `REVIEW_REQUIRED` khi bất kỳ split nào còn `PENDING`. [Đối chiếu M1](../../../scripts/reconcile_m3_v3_m1.py) · [Phục hồi BibTeX từ TeX](../../../scripts/recover_m3_v3_m2_bibtex.py) · [Runner đóng gói](../../../scripts/run_m3_export_v3.py)
 
-## Bàn giao v3 để kiểm chứng ngày 25/11/2026
+## Bản review đầu tiên ngày 25/11/2026
 
 Giữ v3 ở `REVIEW_REQUIRED`. Đã chạy lại **7.188 ca** trên đúng snapshot và split đã khóa. Nhóm `cited_id_outside_pool` còn 2.984 `PENDING`. Nhóm fallback có 2 `MATCH` có bằng chứng nguồn và 4.202 `PENDING`. Toàn bộ nhãn automatic có 24.562 `PENDING`. Phần xác minh M1/M2 tiếp tục trong cùng luồng review. Ledger `disputed_case_review.jsonl` có từng key, lý do cũ, DOI nếu có, số ứng viên, title và authors của năm ứng viên gần nhất, cùng quyết định mới. Bảng references M1 cung cấp arXiv ID, title và authors. DOI chỉ được coi là bằng chứng định danh khi có đối chiếu nguồn, ví dụ phiếu `Casassus`. [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl) · [Adjudicator](../../../scripts/adjudicate_v3.py)
 
@@ -26,7 +44,7 @@ python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-review-handoff" --ver
 
 ## Audit train v3 ngày 24/11/2026
 
-Các phân công ở mục này ghi theo mốc 24/11. Kết quả hiện tại nằm ở mục bàn giao 25/11.
+Các phân công ở mục này ghi theo mốc 24/11. Kết quả hiện tại nằm ở mục gói v3 đã đối chiếu nguồn.
 
 Đã chạy lại **1.990 bài automatic train, 89.597 citation** trên tập đã khóa bằng cleaner và runner chung. Lần chạy kiểm SHA-256 đầu vào, độ phủ và `MATCH` trong pool, đối chiếu **1.507 key** từ v2.2 và **104 ca audit** cũ. Gói review giữ `PENDING` ở ca thiếu bằng chứng, ID xung đột hoặc ca `MATCH` của v3 bị runner đổi sang `NO_MATCH`. Kết quả đề xuất có **34.616 `MATCH`, 30.490 `NO_MATCH` và 24.491 `PENDING`**. Trong 36 ca xung đột ID và audit cũ, 5 ca có `MATCH` sau khi đối chiếu nguồn, 31 ca vẫn `PENDING`. Mẫu mù lấy 10 ca mỗi nhóm rule theo seed 42. [Runner audit](../../../scripts/review_m3_v3_train.py) · [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl)
 

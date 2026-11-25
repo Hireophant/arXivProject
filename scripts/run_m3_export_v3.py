@@ -261,6 +261,13 @@ def build_package(args):
         _package_labels(root, labels, selection, manifest['snapshot_id'])
         _write_jsonl(root / 'combined_labels.jsonl', combined)
         _write_jsonl(root / 'disputed_case_review.jsonl', checks)
+        queue = _read_jsonl(args.review_queue) if args.review_queue else {}
+        _write_jsonl(root / 'pending_reviews.jsonl', (
+            dict(arxiv_id=label['arxiv_id'], citation_key=label['citation_key'],
+                 partition=partitions[label['arxiv_id']],
+                 evidence=queue.get(_key(label)) if partitions[label['arxiv_id']] == 'train' else None)
+            for label in labels if label['status'] == 'PENDING'
+        ))
         pred_path = root / 'data' / 'predictions' / 'part-00000.parquet'
         pred_path.parent.mkdir()
         export_predictions(predictions, pred_path, candidate_pool={
@@ -316,6 +323,12 @@ def verify_package(root, *, verify_ranking=False):
             or Counter(row['status'] for row in auto.values()) != manifest['automatic_status']):
         raise ValueError('Combined and packaged labels differ')
     partitions = {row['arxiv_id']: row['partition'] for row in publications}
+    queue_file = root / 'pending_reviews.jsonl'
+    if queue_file.exists():
+        queue = _read_jsonl(queue_file)
+        if (queue.keys() != {key for key, row in auto.items() if row['status'] == 'PENDING'}
+                or any(row['partition'] != partitions[key[0]] for key, row in queue.items())):
+            raise ValueError('Review queue differs from the unfinished automatic labels')
     filters = [('arxiv_id', 'in', list(partitions))]
     entries = pq.read_table(root / 'data' / 'bibtex', filters=filters).to_pylist()
     references = pq.read_table(root / 'data' / 'references', filters=filters).to_pylist()
@@ -415,6 +428,7 @@ def main():
     build.add_argument('--manual-labels', type=Path, nargs='+', required=True)
     build.add_argument('--archive-reviews', type=Path)
     build.add_argument('--reference-corrections', type=Path)
+    build.add_argument('--review-queue', type=Path)
     build.add_argument('--source-evidence', type=Path, action='append', default=[])
     build.add_argument('--m2-bibtex', type=Path, action='append', default=[])
     verify = commands.add_parser('verify')

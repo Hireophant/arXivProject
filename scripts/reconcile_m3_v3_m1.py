@@ -183,6 +183,13 @@ def _find_work(entry, own_records, by_doi, by_title, by_arxiv):
     return work, method
 
 
+def bibliography_signature(entry):
+    names = _name_initials(tuple(entry['authors']))
+    if not names or len(names) != len(entry['authors']):
+        return None
+    return json.dumps([_title(entry['title']), sorted(names)], ensure_ascii=False)
+
+
 def _work_from_registry(entry, official_arxiv, official_dois):
     cited = set(_cited_ids(entry))
     doi_values = {_doi(entry['doi']), _doi(entry['url'])} - {None}
@@ -225,14 +232,36 @@ def _work_from_tex(entry, confirmation, archive_sha):
                 year=entry['year'], occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
 
 
+def _fill_candidate_metadata(candidate, official, identifier):
+    if not official or official['arxiv_ids'] != [identifier]:
+        return candidate
+    title, verified_title = _title(candidate['title']), _title(official['title'])
+    people, verified_people = _authors(candidate['authors']), _authors(official['authors'])
+    if not verified_people or (people and not people.intersection(verified_people)):
+        return candidate
+    if title != verified_title and not (len(title) >= 8 and title in verified_title and people):
+        return candidate
+    if people and len(title.split()) >= 3:
+        return candidate
+    return dict(candidate, title=official['title'], authors=official['authors'],
+                author_source=official['source_url'], response_sha256=official['response_sha256'])
+
+
 def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None,
                tex_confirmation=None, archive_sha=None, official_arxiv=None, official_dois=None,
-               blocked_candidate=None):
+               blocked_candidate=None, bibliographic_metadata=None):
     work, method = _find_work(entry, own_records, by_doi, by_title or {}, by_arxiv or {})
     if not work:
         certified, official_method = _work_from_registry(entry, official_arxiv or {}, official_dois or {})
         if certified:
             work, method = certified, official_method
+    if not work and method == 'source_identity_missing' and bibliographic_metadata:
+        signature = bibliography_signature(entry)
+        publisher = bibliographic_metadata.get(signature) if signature else None
+        if (publisher and not _cited_ids(entry) and not _doi(entry['doi']) and not _doi(entry['url'])
+                and len(publisher['arxiv_ids']) <= 1
+                and bibliography_signature(publisher) == signature):
+            work, method = publisher, 'publisher_bibliographic_identity'
     if not work and method == 'source_identity_missing':
         work = _work_from_tex(entry, tex_confirmation, archive_sha)
         if work:
@@ -247,6 +276,7 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
             for identifier in record['arxiv_ids']:
                 archived_by_id[identifier].append(record)
     alias_links = []
+    candidate_source_links = []
     if not work['arxiv_ids'] and work['s2_id']:
         for identifier, candidate in pool_by_id.items():
             records = archived_by_id[identifier]
@@ -272,7 +302,10 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                 if blocked_candidate is not None:
                     blocked_candidate.update(identified_work=work, staged_candidate=candidate, archive_records=records)
                 return None, 'candidate_archive_metadata_missing_or_conflicting'
-            rival = records[0]
+            rival = _fill_candidate_metadata(records[0], (official_arxiv or {}).get(identifier), identifier)
+            if rival.get('author_source'):
+                candidate_source_links.append(dict(ref_arxiv_id=identifier, url=rival['author_source'],
+                                                   response_sha256=rival['response_sha256']))
             if (rival['s2_id'] == work['s2_id'] or (work['doi'] and rival['doi'] == work['doi'])
                     or not _different_work(work, rival)):
                 if blocked_candidate is not None:
@@ -288,7 +321,7 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
     result.update(arxiv_id=entry['arxiv_id'], citation_key=entry['citation_key'],
                   reviewer='OpenAI Codex (M1 archive reconciliation)',
                   evidence=json.dumps(dict(method=method, identified_work=work, candidate_ids=sorted(pool_by_id),
-                                           archive_links=alias_links,
+                                           archive_links=alias_links, candidate_source_links=candidate_source_links,
                                            criteria='Match by locked arXiv, S2 and title, or exclude each work by title with either distinct authors or separate archived arXiv IDs, DOIs and publication years'),
                                       ensure_ascii=False, sort_keys=True))
     return result, method
@@ -354,7 +387,8 @@ def _registered_metadata(path):
 
 
 def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_audit=False,
-        tex_confirmations=None, arxiv_metadata=None, doi_metadata=None):
+        tex_confirmations=None, arxiv_metadata=None, doi_metadata=None, arxiv_candidate_metadata=None,
+        bibliographic_metadata=None):
     if output.exists():
         raise FileExistsError(output)
     accounts = _archive_path(accounts)
@@ -436,7 +470,9 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
         if confirmations.keys() - pending.keys():
             raise ValueError('TeX confirmation keys are outside the selected train citations')
     official_arxiv = _registered_metadata(arxiv_metadata)
+    official_arxiv.update(_registered_metadata(arxiv_candidate_metadata))
     official_dois = _registered_metadata(doi_metadata)
+    official_bibliography = _registered_metadata(bibliographic_metadata)
     counts, unresolved, agreement = Counter(), Counter(), Counter()
     disagreements = []
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -456,6 +492,7 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                         entry, pools[pid], records_by_pub[pid], by_doi, by_title,
                         by_arxiv=by_arxiv, tex_confirmation=confirmations.get(key), archive_sha=inventory[pid]['m1_sha256'],
                         official_arxiv=official_arxiv, official_dois=official_dois, blocked_candidate=candidate_evidence,
+                        bibliographic_metadata=official_bibliography,
                     )
                 if decision:
                     counts[f"{decision['status']} / {route}"] += 1
@@ -485,6 +522,7 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                    verified_publications=len(records_by_pub), additional_publications_indexed=scanned,
                    m2_overlay_rows=len(overlays), tex_confirmation_rows=len(confirmations),
                    official_arxiv_records=len(official_arxiv), official_doi_records=len(official_dois),
+                   official_bibliographic_records=len(official_bibliography),
                    files_sha256={path.name: compute_content_sha256(path) for path in stage.iterdir()}))
         stage.rename(output)
     print(f'Reconciled {sum(counts.values())} of {len(pending)} {pool} train keys; {sum(unresolved.values())} remain')
@@ -498,9 +536,12 @@ if __name__ == '__main__':
     parser.add_argument('--manual-audit', action='store_true')
     parser.add_argument('--tex-confirmations', type=Path)
     parser.add_argument('--arxiv-metadata', type=Path)
+    parser.add_argument('--arxiv-candidate-metadata', type=Path)
     parser.add_argument('--doi-metadata', type=Path)
+    parser.add_argument('--bibliographic-metadata', type=Path)
     parser.add_argument('--m2-overlays', type=Path, nargs='*', default=[])
     args = parser.parse_args()
     run(args.package, args.accounts, args.output, scan_corpus=args.scan_corpus,
         m2_overlays=args.m2_overlays, manual_audit=args.manual_audit, tex_confirmations=args.tex_confirmations,
-        arxiv_metadata=args.arxiv_metadata, doi_metadata=args.doi_metadata)
+        arxiv_metadata=args.arxiv_metadata, doi_metadata=args.doi_metadata,
+        arxiv_candidate_metadata=args.arxiv_candidate_metadata, bibliographic_metadata=args.bibliographic_metadata)

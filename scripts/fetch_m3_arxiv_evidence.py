@@ -10,6 +10,7 @@ from xml.etree import ElementTree
 import pyarrow.parquet as pq
 
 from scripts.prepare_m3_train_rule_review import write_json
+from scripts.reconcile_m3_v3_m1 import _authors, _title
 from scripts.review_m3_v3_train import _key, _read_jsonl
 from src.matching.cleaning import _cited_ids
 from src.matching.contracts import normalize_arxiv_id
@@ -36,7 +37,7 @@ def read_feed(content, source_url):
     return rows
 
 
-def run(package, remaining, directory):
+def run(package, remaining, directory, *, candidate_metadata=False):
     directory.mkdir(exist_ok=True, parents=True)
     queue = _read_jsonl(remaining)
     target_ids = sorted({pid for pid, _ in queue})
@@ -48,6 +49,15 @@ def run(package, remaining, directory):
             cited = _cited_ids(entry)
             if len(cited) == 1:
                 ids.add(cited[0])
+    if candidate_metadata:
+        ids = set()
+        for item in queue.values():
+            detail = item.get('candidate_evidence') or {}
+            work = detail.get('candidate') or {}
+            candidate = detail.get('ref_arxiv_id') or (detail.get('staged_candidate') or {}).get('ref_arxiv_id')
+            if candidate and (not work or len(_title(work['title']).split()) < 3
+                              or not _authors(work['authors']) or detail.get('title_token_overlap', 0) >= .85):
+                ids.add(candidate)
     ids = sorted(ids)
     records = {}
     fetched = []
@@ -80,5 +90,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('package', 'remaining', 'directory'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--candidate-metadata', action='store_true')
     args = parser.parse_args()
-    run(args.package, args.remaining, args.directory)
+    run(args.package, args.remaining, args.directory, candidate_metadata=args.candidate_metadata)
