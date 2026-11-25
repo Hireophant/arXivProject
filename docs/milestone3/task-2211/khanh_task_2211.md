@@ -4,20 +4,20 @@ Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic 
 
 ## Gói v3 đã đối chiếu nguồn
 
-Gói `data-M3/runs/v3-next-candidate-evidence-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.496 `MATCH`, 43.251 `NO_MATCH` và 11.253 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
+Gói `data-M3/runs/v3-journal-and-primary-handoff.zip` hiện ở `REVIEW_REQUIRED` (giữ `data-M3/runs/v3-next-candidate-evidence-handoff.zip` làm mốc đối chiếu trước đó). Trong 90.000 nhãn automatic có 35.516 `MATCH`, 43.512 `NO_MATCH` và 10.972 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2 với đầy đủ metadata arXiv cạnh tranh, Crossref bài báo rút gọn và tọa độ tạp chí có ghim ISSN (`v3-journal-and-primary-reconciliation`: 13.544/24.491 key train tự động, tăng +284 so với mốc `v3-next-candidate-evidence-reconciliation` và 0 ca bị mất hay đổi quyết định đã chốt). Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
 
 | Nhóm gốc | Tổng | MATCH | NO_MATCH | PENDING |
 |---|---:|---:|---:|---:|
-| ID trích dẫn ngoài pool | 2.984 | 0 | 1.104 | 1.880 |
-| Fallback thiếu ứng viên | 4.204 | 164 | 830 | 3.210 |
+| ID trích dẫn ngoài pool | 2.984 | 0 | 1.145 | 1.839 |
+| Fallback thiếu ứng viên | 4.204 | 164 | 908 | 3.132 |
 
-Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 11.182 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+Gói chứa locked selection (`e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a`), 400 nhãn tay, 90.400 combined labels (`labels_sha256` = `ce527ed959782ec49397fded88e6dda8a74be9eae00a1fc179019c3d240a1684`) và predictions khớp một-một cùng sáu bảng Parquet thực tế (`papers`: 20.000, `references`: 366.253, `elements`: 8.900.012, `hierarchy`: 11.531.959, `bibtex`: 812.721, `predictions`: 90.400). `pending_reviews.jsonl` đi kèm 10.972 key chưa chốt: 10.901 key train (1.266 bài; lý do chính: `alternative_in_pool_not_excluded` 6.320, `source_identity_missing` 3.345, `citation_text_does_not_corroborate_archive` 684, `citation_title_conflicts_with_doi_record` 233, khác 319), 22 validation (`2606.18012` [2], `2609.03727` [20]) và 49 test (`2602.00521` [26], `2602.04590` [21], `2609.05828` [2], đều thuộc `review_weak_no_match` / `no_candidate_passed` theo quy trình held-out). Bổ sung 1.858 hàng BibTeX từ 40 overlay M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest review](../../../data-M3/handoff/khanh-20261121/automatic-v3-review-manifest.json) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
 
-Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `10e471a5b07a50b6fa2f68b853e1c4a47bf4fad2f80509e0554e9a9af31655e7`.
+Sau khi giải nén `data-M3/runs/v3-journal-and-primary-handoff.zip` (SHA-256 `693f7f6e735cd77cb3618fc9a51a466ecd4898e99c00045b14f24536a062d3db`, file `.sha256` kèm theo), chạy từ gốc repo với môi trường Python của dự án:
 
 ```powershell
-python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-next-candidate-evidence-handoff" --verify-ranking
-python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-next-candidate-evidence-handoff"
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-journal-and-primary-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-journal-and-primary-handoff"
 ```
 
 ## Đối chiếu archive M1 và nguồn TeX

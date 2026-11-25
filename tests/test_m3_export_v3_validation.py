@@ -135,6 +135,16 @@ def test_build_uses_staged_review_ledger_when_original_changes(tmp_path, monkeyp
     assert (out / 'review_inputs' / 'source_reviews.jsonl').read_text(encoding='utf-8') == 'original\n'
 
 
+def test_coverage_rejects_duplicate_prediction_or_label_keys():
+    row_a = {'arxiv_id': '2601.00001', 'citation_key': 'k1', 'partition': 'train', 'groundtruth_arxiv_id': None}
+    row_b = {'arxiv_id': '2601.00001', 'citation_key': 'k2', 'partition': 'train', 'groundtruth_arxiv_id': None}
+    partitions = {'2601.00001': 'train'}
+    with pytest.raises(ValueError, match='Duplicate citation key'):
+        validate_prediction_coverage([row_a, dict(row_a)], [row_a, row_b], partitions)
+    with pytest.raises(ValueError, match='Duplicate citation key'):
+        validate_prediction_coverage([row_a, row_b], [row_a, dict(row_a)], partitions)
+
+
 def test_real_package_when_supplied():
     path = os.environ.get('M3_V3_REVIEW_PACKAGE')
     if not path:

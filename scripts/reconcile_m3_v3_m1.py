@@ -34,6 +34,23 @@ APS_CITATION = re.compile(
     r'|(?:\(\d{1,3}\))?\s*\((?P<year_first>\d{4})\)\s*(?P<page_last>\d{1,8}))',
     re.I,
 )
+JOURNAL_ISSNS = {
+    'physics of plasmas': '1070-664X', 'phys. plasmas': '1070-664X',
+    'journal of chemical physics': '0021-9606', 'j. chem. phys.': '0021-9606',
+    'journal of computational physics': '0021-9991', 'j. comput. phys.': '0021-9991',
+    'nature': '0028-0836', 'science': '0036-8075',
+    'astronomy & astrophysics': '0004-6361', 'astron. astrophys.': '0004-6361', 'a&a': '0004-6361',
+    'monthly notices of the royal astronomical society': '0035-8711',
+    'mon. not. r. astron. soc.': '0035-8711', 'mnras': '0035-8711',
+}
+_JOURNAL_NAMES = '|'.join(map(re.escape, sorted(JOURNAL_ISSNS, key=len, reverse=True)))
+JOURNAL_CITATION = re.compile(
+    rf'(?<![\w.])(?P<journal>{_JOURNAL_NAMES})\s*,?\s+(?P<volume>[1-9]\d{{0,3}})\s*'
+    r'(?:,\s*(?P<page_first>[A-Z]?\d{1,8})(?:\s*[\u2013-]\s*[A-Z]?\d{1,8})?\s*\((?P<year_last>\d{4})\)'
+    r'|(?:\(\d{1,3}\))?\s*\((?P<year_first>\d{4})\)\s*,?\s*(?:no\.\s*\d+[\u2013-]?\d*\s*,\s*)?'
+    r'(?P<page_last>[A-Z]?\d{1,8}))(?!\w)',
+    re.I,
+)
 
 
 def _doi(value):
@@ -349,6 +366,38 @@ def aps_bibliography_coordinates(confirmation):
     return next(iter(coordinates)) if len(coordinates) == 1 else None
 
 
+def journal_bibliography_coordinates(confirmation):
+    coordinates = set()
+    for version in confirmation['versions']:
+        items = version.get('bibitems') or []
+        if len(items) != 1:
+            return None
+        matches = list(JOURNAL_CITATION.finditer(latex_to_text(items[0]['body'])))
+        lead = _name_initials(tuple(version['authors'][:1]))
+        if len(matches) != 1 or not lead:
+            return None
+        match = matches[0]
+        coordinates.add((
+            JOURNAL_ISSNS[match['journal'].lower()], match['volume'],
+            (match['page_first'] or match['page_last']).upper(),
+            int(match['year_first'] or match['year_last']), lead,
+        ))
+    return next(iter(coordinates)) if len(coordinates) == 1 else None
+
+
+def journal_coordinate_signature(issn, volume, page, year, lead):
+    return json.dumps([issn, volume, page, year, sorted(lead)], ensure_ascii=False)
+
+
+def journal_deposit_matches(publisher, issn, volume, page, year, lead):
+    first_page = re.split(r'\s*[\u2013-]\s*', publisher['page'] or '', maxsplit=1)[0].upper()
+    article_number = (publisher['article_number'] or '').upper()
+    return (publisher['publication_type'] == 'journal-article' and not publisher['is_update']
+            and issn in publisher['journal_issns'] and publisher['volume'] == volume
+            and page in {first_page, article_number} and publisher['year'] == year
+            and lead == _name_initials(tuple(publisher['authors'][:1])))
+
+
 def _work_from_bibliography_coordinates(entry, confirmation, archive_sha, publisher_articles):
     if not confirmation or confirmation['archive_sha256'] != archive_sha:
         return None
@@ -367,6 +416,26 @@ def _work_from_bibliography_coordinates(entry, confirmation, archive_sha, publis
         return None
     return dict(publisher, short_title_verified=True, archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
                 bibliography_coordinates=dict(volume=volume, page=page, year=year),
+                occurrences=[dict(version=row['version'], root=row['root']) for row in confirmation['versions']])
+
+
+def _work_from_journal_coordinates(entry, confirmation, archive_sha, journal_deposits):
+    if not confirmation or confirmation['archive_sha256'] != archive_sha:
+        return None
+    coordinates = journal_bibliography_coordinates(confirmation)
+    if not coordinates:
+        return None
+    publisher = journal_deposits.get(journal_coordinate_signature(*coordinates))
+    arxiv_ids, dois = _citation_identifiers(entry)
+    if (not publisher or not publisher['doi'] or arxiv_ids or dois - {publisher['doi']}
+            or len(publisher['arxiv_ids']) > 1 or not journal_deposit_matches(publisher, *coordinates)):
+        return None
+    cited_title, deposited_title = _title(entry['title']), _title(publisher['title'])
+    if len(cited_title.split()) >= 5 and cited_title not in deposited_title:
+        return None
+    issn, volume, page, year, _ = coordinates
+    return dict(publisher, short_title_verified=True, archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
+                bibliography_coordinates=dict(issn=issn, volume=volume, page=page, year=year),
                 occurrences=[dict(version=row['version'], root=row['root']) for row in confirmation['versions']])
 
 
@@ -398,12 +467,7 @@ def _fill_candidate_metadata(candidate, official, identifier, publisher=None):
                 author_source=official['source_url'], response_sha256=official['response_sha256'])
 
 
-def _correct_candidate_metadata(archived, correction, official, publisher_articles):
-    if not official or official['arxiv_ids'] != correction['arxiv_ids']:
-        raise ValueError('Candidate correction needs the official arXiv record')
-    if (official['response_sha256'] != correction['response_sha256']
-            or correction['title'] != official['title'] or correction['authors'] != official['authors']):
-        raise ValueError('Candidate correction differs from the pinned arXiv response')
+def _official_candidate_metadata(archived, official, publisher_articles):
     # Discard the legacy DOI on a corrected identity unless the deposit confirms this work.
     doi = _doi(official['doi'])
     deposit = publisher_articles.get(doi)
@@ -413,6 +477,23 @@ def _correct_candidate_metadata(archived, correction, official, publisher_articl
         doi = None
     return dict(archived, title=official['title'], authors=official['authors'], doi=doi,
                 author_source=official['source_url'], response_sha256=official['response_sha256'])
+
+
+def _candidate_from_official_pool_identity(candidate, official, records, work, publisher_articles):
+    identifier = candidate['ref_arxiv_id']
+    if not official or official['arxiv_ids'] != [identifier]:
+        return None
+    title = _title(official['title'])
+    lead = _name_initials(tuple(official['authors'][:1]))
+    if (not title or title != _title(candidate['ref_title']) or not lead
+            or lead != _name_initials(tuple(candidate.get('ref_authors', [])[:1]))):
+        return None
+    if any((work['s2_id'] and record['s2_id'] == work['s2_id'])
+           or (work['doi'] and record['doi'] == work['doi']) for record in records):
+        return None
+    restored = dict(arxiv_ids=[identifier], s2_id=candidate['ref_s2_id'], year=official['year'],
+                    source_publication=candidate.get('arxiv_id'), archive_record_count=len(records))
+    return _official_candidate_metadata(restored, official, publisher_articles)
 
 
 def _publisher_link(work, candidate, official):
@@ -482,9 +563,13 @@ def _separate_bibliography_entry(entry, work, rival, bibliography, official_arxi
     for key, row in sorted(candidate_rows.items()):
         other_ids, other_dois = _corroborated_bib_identity(row, rival)
         if (ids and other_ids and different_leads) or (dois and other_dois):
-            return dict(citation_key=key, title=row['title'], authors=row['authors'],
-                        arxiv_ids=sorted(other_ids), dois=sorted(other_dois),
-                        archive_sha256=rival['archive_sha256'])
+            proof = dict(citation_key=key, title=row['title'], authors=row['authors'],
+                         arxiv_ids=sorted(other_ids), dois=sorted(other_dois))
+            if archive_sha := rival.get('archive_sha256'):
+                proof['archive_sha256'] = archive_sha
+            else:
+                proof.update(source_url=rival['author_source'], response_sha256=rival['response_sha256'])
+            return proof
     return None
 
 
@@ -613,7 +698,7 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                tex_confirmation=None, archive_sha=None, official_arxiv=None, official_dois=None,
                blocked_candidate=None, bibliographic_metadata=None, publisher_articles=None,
                tex_link_confirmation=None, bibliography=None, candidate_corrections=None,
-               abbreviated_bibliography=None, collect_all_blockers=False):
+               abbreviated_bibliography=None, collect_all_blockers=False, journal_deposits=None):
     work, method = _find_work(entry, own_records, by_doi, by_title or {}, by_arxiv or {})
     if not work:
         certified, official_method = _work_from_registry(
@@ -638,6 +723,10 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
         work = _work_from_bibliography_coordinates(entry, tex_link_confirmation, archive_sha, publisher_articles)
         if work:
             method = 'pinned_tex_and_publisher_coordinates'
+    if not work and method in {'source_identity_missing', 'citation_text_does_not_corroborate_archive'} and journal_deposits:
+        work = _work_from_journal_coordinates(entry, tex_link_confirmation, archive_sha, journal_deposits)
+        if work:
+            method = 'pinned_tex_and_journal_coordinates'
     if not work and (method == 'source_identity_missing' or (
             method == 'citation_text_does_not_corroborate_archive'
             and _citation_identifiers(entry) == (set(), set()))):
@@ -697,16 +786,22 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
         blockers = []
         for identifier, candidate in pool_by_id.items():
             records = archived_by_id[identifier]
-            if (len(records) != 1 or records[0]['s2_id'] != candidate['ref_s2_id']
-                    or _title(records[0]['title']) != _title(candidate['ref_title'])):
-                blockers.append(('candidate_archive_metadata_missing_or_conflicting',
-                                 dict(staged_candidate=candidate, archive_records=records)))
-                if not collect_all_blockers:
-                    break
-                continue
             official_rival = (official_arxiv or {}).get(identifier)
-            if corrected := corrections.get(identifier):
-                rival = _correct_candidate_metadata(records[0], corrected, official_rival, publisher_articles or {})
+            archived_match = (len(records) == 1 and records[0]['s2_id'] == candidate['ref_s2_id']
+                              and _title(records[0]['title']) == _title(candidate['ref_title']))
+            if not archived_match:
+                rival = _candidate_from_official_pool_identity(candidate, official_rival, records, work,
+                                                              publisher_articles or {})
+                if rival is None:
+                    blockers.append(('candidate_archive_metadata_missing_or_conflicting',
+                                     dict(staged_candidate=candidate, archive_records=records)))
+                    if not collect_all_blockers:
+                        break
+                    continue
+            elif corrected := corrections.get(identifier):
+                if corrected != official_rival:
+                    raise ValueError('Candidate correction differs from the pinned arXiv response')
+                rival = _official_candidate_metadata(records[0], official_rival, publisher_articles or {})
             else:
                 deposit = (publisher_articles or {}).get(records[0]['doi'])
                 rival = _fill_candidate_metadata(records[0], official_rival, identifier, deposit)
@@ -716,6 +811,8 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
                 if rival.get('author_publisher_source'):
                     source_link['publisher'] = dict(url=rival['author_publisher_source'],
                                                     response_sha256=rival['author_publisher_sha256'])
+                if 'archive_record_count' in rival:
+                    source_link['archive_record_count'] = rival['archive_record_count']
                 candidate_source_links.append(source_link)
             if (rival['s2_id'] == work['s2_id'] or (work['doi'] and rival['doi'] == work['doi'])
                     or not _different_work(work, rival)):
@@ -844,7 +941,7 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
         tex_confirmations=None, arxiv_metadata=None, doi_metadata=None, arxiv_candidate_metadata=(),
         bibliographic_metadata=None, candidate_doi_metadata=(), tex_identifier_confirmations=(),
         use_linked_bibliography=False, reference_corrections=None, abbreviated_bibliographic_metadata=None,
-        collect_all_blockers=False):
+        collect_all_blockers=False, journal_metadata=None):
     if output.exists():
         raise FileExistsError(output)
     accounts = _archive_path(accounts)
@@ -949,11 +1046,13 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
     official_dois = _registered_metadata(doi_metadata)
     official_bibliography = _registered_metadata(bibliographic_metadata)
     abbreviated_bibliography = _registered_metadata(abbreviated_bibliographic_metadata)
+    journal_deposits = _registered_metadata(journal_metadata)
     publisher_articles = {}
     for path in candidate_doi_metadata:
         publisher_articles.update(_registered_metadata(path))
-    for deposit in abbreviated_bibliography.values():
-        publisher_articles.setdefault(deposit['doi'], deposit)
+    for registry in (abbreviated_bibliography, journal_deposits):
+        for deposit in registry.values():
+            publisher_articles.setdefault(deposit['doi'], deposit)
     tex_links = {}
     for path in tex_identifier_confirmations:
         tex_links.update(_tex_source_rows(path))
@@ -984,6 +1083,7 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                         candidate_corrections=corrections.get(pid),
                         abbreviated_bibliography=abbreviated_bibliography,
                         collect_all_blockers=collect_all_blockers,
+                        journal_deposits=journal_deposits,
                     )
                 if decision:
                     counts[f"{decision['status']} / {route}"] += 1
@@ -1016,6 +1116,7 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
                    official_arxiv_records=len(official_arxiv), official_doi_records=len(official_dois),
                    official_bibliographic_records=len(official_bibliography),
                    abbreviated_bibliographic_records=len(abbreviated_bibliography),
+                   journal_coordinate_records=len(journal_deposits),
                    publisher_article_records=len(publisher_articles),
                    tex_identifier_confirmation_rows=len(tex_links),
                    linked_bibliographies=len(bibliographies),
@@ -1041,6 +1142,7 @@ if __name__ == '__main__':
     parser.add_argument('--doi-metadata', type=Path)
     parser.add_argument('--bibliographic-metadata', type=Path)
     parser.add_argument('--abbreviated-bibliographic-metadata', type=Path)
+    parser.add_argument('--journal-metadata', type=Path)
     parser.add_argument('--candidate-doi-metadata', type=Path, action='append', default=[])
     parser.add_argument('--m2-overlays', type=Path, nargs='*', default=[])
     args = parser.parse_args()
@@ -1051,4 +1153,4 @@ if __name__ == '__main__':
         candidate_doi_metadata=args.candidate_doi_metadata, tex_identifier_confirmations=args.tex_identifier_confirmations,
         use_linked_bibliography=args.use_linked_bibliography, reference_corrections=args.reference_corrections,
         abbreviated_bibliographic_metadata=args.abbreviated_bibliographic_metadata,
-        collect_all_blockers=args.collect_all_blockers)
+        collect_all_blockers=args.collect_all_blockers, journal_metadata=args.journal_metadata)

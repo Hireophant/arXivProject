@@ -14,12 +14,24 @@ from urllib.request import Request, urlopen
 from scripts.prepare_m3_train_rule_review import write_json
 from scripts.reconcile_m3_v3_m1 import (
     _doi, _id, _registered_metadata, _title, bibliography_lead_signature, bibliography_signature,
+    journal_bibliography_coordinates, journal_coordinate_signature, journal_deposit_matches,
 )
 from src.matching.cleaning import _cited_ids
 from scripts.review_m3_v3_train import _read_jsonl
 
 PUBLISHER_FIELDS = 'DOI,title,author,published,type,relation'
 ARTICLE_FIELDS = PUBLISHER_FIELDS + ',ISSN,volume,page,article-number,update-to'
+
+
+def _response(directory, url):
+    path = directory / f'{sha256(url.encode()).hexdigest()}.json'
+    if path.exists():
+        return path, path.read_bytes()
+    time.sleep(1)
+    with urlopen(Request(url, headers={'User-Agent': 'arXivProject-M3-citation-audit/3'}), timeout=20) as response:
+        content = response.read()
+    path.write_bytes(content)
+    return path, content
 
 
 def _record(work):
@@ -74,22 +86,15 @@ def run(queue, directory, *, candidate_dois=False, known_metadata=()):
         query = urlencode({'filter': ','.join(f'doi:{doi}' for doi in batch), 'rows': len(batch),
                            'select': ARTICLE_FIELDS if candidate_dois else PUBLISHER_FIELDS})
         url = f'https://api.crossref.org/works?{query}'
-        path = directory / f'{sha256(url.encode()).hexdigest()}.json'
-        if path.exists():
-            content = path.read_bytes()
-        else:
-            time.sleep(1)
-            try:
-                with urlopen(Request(url, headers={'User-Agent': 'arXivProject-M3-citation-audit/3'}), timeout=20) as response:
-                    content = response.read()
-            except HTTPError as exc:
-                if candidate_dois and exc.code == 400:
-                    raise ValueError(f'Could not read article fields from Crossref: {exc.read()!r}') from exc
-                if exc.code in {400, 404}:
-                    rejected.extend(batch)
-                    continue
-                raise
-            path.write_bytes(content)
+        try:
+            path, content = _response(directory, url)
+        except HTTPError as exc:
+            if candidate_dois and exc.code == 400:
+                raise ValueError(f'Could not read article fields from Crossref: {exc.read()!r}') from exc
+            if exc.code in {400, 404}:
+                rejected.extend(batch)
+                continue
+            raise
         digest = sha256(content).hexdigest()
         items = [_record(row) for row in json.loads(content)['message']['items']]
         if {row['doi'] for row in items} - set(batch):
@@ -132,14 +137,7 @@ def run_bibliographic_search(queue, directory, limit, *, abbreviated_authors=Fal
                            'rows': 10 if abbreviated_authors else 5,
                            'select': ARTICLE_FIELDS if abbreviated_authors else PUBLISHER_FIELDS})
         url = f'https://api.crossref.org/works?{query}'
-        path = directory / f'{sha256(url.encode()).hexdigest()}.json'
-        if path.exists():
-            content = path.read_bytes()
-        else:
-            time.sleep(1)
-            with urlopen(Request(url, headers={'User-Agent': 'arXivProject-M3-citation-audit/3'}), timeout=20) as response:
-                content = response.read()
-            path.write_bytes(content)
+        path, content = _response(directory, url)
         digest = sha256(content).hexdigest()
         matching = {}
         for result in json.loads(content)['message']['items']:
@@ -156,6 +154,37 @@ def run_bibliographic_search(queue, directory, limit, *, abbreviated_authors=Fal
     print(f'Found unique publisher records for {len(records)}/{len(ordered)} bibliographic searches', flush=True)
 
 
+def run_journal_search(queue, directory):
+    directory.mkdir(exist_ok=True, parents=True)
+    targets = {}
+    for row in _read_jsonl(queue).values():
+        coordinates = journal_bibliography_coordinates(row)
+        if coordinates:
+            targets.setdefault(journal_coordinate_signature(*coordinates), (coordinates, row['versions'][0]['authors'][0]))
+    records, inventory = {}, []
+    for key, (coordinates, author) in sorted(targets.items()):
+        issn, volume, page, year, _ = coordinates
+        query = urlencode({'query.bibliographic': f'{author} {volume} {page} {year}',
+                           'filter': f'from-pub-date:{year}-01-01,until-pub-date:{year}-12-31',
+                           'rows': 20, 'select': ARTICLE_FIELDS})
+        url = f'https://api.crossref.org/journals/{issn}/works?{query}'
+        path, content = _response(directory, url)
+        digest = sha256(content).hexdigest()
+        matching = {}
+        for result in json.loads(content)['message']['items']:
+            work = _record(result)
+            if work['doi'] and work['title'] and journal_deposit_matches(work, *coordinates):
+                matching[work['doi']] = work
+        if len(matching) == 1:
+            records[key] = dict(next(iter(matching.values())), api_query=url, response_sha256=digest)
+        inventory.append(dict(path=path.name, url=url, sha256=digest))
+    output = directory / 'journal_metadata.json'
+    write_json(output, records)
+    write_json(directory / 'manifest.json', dict(requested=len(targets), retrieved=len(records), responses=inventory,
+                                                 metadata_sha256=sha256(output.read_bytes()).hexdigest()))
+    print(f'Verified {len(records)}/{len(targets)} publisher records by pinned journal coordinates', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('queue', type=Path)
@@ -163,10 +192,15 @@ if __name__ == '__main__':
     lookup = parser.add_mutually_exclusive_group()
     lookup.add_argument('--bibliographic-limit', type=int)
     lookup.add_argument('--candidate-dois', action='store_true')
+    lookup.add_argument('--journal-coordinates', action='store_true')
     parser.add_argument('--abbreviated-authors', action='store_true')
     parser.add_argument('--known-metadata', type=Path, action='append', default=[])
     args = parser.parse_args()
-    if args.bibliographic_limit:
+    if args.journal_coordinates:
+        if args.known_metadata or args.abbreviated_authors:
+            parser.error('--journal-coordinates expects the original bibliography ledger')
+        run_journal_search(args.queue, args.directory)
+    elif args.bibliographic_limit:
         if args.known_metadata:
             parser.error('--known-metadata expects exact DOI lookup')
         run_bibliographic_search(args.queue, args.directory, args.bibliographic_limit,

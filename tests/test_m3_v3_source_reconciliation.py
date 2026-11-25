@@ -6,6 +6,7 @@ import pytest
 from scripts.fetch_m3_doi_evidence import _record as crossref_record
 from scripts.reconcile_m3_v3_m1 import (
     _record, _registered_metadata, adjudicate, bibliography_lead_signature, bibliography_signature,
+    journal_bibliography_coordinates, journal_coordinate_signature,
 )
 from scripts.recover_m3_v3_m2_bibtex import _recover
 from scripts.run_m3_export_v3 import _correct_references
@@ -270,7 +271,16 @@ def test_two_corroborated_dois_in_locked_bibliography_can_exclude_related_title(
     result, _ = adjudicate(*args, bibliography=bibliography)
     assert result['status'] == 'NO_MATCH'
     proof = json.loads(result['evidence'])['candidate_source_links'][0]['separate_bibliography_entry']
-    assert proof['citation_key'] == 'fluid-models'
+    assert proof['citation_key'] == 'fluid-models' and proof['archive_sha256'] == 'a' * 64
+    official = dict(rival, source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    publisher = dict(rival, source_url=f'https://api.crossref.org/works/{rival_doi}', response_sha256='c' * 64)
+    ref = dict(_pool(rival), ref_authors=[AUTHOR])
+    duplicate = dict(rival, s2_id='duplicate')
+    result, _ = adjudicate(entry, [ref], [work, rival, duplicate], {DOI: [work]}, bibliography=bibliography,
+                           official_arxiv={ALT: official}, publisher_articles={rival_doi: publisher})
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['candidate_source_links'][1]['separate_bibliography_entry']
+    assert proof['source_url'] == official['source_url'] and proof['response_sha256'] == 'b' * 64
     result, _ = adjudicate(*args, bibliography=bibliography, official_dois={
         DOI: dict(work, arxiv_ids=[ALT]),
     })
@@ -486,4 +496,51 @@ def test_short_arxiv_title_needs_pinned_identifier_and_lead_author(citation_titl
     assert route == 'pinned_tex_and_official_arxiv_identifier'
     tex['versions'][0]['authors'] = ['Grace Hopper']
     result, _ = adjudicate(entry, [ref], [work], {}, **options)
+    assert result is None
+
+
+def test_journal_coordinates_require_same_serial_year_page_and_author():
+    doi = '10.1234/citation'
+    entry = _entry(title='J. Comput. Phys.', doi=None)
+    item = dict(entry, version='v1', root='main.tex',
+                bibitems=[{'body': 'A. Lovelace, J. Comput. Phys. 531 (2025) 113922.'}])
+    confirmation = dict(archive_sha256='a' * 64, versions=[item])
+    coordinates = journal_bibliography_coordinates(confirmation)
+    assert coordinates[:4] == ('0021-9991', '531', '113922', 2025)
+    publisher = dict(doi=doi, arxiv_ids=[], s2_id=None, title=TITLE, authors=[AUTHOR],
+                     source_url=f'https://api.crossref.org/works/{doi}', publication_type='journal-article',
+                     journal_issns=['0021-9991'], volume='531', page=None, article_number='113922',
+                     year=2025, is_update=False)
+    rival = _m1(ALT, 'another-work', 'Convergence Methods for Differentiable Optimization', 'Grace Hopper', None)
+    args = (entry, [_pool(rival)], [rival], {})
+    signature = journal_coordinate_signature(*coordinates)
+    options = dict(tex_link_confirmation=confirmation, archive_sha='a' * 64)
+    result, route = adjudicate(*args, **options, journal_deposits={signature: publisher})
+    assert result['status'] == 'NO_MATCH' and route == 'pinned_tex_and_journal_coordinates'
+    assert json.loads(result['evidence'])['identified_work']['bibliography_coordinates']['issn'] == '0021-9991'
+    for mismatch in (dict(journal_issns=['0021-9606']), dict(year=2024), dict(authors=['Grace Hopper']),
+                     dict(article_number='113923')):
+        result, _ = adjudicate(*args, **options, journal_deposits={signature: dict(publisher, **mismatch)})
+        assert result is None
+    confirmation['versions'].append(dict(item, version='v2', bibitems=[
+        {'body': 'A. Lovelace, J. Comput. Phys. 531 (2025) 113923.'},
+    ]))
+    assert journal_bibliography_coordinates(confirmation) is None
+
+
+def test_primary_record_can_restore_duplicate_candidate_archive_rows():
+    work = _m1(None, 'cited-work', TITLE, AUTHOR, DOI)
+    rival = _m1(ALT, 'record-a', 'Convergence Methods for Differentiable Optimization', 'Grace Hopper', None)
+    duplicate = dict(rival, s2_id='record-b')
+    ref = dict(_pool(rival), ref_authors=['Grace Hopper'])
+    official = dict(rival, source_url=f'https://arxiv.org/abs/{ALT}', response_sha256='b' * 64)
+    args = (_entry(), [ref], [work, rival, duplicate], {DOI: [work]})
+    assert adjudicate(*args) == (None, 'candidate_archive_metadata_missing_or_conflicting')
+    result, _ = adjudicate(*args, official_arxiv={ALT: official})
+    assert result['status'] == 'NO_MATCH'
+    proof = json.loads(result['evidence'])['candidate_source_links']
+    assert proof[0]['archive_record_count'] == 2 and proof[0]['response_sha256'] == 'b' * 64
+    conflict = dict(duplicate, doi=DOI)
+    result, _ = adjudicate(_entry(), [ref], [work, rival, conflict], {DOI: [work]},
+                           official_arxiv={ALT: official})
     assert result is None

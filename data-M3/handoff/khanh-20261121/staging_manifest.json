@@ -2,27 +2,27 @@
   "artifacts": {
     "automatic-v3-review-manifest.json": {
       "bytes": 605,
-      "sha256": "31db31bc7f34717e28c86b9d302ccd79ab21d35e95e4b6c791b20c4908db1f8f"
+      "sha256": "ac91c4bba43dfdd11c3f1717f7d26440a936be68d186006e52f499a0d2434056"
     },
     "automatic-v3-review.zip": {
-      "bytes": 5577143,
-      "sha256": "17ea19c3d58e4616724aff6545b6f8ab800316efd323e50f029fa9cae5e857e8"
+      "bytes": 5702618,
+      "sha256": "062d665375e8e889898b5b773f9faf20e4e932500ea0619fa6dec9998316112c"
     },
     "automatic_labels.jsonl": {
-      "bytes": 78036130,
-      "sha256": "f4375f4a5530b4a82443e74d3fe9a739b78bc714f8243655b57683f1ad034920"
+      "bytes": 79048746,
+      "sha256": "ce527ed959782ec49397fded88e6dda8a74be9eae00a1fc179019c3d240a1684"
     },
     "combined_labels.jsonl": {
-      "bytes": 78188162,
-      "sha256": "61a8e0703e3ac135642bfe93ae9063d557adf50a7ed0e48bf18f2d79e893cf83"
+      "bytes": 79200778,
+      "sha256": "f745a8353c73ba6c2e41a367240c6081e62801bdaaf02972b5cd2feb868f2d7c"
     },
     "common_inventory.csv": {
       "bytes": 8151254,
       "sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075"
     },
     "disputed_case_review.jsonl": {
-      "bytes": 16582048,
-      "sha256": "bd2ba0a760fff09ad970dc6b7da4b11b04bf899fd25422f973cc66839c50040f"
+      "bytes": 16582167,
+      "sha256": "1960dcf34b53b47202832d9aef766ca547e359bc74742b4d9eecae7a755aefaf"
     },
     "locked_selection/manual_entries.csv": {
       "bytes": 11748,
@@ -197,12 +197,12 @@
       "sha256": "f40ab2c1ca2859e033e7fad41cf7fb4aa6f7a4e8d68f9632880152503ea70b08"
     },
     "pending_reviews.jsonl": {
-      "bytes": 21440751,
-      "sha256": "cae2f9ab2e0f9630e86bab03f20bb82de3dab3380f0642139edf7f679a7b5cc6"
+      "bytes": 52801637,
+      "sha256": "4f38c0827f5a30cd5369bab5d7eac81689ff16b26b9847c62180884b1138491e"
     },
     "review_inputs/archive_reviews.jsonl": {
-      "bytes": 22176313,
-      "sha256": "9f2c8c14092b2f257123009f0d97e7cf77c1534da39b637e2efe8dffbfbf1d96"
+      "bytes": 23107931,
+      "sha256": "26be225a82b07d5fe54873e36b60dba9ed35d3f9cdfff7c23e5a8748ac041e01"
     },
     "review_inputs/automatic-v3-final-manifest.json": {
       "bytes": 1272,
@@ -221,8 +221,8 @@
       "sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370"
     },
     "review_inputs/manifest.json": {
-      "bytes": 2455,
-      "sha256": "2d415e0be87dd85d4411f4de32c7b6ce790b285489a64ed515ccfb2607b37fae"
+      "bytes": 2603,
+      "sha256": "d3565dcf20042aa9eb994b2a492d9b816eca3a6df032cdd182cb16ad26f8fe11"
     },
     "review_inputs/original_reference_shards/Danh-acc01.parquet": {
       "bytes": 4605450,
@@ -257,8 +257,8 @@
       "sha256": "f343b3fb160ab95e479217ca9ea2e6ad2ac5400232c2b432263534898d752504"
     },
     "review_inputs/remaining.jsonl": {
-      "bytes": 20581745,
-      "sha256": "93668eb15d8c8477caf8eaca7e59bc4951e5313cbe00ba379c89980183b7f918"
+      "bytes": 52100099,
+      "sha256": "ae55f6e7f777b34f4a80206b0e03207359aa3cc111da13a1121bd6d40de73669"
     },
     "review_inputs/source_recovery.jsonl": {
       "bytes": 1138727,
@@ -267,6 +267,598 @@
     "review_inputs/source_reviews.jsonl": {
       "bytes": 17933,
       "sha256": "ae37611584ac3bef46b9bbb818555a24099b9e5eeeef42323f015c1ead1e9e16"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/00052c4ad08b5ffdd454f6b5710813346c5f38318865d3c1210b2c7616458ad9.xml": {
+      "bytes": 134729,
+      "sha256": "ae8c94e0db4960663f66c3b63ba9c7bdc3e5464561df2d42d1f0f29b105b036a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/01fe5e5c8b31db939bc798becd3b81025231b001094392ea006a63cd1fb4ebe6.xml": {
+      "bytes": 118068,
+      "sha256": "e2f5123cb239bcc2293be63d40a637a876fbcd556c871c7447fac87201bf8026"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/021a66488ed5942f83bdd6b47340470014f539943590ea8db5d6bc2b34f1924c.xml": {
+      "bytes": 139206,
+      "sha256": "32ed66f609267be313879434c5e4946102d4231a65064c7ab0acbf93d0fd48bd"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/02d5746354eef978d3ff1e98e43459897d147a125329c50f94ac3e6da1b05153.xml": {
+      "bytes": 136938,
+      "sha256": "bafc89f074ba6ef2290920c33e843d22c7671393f69f0d3817dc3ab324a027b6"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/03260459490215a95d7e54ac804858b14f2effc45e5666ec57b6666d23315caa.xml": {
+      "bytes": 130733,
+      "sha256": "d68af6a00d8461433e1c78155e7870ff0352b79376206abad2551579876d9e58"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/061bd2b34e410c0403c3b004c85124d857281e39c941c4debaf6fab7c0059001.xml": {
+      "bytes": 117496,
+      "sha256": "323aa14a6571093888f60c95e1665b09f67e36399b0ecebcde963b31c790e407"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/07005f1900fed7f5aabdc04b2e6067e8427db6a89ec129b393ed75f54be3681b.xml": {
+      "bytes": 131721,
+      "sha256": "daacbe32000c57494bc9ceb67768c28f716e93b967cfac05712b27b8a1510d2b"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/0834540ad13eb71248aac411a4b7cbe54ebacfb0a82d6ea2ff265496bd711902.xml": {
+      "bytes": 123857,
+      "sha256": "4c240a42f2b4c754ae4b7c04b4e46d419d1e70410e6ff23eb9c737b99bae49a7"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/0e1ccf1009005cd7bf844fc585f5bceca643dae2d6f8588c941e185b6e98e720.xml": {
+      "bytes": 124939,
+      "sha256": "bc4380be2b20034c135535a7673d4342c624f61e3f9ca0f326063b89e57a442a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/0f74d28f8d83aae341980cc5abf8e34b72de5e999f3473359b0d772382546ef8.xml": {
+      "bytes": 125884,
+      "sha256": "8c6c104f22d4659341fff9f88bf91d3a71f0ef505c695d70903ecdc52ff203be"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/118023fb879b1800a5adead94cdd7fce7ebd9a4253583995c4e4001b6d2d4d1f.xml": {
+      "bytes": 111482,
+      "sha256": "25a0266dad6540eef2b9ad8208b72d12ed687bcbc7be3ab874fbff4436eae168"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/12cef6d3d4870a7eef3928a66632ee76a7f2ddf7d55b550d676fab86eb38172a.xml": {
+      "bytes": 127137,
+      "sha256": "4ba92a3d8206cef54ae6ebda32a88f0ab689f458a52df717fb4a6168aa00dfe8"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/130394702bb9308196be66a632dfdd6c957a0ff80502f1e57fcde743a59f5296.xml": {
+      "bytes": 122803,
+      "sha256": "34bd3c3fe889fa99cbc690f13a069be79a5de6c134d7ea3226cecc9a4db7a0e7"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/13880980bf260bef0049bd0721a402409cc6b796f674900c7def2337c4924277.xml": {
+      "bytes": 147572,
+      "sha256": "b1b14786129b7cdac303ffaa3ff9c698cf72221d875d4dcb4b0c08f8f5959b6e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/1488b44e4014912d467d3378e64dd15a73efc985185c71b89b5429cf0c4171c4.xml": {
+      "bytes": 130353,
+      "sha256": "0476ff3509ec15de3137b38192bfdea2efa24d52ab29e1d0c8949eeba1c9cfdf"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/16dcb9b99bc0138dd6beff63b40c54122d7880591bca75950dfc9facd57f1567.xml": {
+      "bytes": 113005,
+      "sha256": "c5a8666dce2df1dc3ae9a10e725b752baf173896d9515cd6bd7558e20a535258"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/180565fc1500b194f31d0495a0a33808cf9d247f58f1b0442bb091ec97146bd4.xml": {
+      "bytes": 130690,
+      "sha256": "a0a2f12a0386165836c36f40222c1e511d0721ccfb2bab8eda2c8f423de811ce"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/1bf0882c581cbd60bf72ef93da9f8e024345faaf1970781a7ab718c5f10af84e.xml": {
+      "bytes": 124864,
+      "sha256": "452786307a6340bb51f2e67b6f4adbd153a0952a02f808b3c2ae58466d0e8c51"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/213435a22adb9e58c753cfc14b16bb5993ebb2d48ccaf3853901ee0b7376f0d3.xml": {
+      "bytes": 117905,
+      "sha256": "5e53be47cca9492a24c885e86f26f0c0235aafc365c94d65270197c32776fa49"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/21f2a38884884ed1824d0061a523d741e4247718981c962d0346f3f042244748.xml": {
+      "bytes": 136119,
+      "sha256": "7e966840e7e3f0af57d4c1a2504e124391f1add0552b3afbd02fbcfdff8c1b42"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/22db310863013272a015131a5012821f6746c088c865259d855a44a84525cecd.xml": {
+      "bytes": 131046,
+      "sha256": "5267c2cb43489a062f1df58f385570d3abdd7e590b7b76fc945d3453e60edd41"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/2446636d2924d92e95be456b583c81246a6a5e6e6bb03c8e98216ccd5232b248.xml": {
+      "bytes": 130110,
+      "sha256": "8e129e253cb18827d204bf3979c40865bccebf4311ce734eb3fbe2cb20785501"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/249694504a4cb1163f21fd2ea85d3d8e9aea5162bb1cc419548f4645425bf66a.xml": {
+      "bytes": 140859,
+      "sha256": "7e5810c4a6009745c95a495c214650b919442e335c418cddf0edfe95b19a0259"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/2714b0f2ddacf64a5e30d628c136ad7a3a7a6d3ce4a2a8457b168da8cb0c2992.xml": {
+      "bytes": 96203,
+      "sha256": "d5c563e521d9ac1feee877bbd6c2186a241a983691678cb44856dfce93f4de5b"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/276add35b7902c223efe32ff740ae4bea8483b6c566d474abfa5fa97eb4fb7f1.xml": {
+      "bytes": 132394,
+      "sha256": "85e9ae890e89bd25f6aa9d1df66ae5b5b197ca32e469290cf5b0a9354ed8ad65"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/2860df74680554fac9c5a094952c6fb81e89497610470d2718909bc18f3daa79.xml": {
+      "bytes": 125978,
+      "sha256": "b29c6c4644a3aadfe5344114443cb3e388f1d5199a1a139ffc9e37e775bec1c8"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/2e90009f83d5f8bb388819a0d9635721d4f0b16049c303b8649db4c30945430a.xml": {
+      "bytes": 125795,
+      "sha256": "2c03057e887329421264dbec41cfddf20772f9b9d1e318b46b81e919baf26c60"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/33a2462c00e7db5d22780692eda569799c213d84db47150bfeae7c9047ab8837.xml": {
+      "bytes": 134765,
+      "sha256": "6a3e7237fb6b9f6cd61d912d3c9f357bb11008cc3f138af6dc3deb6ad81a0d2a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/358913bb54f5a6a593a7dc73df15c0299d4ad62a40a72c2079d294ce3719a4c6.xml": {
+      "bytes": 124919,
+      "sha256": "609331a0e514fcc2c6f4b74f66188eba57760cc2101482a1beb559a7c73b9353"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/3633f866bdfb59bc6992bf48683ff835fa6273b5f201cef6b24be369ed83b79a.xml": {
+      "bytes": 118094,
+      "sha256": "8e52e0a65686cc094a17bc0fe5eaba2fd0c197e0a3c706d147261f34acc3545e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/399fbb5f03582c0e5782d3d283e232a876cbc56b2d47750c0f3f1d9e248b5dcd.xml": {
+      "bytes": 124775,
+      "sha256": "f042df962935f2f687cd1026e004042e890e100ab503d4521a891fe43ab03f75"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/3a0bb19e7d53020033e8d360ed8863c1866a9759628df78bd7406bbd1804e6b9.xml": {
+      "bytes": 139280,
+      "sha256": "f761a623ec8af850a427cf8cc82a7025069e12a4af0baff5eeef1a7bf8dfe82e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/41057b7344ea71d9822bd905f0dca2afd458f24bcc8357b2a07726e3c2c64603.xml": {
+      "bytes": 134940,
+      "sha256": "26e3c39deacc7dff07c8ed7a706161e479ef871250948d1428c02f93f882df31"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/474c95534ce6442502bf5815bef2d7e432d865f68da35e7b9361b8398e53b016.xml": {
+      "bytes": 125356,
+      "sha256": "bd9d42a60ca5ae1e6cfe609362f0e69379c77f6071dc6126da460b58abde76b8"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/475fd5d2d12a802c8d0c00541786ce96669635a4059ac7ac1a7122d14438a48e.xml": {
+      "bytes": 124717,
+      "sha256": "92283d62610732712c1ff23025e2ed554e02e86bed770eb9ba6936bfac40e6ce"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/4b0fbedb93fc76f7f84b0e25c5a6e3e97f3d4f726283f20377f88bdef2e40fb1.xml": {
+      "bytes": 124639,
+      "sha256": "531611ed2aa5e1bcf1302398847944189ccc59bc4fa869f371f65035c298c68d"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/4f9f242b43cfc8d772f0b050d37c95d362a5b5137a380e22b60f78ec88991054.xml": {
+      "bytes": 126023,
+      "sha256": "74a9f37027b6f7cfb60c1e28c5ccdcf9359a560e1ac86891d6d4bbb83011b0fb"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/5369ede570458aa71af2d0b0dc1e675937272dcd0cf556faa5009d4f10b1d7e7.xml": {
+      "bytes": 115405,
+      "sha256": "7422d805106819f683878fd055c7d7b6ae9d741377847b207f6e9469105cefb9"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/57df0a265f1ae5967d6b63be8c8d55eed950fbb86f6e2764cd376a2e786d1c76.xml": {
+      "bytes": 133367,
+      "sha256": "31b3be41a7662d9efccde23f1ab39ade8ae1a03d94493ec902fb3ec3b9969440"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/5cfa88e6090540398d793ddad018332d9a74cecf87384ec3aa4f0d672b1397b1.xml": {
+      "bytes": 121946,
+      "sha256": "554a9785a3a68a895cd23119a528d853d612cb0b3c5873dc2b1635d5606e402f"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/5dfe1b5a7539ba05f993fc44851dd1449c0731ab6d147f45bad96de863f6ed45.xml": {
+      "bytes": 123574,
+      "sha256": "05b7da51d8a35daef54943370968c41b3560538196d35e56decb99550d046598"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/5f8c008a074ca78406c145eda49b1853b7f71354ba96648d3493d3050cd1022b.xml": {
+      "bytes": 124227,
+      "sha256": "d8d4d69e14c3df923961bf1e86d51c9b4b21e178f056baacbb24ca08986c3ef3"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/61a82bdfdb71456a794dc75c381f316f3bb8d15dc72a500f6794a1b44c11e1cc.xml": {
+      "bytes": 139037,
+      "sha256": "0f293d42784fb8eb927e3c560a8401b138128f6ae60a45a5944541a3c3b0c097"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/645980400c7af3b92673d7f586054655b8bc54302c4425d5c78fdbfc43f7421b.xml": {
+      "bytes": 120362,
+      "sha256": "2dbc5b42fa021e81660838b209c67893dcb6197862f632b4d621125993abea0b"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/65875ac3f9442ce8d91e1eeab2c8e6948da73f45d5340c5f99d2cee136ef856d.xml": {
+      "bytes": 129074,
+      "sha256": "139c3b89bdc14d575da56c61219717b016783d82b93b9e160df32c9a2157b382"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/65bb258027a17fe30281912fbabf5a7b5c5b869122c499286994d1012a23e32d.xml": {
+      "bytes": 122647,
+      "sha256": "0986abfbdade4702b90beae88000badf9f02623f46abd0faa5bd9ffa8af82ca1"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/6622fecbf01eea0db40984b7b5bb08df9920d7abd59809491f73c4be7035108c.xml": {
+      "bytes": 141167,
+      "sha256": "a6587669a27eaa10d86fb54d359618f572a882316bceca414235c5dd2dec8dff"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/66f021d20565d049a8b52c94836986ada1cd4f37abc881c0c14920a5db292c9c.xml": {
+      "bytes": 133862,
+      "sha256": "99d6cdb42b27f7561c67de3adca4817004d068b97fee5802103dedec48353d21"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/6793807eecedd25d850e830d5f088bc6a1685af042fa52fc369ed9dc1626969f.xml": {
+      "bytes": 119644,
+      "sha256": "3ba18c5bb55daf950b1f87c360fe21c76818b3f9ad3df711938bbf49740b0207"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/6a2c7e42f623ac6f38c071fa44372f57498feda453e2d1e3f05dff5bbf595587.xml": {
+      "bytes": 125210,
+      "sha256": "f5002772a794df783d3db19575677a37fe742909dbaad6b5d12dace83b5a7487"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/6a5d8bfe55d2723d0da71a253c1f18af367c343c305eb907df2e955e31d2dd3a.xml": {
+      "bytes": 133260,
+      "sha256": "5efbc8c3c5a63774055f490abe39d9e935d107277cd2959548c64dc096755c89"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/6df457061e09f8090000ec112a2b9c5b3cd4e68f0df4e46cf7cc34710f38ba69.xml": {
+      "bytes": 150720,
+      "sha256": "f9078395fc132fabfee0a6ea2a294eaaba0f0cec9d4b2e2f261a0344efb42e0e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7176a9422b1ae0287d01004b6eb06982d8f2284fe96fc97f33398cd494639679.xml": {
+      "bytes": 156302,
+      "sha256": "6edff67e5a41b0effe342941be51276e4b892b8bb89a41891eff280a6c123a35"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7419ceaf3728504130fbd21687f88407d7ac831815b63a1be259b88040dc7f65.xml": {
+      "bytes": 123952,
+      "sha256": "d52b373ae270393919ce39fffcc26b983635ea9f497bf8d0fa1bd3506efd63e4"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/76cb33004926983bbefd989aa9b60aee1cc049d157d760a88c957ed7956c8443.xml": {
+      "bytes": 234272,
+      "sha256": "0d2b2321d844a09f0edca6f859fd9ae254a551278c24848231b151e5ad091fee"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7708c60626d90ffc6c18e1f16567d5d94a25752eee199504a28cb04f5cf11e57.xml": {
+      "bytes": 123028,
+      "sha256": "7e33801e346190eed39ffabe87266f28bb5730d1afc44676a255da50000a4c87"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7c1ac03f769fbcc117025b8e8df0913251ece4331b1a811928d6a7cc151feec0.xml": {
+      "bytes": 127192,
+      "sha256": "87191e2434fd32b52ebdd543583c2b9ed59de1bfef9ff75af36c25c0e2e3f90a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7c3724c94cead67cc467ce2e7d05ac0ce9084006e16b1720ba2a4b85f07b086b.xml": {
+      "bytes": 135201,
+      "sha256": "89a3284df9c057d6ed0759b466d86fbcc0fbaa884cacc96e6a072e99ca655296"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7c802a385d966c081e70d2427f44d2befbdb83a3699bfd1408219002c5409155.xml": {
+      "bytes": 130012,
+      "sha256": "bb877343aebf9a824e1edc63170b14900c908da5f8ecf119d3a5c26360e8f154"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7cc6bf42bb2e802c15d1cbb5c443cea2d7792966277f0f4a59d702032a0d88c1.xml": {
+      "bytes": 126856,
+      "sha256": "c510821bed8c6ac76bd3baed1251ce7227f4a4da4e56951f947a88b0a8a6c054"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7f2581dc05369d3833216d46a689602e936199901c5bb10739d9a00ff56fca2f.xml": {
+      "bytes": 197792,
+      "sha256": "55e891a198ddc72dc89e75bbf13ad48cfa20e5dd0519b1cff2452bfd224d972d"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/7fdf7c4503c431130966ca6619edace91cdbb481b7b5427c57e4332702ad0d4b.xml": {
+      "bytes": 131775,
+      "sha256": "efaca55168b81b8e3ef059fb5f15664f7a6e817382aaecf468adb3dc8d00f556"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/823f50a00741fb61286015270b249c56aa15d6b7439a3c24c08d637cceabf7e3.xml": {
+      "bytes": 124457,
+      "sha256": "a12289efb0b153565bfe9949a20464aeadf0283d897d3cacf3073dceba86af10"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/82a1e645137c85bac2e688d3ad50bbff25571759d77debab4c47c44bea1fb2e6.xml": {
+      "bytes": 134593,
+      "sha256": "3b2cb327591b9d59da1dead1e2f90591bd516220f884aff07c42f5697e7cc294"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/849ba3d0e83960c0877bfdc73f8ae2781df86f0473e5829ced41ede56e881212.xml": {
+      "bytes": 167254,
+      "sha256": "4fc59c7055bfd5cde9ee68ff6eca2e769bd8dbc42ac264b4c525a12d998ac491"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/8552726de357d71b0b5aafcee9e6d807db790f268a49d66371aa2a33b8c8259f.xml": {
+      "bytes": 120571,
+      "sha256": "a9cc11be92009ed1dc9fb4d60a94382d2210f891b95e8dc717ff7c2cfabff672"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/858e544c9b559678b32cd17737901d72b9da271a31a50acb292746f6d235eb33.xml": {
+      "bytes": 155011,
+      "sha256": "8b91ae3f4dc7a589be21a41cf5d2d8001b1c1a8de6b0761c69c813b7fd978355"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/86d7ceb83b99e929ea981e8da55a66c640b0dfc7d6cbb5ae804211e7ebe91f7c.xml": {
+      "bytes": 130006,
+      "sha256": "48bd6a2a4055efc79b01c022911024408ce82fac21f2cfe2600fd891ec30e1df"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/870ecb44bffad153b33c9aec580d6028b234832dad7b56f658772a46d0437610.xml": {
+      "bytes": 143537,
+      "sha256": "0f410af299b923bbed91ba84727a3614f27028a9faffeb8f69d52c4418acfd10"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/89a863a9910e33976daae65154ae0f8fe3a027e4641431e070c793d6dd9cedd3.xml": {
+      "bytes": 124284,
+      "sha256": "88ea3744979740d89935a3ae76e78d48e364fc0d50c4eb29e7a96ee250a792bd"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/8ce9d71b7dac912798b32562f647cb3c1aa71b6811cfb3aa2b2c567033f6cdf8.xml": {
+      "bytes": 120790,
+      "sha256": "1a0b33aeebc0a2fc22080c3f68d4cb93a4c25336d154a0d2ae63053811332e96"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/8f685344f18d14b49a6323c3511369025b1dd3ceeb94de20c681201159a42416.xml": {
+      "bytes": 128193,
+      "sha256": "42dd6e6aa260be246734628f77de319168f1aaaa2449d279058463ba598cf7b1"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/8f9ba8fa4e1840042a8c477f49e8b1a27607faeb4cdd8e5c74a1edd1634bd846.xml": {
+      "bytes": 110518,
+      "sha256": "92359090fe7085431aeb6549155722d0df6a80752d748afc5848a4a4f8203181"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/91443a3431d8df4faabf851ff24c7e6526485bc76f70945f259d1c11b798fde7.xml": {
+      "bytes": 148397,
+      "sha256": "ed5ef84767e41a283042c144d9d83cda88093e18557c42cf62b7de440be5c55a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/92916d19dcb78d126008fa5b5d6ef0dcd6a2eb265ef2f849cb8e6719a1dad87f.xml": {
+      "bytes": 173206,
+      "sha256": "c1098a8f27edf1f144719b83bc93b779afe2df22c7b58cf32e3797168503ae31"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/95da215e8095ff1b8efc112f0c74adad99f302af59af78e4b796f0363b999bd0.xml": {
+      "bytes": 123128,
+      "sha256": "6b51c0cba0777787595f05123281ae891acc7dcd28536e4f277d2ff0356376b7"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/95f1e89496c4e1ae5224401d44dd29348d17dff33395de9588c6da03330ccfd2.xml": {
+      "bytes": 111519,
+      "sha256": "bcee8ec829a81ac0c56af8b3074c0c243d073137b61985a538c8dcfa97a664bf"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/97904bc408d17939ee3d42ce6c3c1241b6ee7ea4e261436436a3d639cc8798fb.xml": {
+      "bytes": 103733,
+      "sha256": "d7ee2227e79afc66d9ee2588a1fe5890a1a4622b51131353093230329c544602"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/98858aa5012b58d5d6cd2d8d8aa4954a7fa6076138235f894afafbd4848437a5.xml": {
+      "bytes": 132457,
+      "sha256": "99df4a342e3a1057c24210f7423ff8e371dc27a0e6baeb883933148a0056a46b"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/98bb2c3a583fb61a56e74819cbfbaee3ff91bd7daf9e09b254834f2fd51a4f7d.xml": {
+      "bytes": 128059,
+      "sha256": "390fccea8c182be4e2b5a2e7e9dc44fb4006d3b4ba21562b645207bd0719dce9"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/99af4b8abb2eedf0d19d2987d06d1c6fc8f949bc4763941111a15d9e562bdae6.xml": {
+      "bytes": 124845,
+      "sha256": "eb3152c4e0e154727218d3872b450d14f3e21c262cb499f54e198773488a2d49"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/99d19992593fd334386236dd2fc7636cd66fb8bc167a1c178455d75cce9ef089.xml": {
+      "bytes": 136811,
+      "sha256": "0926f7f3658fb46b2f0772ee012d396f91a6efcf4a7231a60ca37e8d9d07d2f3"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a09aa8a7f9cca3ecbffe1ede27749735a26570f3d9c08a288c43deadea83e116.xml": {
+      "bytes": 144091,
+      "sha256": "6e490ce42845625cc53a3963cbab10e36be38c150fe54d0eaff48cd6b6926d64"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a0cf949e9acfe1a79e9d18000777aa567191195642ff48ec8ae0502331133eb0.xml": {
+      "bytes": 115636,
+      "sha256": "e109d00de64f7a0f7d0ccc3191c27b1b48c4e856c4f6b33b58936e2a87d4d117"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a156ef35f10388a931fe243ccdedca2224cec16a126941a607b272641d85b35c.xml": {
+      "bytes": 127829,
+      "sha256": "7d076a0b3349e065e40176ee4c8c73821ad19a429e3c63896943f15fde289824"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a177f3cb8148ff48c80930b4c9ab3af2b13115bac6beada4930228182c085d18.xml": {
+      "bytes": 125509,
+      "sha256": "f1d01cf97dccf6ff7026ddce1c18c865edd5ae13df9e1edf104c212302c66de0"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a2deab1dba33f13b2724af31dd6431b21445ae5441b8d0bd7d49a41ad5a990de.xml": {
+      "bytes": 132866,
+      "sha256": "ec985ed8ec8cee23e7cf60d278652ab3af5c9e89cc18253d75768037bdc9bf7a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a79387ee78e864ee17053a981de39211c4ce7defdaaea2d4f7f02bf47d3d1ff0.xml": {
+      "bytes": 121615,
+      "sha256": "2d6f9525afc0072c5f9566786f9c77d09c783b307bf0107212f01461b590823d"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/a7c5fa79dc9a644d17d32a694611f3ba00342e3f6baa175341553cb85df642fc.xml": {
+      "bytes": 120894,
+      "sha256": "86b80d5fdf869421f389213c322cfc03f0ddff7d87aad488d335a24b85fb09bb"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ab1eff1bb4feb2f22e1efb7ff3a0b2beaf79dc83b484366c04ee0c161e3601b8.xml": {
+      "bytes": 149115,
+      "sha256": "277009f169ecd7a206ef7c492c2e2694754d5287e28f4374b056dc4edd034a28"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ac25fef811102e083b33e73345ef2451381e9e02c3036af38a722d07ba7951fc.xml": {
+      "bytes": 147573,
+      "sha256": "4dc6821e583497369fe730759d6c7ade8892339dcea4f8e081d6e90bf2df1f95"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ac31cc7c3b34490f87108b351e0ff526e0c0cb6acf70b5ebe77343e33a2e38c4.xml": {
+      "bytes": 123229,
+      "sha256": "7067f4eefad36f99957e68bd3889c5f822510864bb40e39e30ebf4414e33ff66"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ac7e4ef9ab4317f49dbbb037756cc41ee9522540075e2d22225a7c2e9e8bd767.xml": {
+      "bytes": 143705,
+      "sha256": "5e2fb2dc64beac5378cb876564e4609f4e71e7a18513757fd3f8611fc2965150"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/af34792ea9515ade810ce5ea41efcdf6dfe0f818a92736c5c6588717505f0692.xml": {
+      "bytes": 131404,
+      "sha256": "70ae654a4ad69fd4b92945b5229c645f6781cd90e08975b1a6764744f1962301"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/afb33a30842d2ec5ee857c6c9890e09a4ea0a2231db0f3567356886634f327d4.xml": {
+      "bytes": 134302,
+      "sha256": "a4a11f83cb0e7425cdc1ddb886cfc59fcdedcede9eace1dafab6f99d578e0e6d"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/afcf086b3e1d41b6ecf058c020fd408517cb205fd237ba38baa84074d050092e.xml": {
+      "bytes": 127171,
+      "sha256": "e7d1efbed392bd9f450f075d50395ce577c79ea18c2733c4eb29c7f955b1d07a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/arxiv_metadata.json": {
+      "bytes": 9666087,
+      "sha256": "454f30320542537b0406ccb9a041bdcf289d2e30e4210997de487499c8533b21"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b2d86fd40893a53e38a9343cb4ba4c24f143116efa3e37c49c0c6fe56973170d.xml": {
+      "bytes": 127714,
+      "sha256": "53bbb2e986dc67ff458e0e645adbee39760bd6cc110753745f92c210115169a9"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b3c3a267f6a7a50fd5c5de5a4810d6516f5baa2b79e682916f9cf6b3910332f2.xml": {
+      "bytes": 123680,
+      "sha256": "5c9cf1e406754e95c32dce7e523f6a2da63979813221fe937743d2b4c6e3a92d"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b69471b2f4c82798f5feeda180852a04a78a2902e0cb197853b69d2268a454ce.xml": {
+      "bytes": 132161,
+      "sha256": "0e8e30b211ce248a16dfc67f6ec62129de7e295a60f4d52708741eef4e37d58b"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b6c03c5c7b7083628b5fc179c34b1f8a70a9f4fccb7a19061b67bc10956f98f4.xml": {
+      "bytes": 169601,
+      "sha256": "b262e5d20a2c0b49cbb26aad43465f9828020cc7f1a02469c7b803e2df07e305"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b74b9ef61006e2200c301c12dcbcce2756b0c52c733230f215fb6acad80c5008.xml": {
+      "bytes": 121486,
+      "sha256": "b9dd70572fda69a6c93b8cdec1304610624bd17c89741fcc4d297efa39936b9e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b9cf9b4343513f86b631eda0e199059f968cdb9da8490135255be0980d916c3d.xml": {
+      "bytes": 112425,
+      "sha256": "e67bed2bb87b29f7c6767d7ce335adc18028808ceb12d880f194cfc6758be7bc"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/b9e740ffc6b42e71cde6eb8727ac8c7d8293da289a5503cfc479e79fe3f659e4.xml": {
+      "bytes": 147523,
+      "sha256": "e0dec7f092e8cf4d6c5a9cd5b163599752764ec74c656688932c8f65c00975ee"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/bab26f77f6212a2f8a8a26776652fbb6aebd3edd2f9cf6e29f62cb253a83ae14.xml": {
+      "bytes": 97610,
+      "sha256": "e671149ec3de09699cb1925973b0915d371e02439ee077b3b598f5b3db569069"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/bce0f669369928169f454a0904d6769c29a6dc2ed0e669ec4b7a9f9caee03812.xml": {
+      "bytes": 93507,
+      "sha256": "c18b005040b226cd6e213f3e6f9ee77af528237b8f6393651c2ee779c4e4a267"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/bd3c4e127606df2e80c823ed81b618c70f651fdf76081ed0a8460b3736d98573.xml": {
+      "bytes": 120935,
+      "sha256": "6e470b3d34a54fe8e6dd7ec4d3737c25dfda0f42d9b3afc776e36cb07b6178da"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c00070bc2e07aab842f21054e97634911a1d765cfff2b74f8a9b258f7d690001.xml": {
+      "bytes": 120871,
+      "sha256": "e5b5c3446ffd64a6b973d6562e49fe36b41ba93f37cca67a1a8031f3ac7463e9"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c0b003153e9eecac39423d6c76b6f723b9dcc321f2d259a34071dd0737f3bb0b.xml": {
+      "bytes": 120072,
+      "sha256": "7d7cd37f78610d1a575431809d7c4c300dddc57c0974a31ca2eb52186c3567e0"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c49984fdc6a6e5bb2f356d4fb4554a2d39669172911cf75d128a336d82a315ee.xml": {
+      "bytes": 142928,
+      "sha256": "07064f5f861cfbdbd77b85ee2b768bf269f6f4b5e051890046a388f870cbc634"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c550808c0ab80523249c8cde83b0a2d0e736f2bec0bcf82f881902f00ad8c67d.xml": {
+      "bytes": 135397,
+      "sha256": "aa81a953a0a31263ccc5354c167d0df43afc3135a5228e910b61a63d53787be8"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c6e7c38a521b12dce9c8b394fcf0c4c2abadfd1d2cb6e99fbe9812e9f097eeb8.xml": {
+      "bytes": 121768,
+      "sha256": "d52b147c8113fb4c1098f76e4a975266aa201d872eb8784817045eed604d1699"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c83670b5ad7510eb1993d13d6bec3a2ceeb2a1f7b8046be3a5037888381dc17a.xml": {
+      "bytes": 133506,
+      "sha256": "565dbff502dc306ee556d363f64943bd1202272c2d3f8844674af89f430ad57a"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c969bbe2bdd92a63f75c7f5d022cb82df42a9a0d8b006cc44c6ddfbb25834409.xml": {
+      "bytes": 120926,
+      "sha256": "6f516aeb9fe7f750f9e22c28e4f27c9f7efe3f292213a51c3993b9f2a65ab381"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/c971f061e5578ea1ab432a326f0e3131cc90ee83d4327ee587a737932c03bd8e.xml": {
+      "bytes": 144443,
+      "sha256": "b653ad2bef0ea62856fa7628b5e4b65410e97653712a79c04f166ccf3182daed"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ca872570438e24c2fc1ae3e007fa315f187c307d2e100f7d9a9d2b8e903c0e95.xml": {
+      "bytes": 140902,
+      "sha256": "8d092f4b6121f88e73733e5d5f1d9cbdd0bb651e30b22b664f1776e9a94fd6cf"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/cb6c9314730da00300a382918e738f060656980dd9dd32fce47e1aab3133f23e.xml": {
+      "bytes": 213709,
+      "sha256": "85ac900c576bae2b412c98c904ee820962c8314612ab3d991a4930a06a8d6e83"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/cd75aa32853cd0a579b21c1d07fad1abae0ee560d67492c78378d6574119ccb9.xml": {
+      "bytes": 123138,
+      "sha256": "920322dd7c0c7a21d8d19d4501c04d6d5cd6c6601115a01aa810b4681ecacf86"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/cfb60bd373fa17fd8d7d8e6f15520ba964f3dfa21cf9feac17677df5967403c7.xml": {
+      "bytes": 133772,
+      "sha256": "906b51588adebc73f44cd4f832df13d6a0d74a63a2f960095297e59a3ee39612"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/d3cce04afe16a52ce1dc5e52d5c221b92707b036fcd54350a2715123a6dac41e.xml": {
+      "bytes": 131330,
+      "sha256": "0c70d3d972a8cfa25d126b20a580678fab60ffddb8d25a6d01df52cabd2731fb"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/d924de7e454c7bac0a3201bb10ce41a431c4e458c83d9b84615e7aa82a2bc998.xml": {
+      "bytes": 123972,
+      "sha256": "98bec4558187328f1d4497e86e22f5488d596127942fb1cc0ce6716f9b330feb"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/d99283a5e722c4008eec41b5c15b86cd8b859121a3e690c55f0ed18abb619b3d.xml": {
+      "bytes": 134707,
+      "sha256": "efda61d1f2e20c54346702f75c4a10ec887ff6921d6aefe7862bfb8fd49fddec"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/dac7c4558294ee14001703a15e279893389053b6d92f0ed653299f96fa867468.xml": {
+      "bytes": 131821,
+      "sha256": "c716f077f996c0a41926a0a9868b27b6a8e7d27bf30e940714e96e748dfe5dcd"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ddd9bba2e8ee313917cd61440aac3fb8861bae4c97fddaa8393bc508dedd6c6d.xml": {
+      "bytes": 128965,
+      "sha256": "5a6012a9302a620dee58063521cba3d3d4b7b7a692d63eecfc79bd22dda64cf0"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e16537ddc301d155c8e42b126a7456f24a37bc71b55e3f5198cfef1d2f01d38f.xml": {
+      "bytes": 135411,
+      "sha256": "82f578219aecb3339fdba677d9a74f465ca5c9e46aa49d4107d319d63529ba40"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e1a3f40e00e251a0b13e9895f47dd9be36fece8db2c1680b706dfe3af2c65dc4.xml": {
+      "bytes": 120412,
+      "sha256": "67d11cad29c4636317f7e6ee9777ed98ad78ca12ee5964b2b42c271b2b11d23c"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e3919568a9d9e4e7cae9154b97cd7ab6ba6a29140f49424f3e39cd0d332e8a21.xml": {
+      "bytes": 134498,
+      "sha256": "bcaa1158342516f2980fe15dc29e150d7d238ad497e13446f99eba895a6474c9"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e3a6e4a52648b1768a6eb39fbb77c6aee2a1f1c76b6589c9e83c53eae20faf16.xml": {
+      "bytes": 137272,
+      "sha256": "b76454d65d7722002908f5ff2b8d51d5ba9a94c390592277923f3a39e05fa063"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e4749824a61706f59a2a08bdbf9690d5d7aac3ee58b7e8893d16e041b2092c6a.xml": {
+      "bytes": 89847,
+      "sha256": "a3bfda63d202a6e24201834384507948967f910a8a6ab6151bf027df31583e09"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e4e3cb10b5df25fbd79530c66e6eda13ed7c2e05a57975d22c95cfc4058deda0.xml": {
+      "bytes": 127148,
+      "sha256": "3307bcf0b26adbd42b96c7eab2897803b34aa20e86774e3099f05acb6604ee64"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e4f00a75af97a9f752376bcd63de5df279a71d19b1338d148c7f03a7676345a6.xml": {
+      "bytes": 133437,
+      "sha256": "12914cfc1e4d42513437455a944869f08cf6b443165d3c628b5476e8e53dfa6c"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e64520149e504ba5b2a20994b8dc023285611d6a0ef7f653ea6f8996a28bf9ea.xml": {
+      "bytes": 129080,
+      "sha256": "94115affd16f8e367953837a9596ec2a75aba8aa5df2b02828fb5f73203945c0"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e6aa9019096765ba02c836111c4baabbdcc2f0e07053978130a477417cbca2fa.xml": {
+      "bytes": 68442,
+      "sha256": "b9cfff48ab6c421197aef11d4a0ad82ddcbecb81bd49e4993bc2392085e74924"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e8e36c0ec8a1996877d0dc3aaa9e6ecd98bccb62040f0ee975fece4461a164e1.xml": {
+      "bytes": 126722,
+      "sha256": "9248d329c3c4a6e592ffc1dc66ca86618aced52d263b74d3473b2d618e597333"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/e8ece889b3703bb48b84931e8e7f700e04b7aea342b060bbed46de4b231c5429.xml": {
+      "bytes": 137663,
+      "sha256": "fe708cebf6d5bdc16c01ccb5c98abad709b680891f3e4dc6b042da942eb0efcd"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/eb1dab411a0498192b8b4b5be3f4654036e8d7b88224a4dca6c3cda333b0683c.xml": {
+      "bytes": 115505,
+      "sha256": "e43b8777aa7da1793d2dcee96ed7735b272bf408741892a279484df504911990"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/eba3177f25a3ceb1da55160d12ced5e47a9b8d1da81fba21226adb3b6d8c88f1.xml": {
+      "bytes": 126839,
+      "sha256": "a7d0ecbe1911a29b02762d6623903ee2efaf5513c40cb2897f4e72833ace879c"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ebf74e38f2c7fb1f48efd4fd0d94a819f8a425a57b8ebb6ea7d581c996c81875.xml": {
+      "bytes": 118484,
+      "sha256": "1d4e87c5ce5507adc36ad3c939ed03df73d6f0607203fdc443ae56bf755eaad7"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ec5f0fbee4b2fde3738974e86759d3093ac848376543c015fa6f1b52ba5d0d9f.xml": {
+      "bytes": 126648,
+      "sha256": "ebf51d01422c58b1e087de13d62b97f7e0977257114a487ddcb6da6140794c74"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/ef6a7752b54753d94c67ec0de78bb45f1f7b88d45114652000b4e35f090dc14d.xml": {
+      "bytes": 134564,
+      "sha256": "616a9f3617ced44168fb1cc1fab70cf10b4409113bdfe2613e32ca7e4b971598"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/f5837c345159a21e79b2a4f14867dab7d9f65db48640c344465177f827d7d714.xml": {
+      "bytes": 142232,
+      "sha256": "e32f0b6320678bf084a1a34aaa83684836e404e198fdef4beeccdc8dbba5f588"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/f82c88f58c8d8cd605483ddfbec4ad7a7515779f029bfb80ffa2a34b5149e237.xml": {
+      "bytes": 115060,
+      "sha256": "04696b7781491f38a2218e4b5e1ba9a459da058ab4a506ddc46aa1dc731af3cb"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/f833f8cb6401e8bf053bace566d2f8a01e7aa554441c412d0f617db021904d2e.xml": {
+      "bytes": 126383,
+      "sha256": "e5207ede5273b02e7aa2f379b6eda5bcc1d79bf153d90cd6fdd21bc8d4fc9705"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/f9eb5779db252951a47269ed16c7b27bcfa31288182da5d4593c138263e872fe.xml": {
+      "bytes": 118396,
+      "sha256": "dd20c8ac173ffeddcd99c1a7291733ab1150908eab8c41b0981c21c8561a0660"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/fab5ff422a08b83a061c67b2ce58adc629776a9050722e2270858a7a05555ee8.xml": {
+      "bytes": 135242,
+      "sha256": "7df63c81fd9bc8ce3009bb3bed0209a4298889e3c4ecd46742fe81a56183265e"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/fb9ee850af09cb198071c148c313f4727d2ff81ca6d9325ad4ac32d2421cfa31.xml": {
+      "bytes": 106530,
+      "sha256": "e7f95baccacfe07afb90b659cb5cbd01e249d33a384fd27ef2f3c0804b6db099"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/fe55ff77ffb45e025e7eca055a6cab3e720f362a6d829f1d4908d3f1515f26e9.xml": {
+      "bytes": 115098,
+      "sha256": "165fa2c48fc9beba00201ae4a4a73865204cbce6d341598da5a86d783528291f"
+    },
+    "review_inputs/v3-arxiv-all-competing-candidates/manifest.json": {
+      "bytes": 138265,
+      "sha256": "280387ca3572a2fca6e7c9c7b6496df55f7073ad1c169c26d5776805e646396a"
     },
     "review_inputs/v3-arxiv-blocking-candidates/0672de13146fbd167d0918dfab29f055f109f765eed7eeaebf2d502083dcdb62.xml": {
       "bytes": 197926,
@@ -955,6 +1547,1598 @@
     "review_inputs/v3-arxiv-official/manifest.json": {
       "bytes": 13505,
       "sha256": "2fc8fd9ae91b8a183a747c9880c80e5efc5f3bd834f0a90562fbb0d38ae9af7d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/00b194abfd131ef4f10ec65a368fb8643ef42259f7b92d05fecda249294b8a77.json": {
+      "bytes": 8240,
+      "sha256": "eb819799ae574b205cf66f064b0cbbf64650607325190724149211288b3f551f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/01056d0df8cea778ea436a2edbc47f1bf43914e6c053e4ad32774b904d44f623.json": {
+      "bytes": 6082,
+      "sha256": "a4cb79c529f4734a161ca8e2273408b25dc06a668c3b0bb2270e1ea7938d6834"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/01a87ccdd4df51a049f5e48300241a95695f72b603f9d09f746c3c080b6fc240.json": {
+      "bytes": 7124,
+      "sha256": "1686a09eec4ddc875a47bb39596149b3982e8c2ba97b56786874696763f94a59"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/02c1dadd02b1fb6bac224d43a4daa8ba21f715725fe633b1c580c1391a769ab9.json": {
+      "bytes": 8986,
+      "sha256": "01dd03ad46674ba030a130bc4c5b97de5f83c4074a3b8b063a4f8d9b4ed52047"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0374cd3f189dfa2611dc929d2bce2e1fa7ab69ce517dfd2a8cf3be70b8d1984b.json": {
+      "bytes": 8311,
+      "sha256": "0e0bdf9318b68d3d2f86ba0e8f06e492bfdea406384284d193c1a96ea44bb8b3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/03a74e0a48129d3a65c374af6cfee76b44a5bcc12f1c65ad47adfa1d7e778431.json": {
+      "bytes": 6247,
+      "sha256": "03186ed31767d76ee9ef87fa36c35e0326330c38d72ae0bd8e6983f40d83452c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/053322f81fed66c0501ebd47c06437cf325bca939dc541e9e72bbc52d40116dd.json": {
+      "bytes": 6233,
+      "sha256": "b8095e81c882752f31e14d325df284cf9034b1decfcea63d30463ac38235cc33"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0725cd0ee7ad311d3f29409f585cfb67108817b9ff520a3e67cfc4b4fcba0701.json": {
+      "bytes": 7149,
+      "sha256": "363e9018ccc77db359b2e39fb1c17840c299e809ba7eacc1e08cdbddf44ded6f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/07f006d400ae1354335ab85230a8447e4f8799c544f496c120024af47edd806c.json": {
+      "bytes": 8648,
+      "sha256": "b6115e7f6b32672709072cee6dbba6d72092c56871c52b2607f96d0398e57c80"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0937b771f5ecd9e5e625d6580e0c9565605ba32af4a109f39261e5d99625cb63.json": {
+      "bytes": 9439,
+      "sha256": "46e5a6ee0c11d15cd517356466f76afc0f8e592f553f4502233ffa8ba9a38aae"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0a21dc5063d899d435b4d250b1673db179ff7a850553b5c2448fa51a16bce5b8.json": {
+      "bytes": 5838,
+      "sha256": "4f411988ab4c938dec3457e7dfef299fe173ad6ec729aa4cda33e41e80185af6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0a23b88262a466a8cf97d289a9af5984100857758b27239656238bf9f90888a7.json": {
+      "bytes": 6362,
+      "sha256": "f968730264132218d1b1a58ee851ab463d4d2fa105fb2102ac2a102fb01abaf7"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0a2f735c86fedf54edd190c3741fbb3219e16491ded440a32f1bfea3c0d5e481.json": {
+      "bytes": 22945,
+      "sha256": "7235dbf22fb04c490d64f59e9b91245bf6e0526554b31b50e77c49b726d4166b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0c3ae99afcbd67a54dbc17acd288a696da92b8bc9dbae2c3d1bca95465e077ef.json": {
+      "bytes": 7464,
+      "sha256": "d994b352b58824e005d61ac94896caa819132618d050eff73fdc3ba10b818d4d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0cdcc6fed787825558926433f95cc5f2020443dcc31780a964bd7daf60cf9115.json": {
+      "bytes": 10636,
+      "sha256": "e35f42bfaa12cbfd4cdc42e94551df7f9f17cc15676be3e7587eb45256c6781b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0d2156c4be92b95983f7f617e3f6302465b4aa998b15133156d5ce2277492100.json": {
+      "bytes": 5711,
+      "sha256": "3444473c44ebc32dcdc4a16e145bf10e0fb473d8a9f0388a91842b3d581eb743"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0d36b23beffb4176cd6ba6de6596e873358977d4b0a33c3e1af44fe4682f1ae5.json": {
+      "bytes": 5962,
+      "sha256": "407c44048690974b678adcb3b1b6abcc7278cf040cda961d201ca995e7b0f902"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0db070506bcca1bef80bb78f061a4ab64c13cbcb5b0a7e02ef2207ce3790196b.json": {
+      "bytes": 8670,
+      "sha256": "2e8d730910740dfbf3bacd9383a93027f7848b7439c860145261843fe0c3b3e1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0ee6e26dd57bb4f94673fd19cca80f26e0a53b85a2a0d012ba8c81018154b175.json": {
+      "bytes": 8445,
+      "sha256": "2e282a97a298cc27cb6361e1ca78c46c714e559b204fc40baee2dfda3e078436"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/0fcdd5f3e99afa2e7fbd9365bacb40c2f749b4552433ffe17a0b7ecad4c23210.json": {
+      "bytes": 7588,
+      "sha256": "17d0f11835d73d302ac68bd9d81f02c2c9c55ef85665c0172ee9cc34f8b3b29a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1205d7edb71ac830266448d5b18238e51dbf380b1b6d2fcdabd274e92335121b.json": {
+      "bytes": 8676,
+      "sha256": "a671476b35520428566576d06559442d708abd1d86e128ca1c620529fae189fb"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/13f03461ff0f3aff20904847345994e54b1879e3878b5f538bd8de1533765675.json": {
+      "bytes": 7834,
+      "sha256": "194cbd3603d6dda6bfaa1a86db819e30be10401910ad99c307bf93371ee16450"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/177a152b2b4cf645825e9c9059062522c0af692e6a4795d2a90654e9350681c5.json": {
+      "bytes": 11509,
+      "sha256": "c6eab87406d93784ed71ca33a8ee5da793a9ab3be0793e51da2b8cb370876709"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/196c7af784b798da4816d594f67769f9cadf047773831808f02bf5fa14b6898a.json": {
+      "bytes": 6535,
+      "sha256": "c8644c44eea09c4abd7e28a7fbc8876ce6672f92b20e61553c43ff366bfbf267"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1a2f7e38815b0aa2a1e1ee3e73336b38640b0752029f9468099644437b0f9de9.json": {
+      "bytes": 5654,
+      "sha256": "ab10a5389150e9d9903c5bd097208028e82d2d52d4b2a391cabfac9bc658b83b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1a797c37ecb5e5453db2339cf71c4095a5e991b88a04d75915dc641717309c63.json": {
+      "bytes": 6417,
+      "sha256": "6b05ed0b06c6ed684e96a43df309168e61649be15af9d65ac09a8b0b3aedf385"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1b41c583348c9a45913852c78fd515d152ecbd99ac21591c1cb79535df98755e.json": {
+      "bytes": 5729,
+      "sha256": "535dd563479cc0cecb603679948e8c20082f9acc3baa3bc0c2037212b89b8275"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1c8d77fa01e0ca3ddfc6bb50e16d72ce7d1837004ca60075cd52c743f579708f.json": {
+      "bytes": 5297,
+      "sha256": "4e134a5a2516d649ebff267095e7d90a13664b5550ed40937474cc93be38e184"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/1dae53bd6e84f5f245f5b03ef477433c4c737eaea5afa43a5dcf4a5b821eff9b.json": {
+      "bytes": 4302,
+      "sha256": "95b3af71b9953867b991901c15b349639548c98353e514070a1ffc4a9c6a1135"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/203acd6e1f1c08a64534dedcbe1c782e6e9017fe2fd70a75006b6adc04cee99e.json": {
+      "bytes": 3633,
+      "sha256": "8154f23b644edd4df215507376462138fc2c866e83ad892c2aebb3c620fd2300"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/212dd5151fc44644ec1b11f92ca6b52c88b263d97d904f490209bdf1ce0d9228.json": {
+      "bytes": 4705,
+      "sha256": "42b588dd3e6df62c54bd3eeef94c536800ea65494960116f76930eca8787827c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/21fb1df91348355066a671e60edffc298a2ae3df5d05e8463e2bf9ae09c3ef32.json": {
+      "bytes": 10691,
+      "sha256": "9e6ffec0aa4e9477568077049b012e508e4fad8c73022091922ea261de14f8e6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/22889babe4277e7df4230057648c7a038b38152f16c7e074236c8142e3930a2e.json": {
+      "bytes": 8853,
+      "sha256": "45e93228cc19dbef60630fc2ad79d9a008e3dcb1924f7dfc2768d726f1467573"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/22bb6719b3f88aa642f3b213bd28e7237c2d56b5eb51b6c4e915b2c69cb85e5e.json": {
+      "bytes": 5376,
+      "sha256": "8e8c36601ecd8e3c1fd3e062346b942cfeb999f2bab1fe71993092f0a9859ab7"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/23921fc3068133982c6a82cbbdec8d36f5eea91c222d2ffb188521204054dc5e.json": {
+      "bytes": 5978,
+      "sha256": "4f5d304d7e63c669e77dd9e70f43b48f3b095f36bc5ffbc8c55985a9bae724b1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/23f8bb76391d049fc4799a9e8efc0d0bd9b8429a99bef4c4be7a4d67196af5a2.json": {
+      "bytes": 4093,
+      "sha256": "e18f2db5e08d755ad0f799d17c3e51ba4058c1704f4219ac58ab366bc778760d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2409c857bc6a9b1c6ec556aed8682534d158de5f83efd045508bf1c751603196.json": {
+      "bytes": 3983,
+      "sha256": "0492fe7b8f0f53dc4159053159569b048eff770e5b387cef38c53379f6b108d9"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2491923c4e80c3af18e9b0c0ebba808ae7dae51b8a647d1796f0be51ebb72890.json": {
+      "bytes": 9182,
+      "sha256": "0d973b6a7e6b037750870835ca7b40ae8f43360fdbb5e2feedb49da38fd4e253"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2559c961eb1bfe99d8b4ea2e315e735f0fb417be194442f981606c1aef4db35f.json": {
+      "bytes": 9455,
+      "sha256": "c0414f21f6ac030b9bb93c16edb272e019199357dbedf55123bf77849e38a80f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2745c8bc9a710fed92244d71650aa250db6e65b6caa222df918f38c9cdf7c2b6.json": {
+      "bytes": 6987,
+      "sha256": "a6cd7b9b2d0eb147c7f48846c5ad4e438a25eb8b30def73f4118c05d51d8ce68"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/27b412020e9508c774a979ff52069572388d89e11cf243a5892be134cfc26e3f.json": {
+      "bytes": 4915,
+      "sha256": "31480cee3ab78ef331dd83628e6c7492ddfb2d8d1f9d077ec0c9f7e6245f3298"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/28290b420d9e5484e7dcb7c75848655b17f1ebcce12b13090d1eee19de1414a0.json": {
+      "bytes": 5444,
+      "sha256": "f88981ce72f898416815fef1a66dbd49efd01aeb67485106d6db7ad827b9ab97"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2870ed780df76382a68be12fb611dfcd1b52523af18a634c01c5f00617b42558.json": {
+      "bytes": 7480,
+      "sha256": "f197ab8c28044096ff7f77eb4814c279a887b8e9b0b318725a7e62df27c40e99"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/296960326df2d9a5b120a38e09120126e1391daf005be1764dfd79acac13c412.json": {
+      "bytes": 8823,
+      "sha256": "05f13666195fa0b7d89cfb27cfc47bc36e09ed300aaa7171c54f85f2cd5aa431"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2a357bb79822f7c09ca4ce8f94386eda00b05debbaebb6664d4145216576f29e.json": {
+      "bytes": 6377,
+      "sha256": "68eed8d4534d02ded4582bc47b775da6260f8b512ca30f70e5926ce7fe173d91"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2bf83126886613ba013a661c2d28eaa129adfeac8110f939054e9cc3978526af.json": {
+      "bytes": 6251,
+      "sha256": "70dcaa55c3c87d9b874efcada444bd3a9d06702ace0e492abf25f04e6c6d4ecf"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2c7af92ec8da7d214c5218e1f22ec62887805d6853329e6db87b778af1ca1c41.json": {
+      "bytes": 5170,
+      "sha256": "41b480f372976df5ef416ac98eb91933cc14e7d28eeadcde8abb62092e5d8cc4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2ccd07449325d0600f63312e78c6cdb4d49f15b1bdd9401e59b6a8be9f1ac2b0.json": {
+      "bytes": 3303,
+      "sha256": "032af0c4e8ef06c71627a8223135b2c1305cbada44fb7119eed45ce650628723"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/2f12a256c577b2c4e439ff25eef72815b69f671387e09da130c7d8290b14cf6e.json": {
+      "bytes": 6813,
+      "sha256": "cd3ffb9b91c2e3a308b3939919276069960bbbb161fc0d4466b51913f8663604"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/33a865d8d90735f987ff49b43384f95e86d04bedfd56a1a56a7718d3a3535053.json": {
+      "bytes": 6641,
+      "sha256": "d8c9f439f02a3ba8e95b9bb3ddc326c0f09c0341768fd98d3363c62d5c8c6c3e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/362c77c838dd3261be79a1a87b44895d1d58ac3ff22147321881fa6af2c43ab8.json": {
+      "bytes": 6241,
+      "sha256": "8a8d7b520853a3af8b51b7e22e8d9aa83602f3b6c5174755db3e7483024fae0f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/36fd2ca37fa685c572ae1057531ba24fa5c4d8fd349a699763c10b1b13a771cc.json": {
+      "bytes": 5104,
+      "sha256": "1422efe0b632edbc511b3b880330a55def22d06dab05c2c0b7705d181cf33001"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/374ff56caf8e53b7eab4009d56dc1fac48f8266b1dcf1a9cd4e1b8db710ffc96.json": {
+      "bytes": 5548,
+      "sha256": "f0eb48647025f573a95fe4325706fd6d7579a9f4f8b51e6444879963c5a0ab5d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/3815f00abbde2c839a607b7569650b49f55f4aa17d2c82b92a130a81305889a6.json": {
+      "bytes": 5582,
+      "sha256": "a35d8e855b48c790be2f916923b97af2386a269c3f77240caf4f14ad14fc7102"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/3842bfb34fc578ec13f3faeb48dce68f044336e70e1761f81fb513449cbdff01.json": {
+      "bytes": 6802,
+      "sha256": "9b76d2a989aca903c1d9896a1c4b3cda88d837a6ddb931d8de5a1c3e8c75048b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/387154f381ba178cb71c4d7998aadbded80b9c2bd8eb82b12060a2c893174e55.json": {
+      "bytes": 4130,
+      "sha256": "ada9e0351cf5d63d0e110d9b9a318a59671020e482850d25ec5417333decf145"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/39453fca4ac3ac9c179880f9db625c80cd50ab5a4b62f8376cb4e0b960d3c716.json": {
+      "bytes": 13139,
+      "sha256": "f67e7e640058f9baf7550b8acfe80c4b5c5e709dd43b7ecf0d5e80b3e7f20822"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/3b90953170fb1018ce5d089586b0ae383808ef831ada6baff18d8f6aa51a66b9.json": {
+      "bytes": 4846,
+      "sha256": "cae534eb064abdeef2989f37f60984d57378f25c8d4434a36f7b40a0f91379e3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/3d8ef5af24e5b20074de64e62e04b649d26a5b6e6f99310354b8563ceb674fac.json": {
+      "bytes": 10206,
+      "sha256": "6cf23eab5a69b93daffa0e0f4f68a4e7232d1e44b29d68d38add705e9253a7bd"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/3ed04adfbbbbe8f6c778cb4bde15e9b0cbefeadef83e02fd7fb50f7eb9301e49.json": {
+      "bytes": 5055,
+      "sha256": "c139bbe2bd64a93f073609af6f52c6ae1cde6c03764a74f112d174adb4c7d405"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/41229478e546bec26cfbd5466c8b5ed2f27b814b57636e5b6c2a03f5b871037f.json": {
+      "bytes": 8912,
+      "sha256": "4269bd10f2b0f72b7b0be126d3b3b594b7b1289e4dd94dc8e3b48edda1d8df8b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/435230980fb8d77b300ec525482a8c9d01be50cd19129dfbd9347ba789641dbb.json": {
+      "bytes": 7780,
+      "sha256": "316c0fe5b8523a1eb17a1288410aee051c7a7c13eebcc411ffd3a2eb60b6ade5"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/44330953cd1b0ef35120f9916fad558da26d9e7e94a2d3b999b1bbf2b3315471.json": {
+      "bytes": 6274,
+      "sha256": "c1e558a4642ecb9b7c90f26595e888219d9122b39174514a5e43a04dc9f3c871"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/462ff9b79b31301ffb72b1c36d311ab13d14b5e0698a3822bea0dad8d8b0e061.json": {
+      "bytes": 5311,
+      "sha256": "0ceb51bc9e0175d8e68f56500b30510d3cc0dddf5fbbbcf33d00df01fc526539"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/464b99672f673c93f68e16da7eac58f831812afc76b9e19b86923f0357a8d953.json": {
+      "bytes": 6661,
+      "sha256": "7020cef2e8c8ec0edb2d8c6d1a1aa8d2a84438388c7160a0f4116a8b0a365d5b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/46685a687ae35e23ad3b465d71878f16b0fd884f9bc2622fef726367a5d3c3f6.json": {
+      "bytes": 7785,
+      "sha256": "c9eb95355fed6d56e541886d3b9481741909296a020ecba7ef1b4b7ef21abe72"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/471238a8c18ffc5eb46cd574e8e947525c61b96c7852e8393ee4fea5db3e1da2.json": {
+      "bytes": 6231,
+      "sha256": "220ad785a9873483884d757abf2773837a57186a62275a7699160a7563db4e79"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/474523a499a98f8a7156516dad76db0b34b0f08bdb21b88bd4dc574c0c73e973.json": {
+      "bytes": 7921,
+      "sha256": "413097964b10589a02ec79c483cdd0926801141c22161a0337a871e779f81b9b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/48279a6c51bca91efcf28f19ba6e10fc19cd85ae99bb3f7cfe021a1c6ff04d56.json": {
+      "bytes": 7328,
+      "sha256": "891c5a575e3e55de3d9aba237e3eece8c6b20fe11b7d001ce91bfef57454e483"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4933f0d068fe1405f0b99a63780c63e6a1bf83637f1dc83f46edc788994cb157.json": {
+      "bytes": 6070,
+      "sha256": "2de093d1e316c3d8865aa1df0bb591f37ed885e492b949b5a1c0421b9ebe12b0"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4967f324fe00431f09cdbcd6b485b6b98546c87edb77e5d5ae43845cb1613b28.json": {
+      "bytes": 6568,
+      "sha256": "dfe86f1ef1ae0fe1ccb9662b2dcb67a219068c72a31a5bd751260f9062415e11"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4a2b6e9faa780794a32e90d1c66f6089f509a3f589e3533ed555aeb73e7cad15.json": {
+      "bytes": 9949,
+      "sha256": "ea0285bc80bf5d9541f4a997d9eb3db72afbf763536eddf28f6d9b5e5a652a16"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4abc6e971307aa7dbd6c4152bbd4654fa328ccc7e434335d0a16088066e13216.json": {
+      "bytes": 6164,
+      "sha256": "5ccb4f0913160f849f3a3e7c7520148f5db1dede5a5740702bbd250b46088d80"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4ed8f7beb3a988e97e679a17b6dbb486796374318d95bd9bd4fef3eb47d9620b.json": {
+      "bytes": 8535,
+      "sha256": "bf4dd7ca2b069e45bfb1959e245d63f7918e9e3145949d8e7cc28285aff1bd95"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/4fd087ea3deb87eeab7f6240850ced3348d9fed03b126d61c953a6896183f35c.json": {
+      "bytes": 7599,
+      "sha256": "008bfd41f512e4f329facb68c7b22817e773c02d6c283d7da1eba6a601968606"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5071fb2df70a1c4fbb5a7ea8cc18b2880729e985f17220d10ab5bdaf72237b3c.json": {
+      "bytes": 29570,
+      "sha256": "c9a80c6f77d6e81b52eb6200a479baa81b7a185e1fd4577b772252b5c532a4e2"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/513b99f66b6a3ca0c0b9792958edc14b6c3f5184b0317b935dde76284aca4e05.json": {
+      "bytes": 8489,
+      "sha256": "10c91fe2d4646f9ae6667d8bc8f93f53bf4d901c978e21e57b310f295d97260a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/51e7998f3aea2edebdb5046504bdc091ff7e580be150f980eae447c4efbc08d2.json": {
+      "bytes": 7625,
+      "sha256": "e2d8e264da2a39909067be9a9862a0ea1063096dd03be9d770a80ccf4d617fe4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5201396892196990fe9bec2fbffa72cab7d4044883b4b121d9ae85c600d88ffb.json": {
+      "bytes": 6691,
+      "sha256": "7edf9d9ee2ce3a65ab3ecd3183a2aa34ab2465c75f2d3a7cdb4c7744d0e6096c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/53662e7e7590a5cac6f8621a6590083d2872b7d367a1eb27141d04408eadf197.json": {
+      "bytes": 5789,
+      "sha256": "aa4580bf7b37c223fba525f1c2001921583b4c28685b4bf10466571e180a0f16"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5373e6a36371166c8ae31dc892782ec6e8f33e63e3443d37be32c484a764242a.json": {
+      "bytes": 4157,
+      "sha256": "db5756b7c464492145e21e648ee46003b0ee3282872141468b89217a6cf24723"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/538fc3e0304083be8baae797b748d425a3493466f8ce9d378e050c664bf7b444.json": {
+      "bytes": 6881,
+      "sha256": "990edcf2f4b50c949852ef3e388f9e8a11e3bd270fd32bb3102d75e458127d57"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/545c934123712bd9f8180782099494e4cb82132b38e5420f97913c0c5f90d5c9.json": {
+      "bytes": 8755,
+      "sha256": "19b8b661bfa5e4d4ba246cb9b082771da1ebf4275a7d19d3458dc0d77ea7a1b8"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/553141a5beed21ea7bf657e3a67d4cc73ec8ae637b6505e6265d54d0803879c0.json": {
+      "bytes": 6035,
+      "sha256": "c7d6aca5c19469b13bcb19c3436e6f3b0f2b4125add9a70655e380302841afb5"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/55f152d8eca41afb41b83346c6785fa3fd9c30e3d0713c085da75af7010e8898.json": {
+      "bytes": 8784,
+      "sha256": "fd38c271403723af4243d915d0d20e399f0cf624095429e58a9f2b8e57536be3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/56883113d3d8487763be21999a5bd08358214a11df438571e9674065762ebb25.json": {
+      "bytes": 5039,
+      "sha256": "92ab0b1b178ae518617087442ebb8ec404a0132c889c58f561c730a16569bb3b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/56f4904aa7c7515afafa9ace7fc2f12f44a276bf3fe6d441a36f43f7162708d0.json": {
+      "bytes": 3819,
+      "sha256": "a9317dccfcb8d82945b2b773defb3c63e2aba48c95593da615cca33a933cac1d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/571cdba9c55b0af7d2825f383c933769c9e133e92396f94c11726b781f14debe.json": {
+      "bytes": 5276,
+      "sha256": "52368369fa607252841a4d9db4d133620347e154f7910db674ee62ffc32a1df9"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/57cde377345144520681009cf5c7c35a4a26ba717966b2ac80e18550877dcd41.json": {
+      "bytes": 9376,
+      "sha256": "3d2c6f5755a002078cb8daa03be80388a2ecdc92cbcc291a7c02673d740a97dd"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5c30ca3e59896a9e7cabab6a1a47c91139a5521ba77778ffa226e040a34cca6f.json": {
+      "bytes": 7775,
+      "sha256": "9414d6ced935aa9ed59888b44e041f26566ec87b2189b23877a5e4e98c61edd1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5d3fcd1164967fd065435049e7f8c2dbbe753f47fff257c8b75bf3164552737c.json": {
+      "bytes": 3366,
+      "sha256": "8d822c38d540e8cec0a299f6e9ac39d1dbd971d9a05394e9dbf788d9a147e1b7"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5dcf63b5fe337aaf1f6ad4e0609b8f36901a4e94bb51dbdf87e04c26b55ea5b4.json": {
+      "bytes": 7032,
+      "sha256": "91b21b2e9099b9f4dbb6a47eae59d888072299eda0446923ba2c16c38f6d9ff9"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5df7a281529a90b303dee5d07fd2b44be3e0e1703d987453dc85b2ccf4252185.json": {
+      "bytes": 12733,
+      "sha256": "53506c823f5a2a98499bedb2418bb4e25b938e98b06a876b6f4a0c88b19b51ae"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/5f63fc3fa592f48d8ef8f410dc7315d2e0ecf5eb72710ed123910b0ac8de6f9c.json": {
+      "bytes": 11727,
+      "sha256": "0ca70462b59905548d5056299c03167a6091ba00e08156f851caa9761dc7c156"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/60c42574d23083e3d2971f269bdddaf7f24aabf9c1c708b34129eeffb69e13b0.json": {
+      "bytes": 7022,
+      "sha256": "cc2a5791795d9f975e9b5a8cbf5c1642e620d8ceb717ed26924b3a69e10d13bd"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/661139a79cb466bf0567635c2bfcede61e38da97f92ccabcc322d5e49aabfb4b.json": {
+      "bytes": 6037,
+      "sha256": "8ea729b28dbeae4590b67e5a279e8cd9aa8e969fccb7149a48cb611e814c6f53"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6698c0fea5885b404cc7d4c232fe3b14c026fae807fd62d8472565c75385071e.json": {
+      "bytes": 6633,
+      "sha256": "ee6bbd4e32197c9eba4621bf74a600ab4503bc23b758ab9fd11d3269d50f4d78"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6736c985184dec31a42c5e760df7339b85ba9f9c38b3844639bf0b593056a3f7.json": {
+      "bytes": 8065,
+      "sha256": "37a2cbe1a8b46bbc84be19ea0e67cde33a4b6a4c6734607d3251f3a1326465c1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/67b641161928ab9607447ceffc5ec18698fa2b89a95cd07d25aab3754e80b117.json": {
+      "bytes": 6461,
+      "sha256": "10cd8259e24a79c2fb8f7965552c86754ccb447c9ea3c59407457ab4735bdba3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/68c064e45df521cf5b19f126ece482c2f654fd06d4359cb1e58e61ae84265298.json": {
+      "bytes": 11508,
+      "sha256": "01f3e0395fd6c1d9b49706c67aa8b55104b8ea6143d8816f62be97a226ab72fa"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/696a9031887da8f2aa42d5dd5e540becae0022b636d88ad189667e4cd465e118.json": {
+      "bytes": 7175,
+      "sha256": "8e5fd27e7634571c6b9cfe60fa47aca7908403ba31f97f5ad71f6af783213692"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/697104d8b70f26200372f0048c855f87a6c42aa4226afb918c68f22592b290d2.json": {
+      "bytes": 10532,
+      "sha256": "a32f0e4ee6984b1aba8d68716b71ba268825686291cdbc7a7d62e1094093cea6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/697fc1e4b91823b49af784f54911e2a3c4ecbc404f487561fce9881c28e95e10.json": {
+      "bytes": 3497,
+      "sha256": "b94df4ce15217efb75c15ff0fe3e93b8dc92aa6ac2a20872ac1e591d444cb263"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6b0696786cddc9c9850734c8d3e51fbbbb8e5c3bf527b8e63de814063667c473.json": {
+      "bytes": 8838,
+      "sha256": "c4e7acafa66bd73a35b60a78e112234baf511470b6b470f6c00e80dcbad46d4c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6c2cf0e9d46c7ba738b22cf06da17b6291dda630e1d9ab5c716d353862e81edb.json": {
+      "bytes": 6803,
+      "sha256": "9476e0616a30445d791beec7d2f183512b3f3d79cd86531f936b296f6ec8e96d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6f5879932846a5d2924295b38ed6e41c365c3a1cc1b0b25b3851a2941a586ee9.json": {
+      "bytes": 9084,
+      "sha256": "cac503077630dd0927529a5c9886d8a23e61591b6e13324cf0f5becad048fd34"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6fc44f773ce3bc17d8ba248b9fc97110f37b95b391d8e40f26f6082091f82e55.json": {
+      "bytes": 7180,
+      "sha256": "47e1873b3ea4ef6a691c1fbaa5d042bb4d04245ca63ec4a9919686f5366910d2"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/6ff5587726803d2920e5444c76917fe872bfa20e004a1eabc9f740bbb32162c0.json": {
+      "bytes": 6781,
+      "sha256": "b64a1e4bcaabab25322f20401a4de3be705b4f582ce99a44996340676e8b4a91"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7098702d0e343225910c819b0d880e39b87e4521e7cdd497c1b7865292056a32.json": {
+      "bytes": 6965,
+      "sha256": "658805fb3baa0b4a84024a766729b891e3a65505fbd560848f0dbca1f0b805fb"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/727d2e754a216ee49d65dc89bd16b4ffbf2ca9d633832cdd60f3cda8a9f1f0fd.json": {
+      "bytes": 15003,
+      "sha256": "d4700530f6323ba236423d9be97779cd75bcf0f85457d3e5d7ec4953a1fe856f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7456f0a6e8085ff95baf24d15b109b93c7cc7592fb0916a7426888cb301d2dac.json": {
+      "bytes": 8348,
+      "sha256": "111f9e5dd2a595cd0a049cdf2cefd54d980451c04e1982d0efa8d756a8a6972b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7520df3c089aa480d4c056bc6b550aa786eab90ba2ba976c42fe2fb5afba0eba.json": {
+      "bytes": 2855,
+      "sha256": "c171153b04937b679865aead8d71d94ba39506f861801bb788802b8dffe2a15b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7754f5cad30e624873140714eea3050b280742eb45464326516d20a953c19e69.json": {
+      "bytes": 10973,
+      "sha256": "3821e74c9e8771390b078e2cb51fdf457dfa14d065c26bb7c91fcc5a9c5b87a6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/78586ead55801deca82963c8524a65eb85cefde33b2bb6f681ff80782d173381.json": {
+      "bytes": 7482,
+      "sha256": "81bd17d0c0a013105fd718667e852cbac70bad5bc1931917f9bbdad4729dfc48"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7873a56b5cf2855ee1235ca6343abb3f6a0b1e1c6c6b42a56fc32f5ef9922ebe.json": {
+      "bytes": 7831,
+      "sha256": "5c8f1d68116e915d7aed7e9da1296f4fd42d7989cac43befbfba39a7c14837f7"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/78806f06b81e379e35c80b64e8a5850f5296fb5360d5f7385c1e2edd6d3cb807.json": {
+      "bytes": 8520,
+      "sha256": "030743256016eab75f89294c9efe778eeaf1c986daedcc42be77bc6ccbc8e5c9"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/78a3bcbdd6b3be0a01c97bc6abb965821185746c0796b2c372ef625702d79c56.json": {
+      "bytes": 6078,
+      "sha256": "3e600a8ba5101074018d18bd98644c9576b1f60698cb7ea432a3a205b9562f57"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/78aa84ca704048df4e96e27fef9c50bef6d2446a922521e2facc67942a139ed3.json": {
+      "bytes": 7118,
+      "sha256": "ab42a6282a3659d56ea0e6eca5354a6a43ee79b3b049ec5ffb3f52da10392516"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7b62a6b71a51e9dce96038089ba7f63c90ea4994ff4975a76fe5fe80194d3a59.json": {
+      "bytes": 9143,
+      "sha256": "bf4bb2e78167603ddc4514aa48634e8666af22fc434650c374f0ac03fddd8cab"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7b9ffebbdfb839df8e4e50260be2edc445d04dd5a425999c1a6657cb95251314.json": {
+      "bytes": 9606,
+      "sha256": "ead82304772937a58c5a674c13f831244e81d387ec09deae08bc06e50a38a42e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7c5aed75e796cef0e860fca1b78361a2e2345ad387898c6b858984000b90a4ca.json": {
+      "bytes": 4475,
+      "sha256": "5200a37f666f0f2d369d19bf6ceb4b200d1935133562ceeb104c11205ce24ede"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7e2779ab9178e821cc4a5cebd09214ce22d24e9c0c0fac3a6402f266c98cd9dd.json": {
+      "bytes": 4356,
+      "sha256": "b8140647d2dee349598dd2d87295d8e80c9318a738087bc6b09d4aa61233c8c1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7f467f75d181f467a248714a70b02d695bfd7909ca9469f4805df50670370f29.json": {
+      "bytes": 8304,
+      "sha256": "9617764c14e23526c8c108b152a196c19eb5294a2e0843c9fba8ca117c1118fd"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7f6edc964039b8f949a5b3462465d8147ab098638465c3d5bbfa4974ff6cb30e.json": {
+      "bytes": 9416,
+      "sha256": "a0fb089254b93a7e7bd0ff451a83328f282298f5f5eec510f831fa2c7f87bd52"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/7f99c4289d27ec0bcc1d7132c9edf2d70bec42aa8936f8d9722b664191a1f60c.json": {
+      "bytes": 6498,
+      "sha256": "aef11d1a7ae96d1c29e1b95cc0826498efa3b41f9164213e995dd858a112d373"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/80229f10f65514accba64a4c204c0907d266a6a85810b3d9061a86041cff9155.json": {
+      "bytes": 8545,
+      "sha256": "abbd92d39309b22295bccc86bfb0c48ee1d8d89a678fa24971dcab434a007101"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8148de41bc381fa03f8b7f31ad4a0fd4e5324f4dc3234036c6ad99cfc5b8d86e.json": {
+      "bytes": 11768,
+      "sha256": "591c3b9f495030494b6c4413dcf2ef1509448efbf23043ac5e19b172c58ffeb4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/84f911abd75bf6cb09c23083569fc7e435f839c702709c37c9e94277ab18e870.json": {
+      "bytes": 6082,
+      "sha256": "0f63a99a5230a80c67f2d2cf64db46d1ffa53d6005d4b808797ad490903c49ef"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8653928a48efe8f814bd2c00881f6bdcde64219f6982e9b8a1b9c71bb53cffb3.json": {
+      "bytes": 5628,
+      "sha256": "3add26209540ccc77947a38757d34580856a3c0a66722fa1ed0e8e9999bcd9a5"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8674bde646d25f47d0703c293cb42f4ff7e20037fc7a6abd3145f68e41030834.json": {
+      "bytes": 5722,
+      "sha256": "8a94898cbd3407a13c81c6a00ef15f4757febadc3932ead4c303ce40972ae6fc"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/870289d8e09df66d2da61e8b08d120ab1cc5fbfa45736b784fd42962e9e4189f.json": {
+      "bytes": 9143,
+      "sha256": "5e0358a59deae6f4f1f4bd4d66e44ff5e231aa9bcfda901223dd4617e6b30a27"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/878fbb7b31e31cb4f43bc5c0ff6241fe45276b2e21091a021351d6d778321a60.json": {
+      "bytes": 8899,
+      "sha256": "e68803727175f01fa0e831d136af5e051bc3b2e0ced589c30d7b25dec0069223"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8a5d2578da56cf628c8989e63ff939d09c1e9df94ea81bd656eff2a226906ad7.json": {
+      "bytes": 5350,
+      "sha256": "608f28b0da23bf3f905a84624cdafc4b554049f93667699812664c7684e2212a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8ab1a0de5c8453901a2e395d33279549867754d653acb2476888dd5b97db6eea.json": {
+      "bytes": 6175,
+      "sha256": "edbd458ffa3869fb757c041a702a3a1eaf2e736a680034909ef557d26c51df44"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8bad23c3ae5be93a2d47094f1ead6a8d83cbba9af4734bd5ef0273cdbc1abc14.json": {
+      "bytes": 6219,
+      "sha256": "58590fea48db591b7feb897efc2186d9d9498c03708deaec2736c057f1642ff4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8bec75eb3a3fb5cea994c284ba66c388511066b7d78837d9e8f307d59e5527bd.json": {
+      "bytes": 5452,
+      "sha256": "3af907208a6fb551e6c9a0b1389513854123b87995e9b75c926dbd4eeda88d94"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8c56dc5287421c345cecaa58cf27d530d7c5cfc579c9b9e8721e7caba3c4e4c6.json": {
+      "bytes": 4954,
+      "sha256": "af9bd044131ff7c92ed365da2695573ee76ee3e0880aaa5a5769d31b47088f1c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8d2df53dadaa402b1a658428ce82e34d8ee1466d8317a68333e582ce27ea5a54.json": {
+      "bytes": 9521,
+      "sha256": "9b74f5327e10bb5d805325dbafac9c73d0955b4a33d42b412627f0b6d7aa4f8c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8d7632143fd3166c93735a2a9c087efc0b59cdf0b0e7f3af933367db33d0928b.json": {
+      "bytes": 5766,
+      "sha256": "b643ed88b7fba7d6d1ebed2e3ef3265881c0fdc866dba51e7cd5241954988273"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8e41f515b39fe0ef50232bc924d09e423a4822618f768a864772bdb7ae814a7b.json": {
+      "bytes": 4802,
+      "sha256": "e16c3b21b41fbe43ebbbef665a0ffa9ad2a352cd426f513b1a0213316e0ce86f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8e5d334534e72ab97fec63b14af2931d35e09c83f55804c35be4cfe4cfe0d003.json": {
+      "bytes": 6338,
+      "sha256": "f35be1c7415bb5de42c426ae8f6b30743b8a28ec0551300e523113875791b493"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/8f6b17b12d6bba0ec875383d339aff4d2e877d8893bc95e779cd3e366c8a8f24.json": {
+      "bytes": 6544,
+      "sha256": "5e78bfd52cf55f6ed13bc3aacec68d7fd0b27b636c3795396c4f96a313f55713"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/9019df12ddf658490ab9cb60bb79958523f54d15b590870773c8946ec3a4dd9e.json": {
+      "bytes": 16470,
+      "sha256": "7fe9247e2df45fe6b53bf0faa3c7ddcc770c03839ad07eff6c05ed7345440bb1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/90b93667ffb73c7b37bc10410d6b9130bc082dc2bdbcef5622c838b505f1f697.json": {
+      "bytes": 7573,
+      "sha256": "a118e1e51c6f3f8c356e91f443235cfdf963ef22a08fc94de0969edc2c182a73"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/94d11868aa38557cb2bb78babac9c3b11493e0497b63e46195032a53dfbdeb34.json": {
+      "bytes": 9456,
+      "sha256": "b4162034a317046139c83a6c72c919e12a453c5017f88d087e0f429dc3af09ef"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/96beb138f92acb377e23a34de92f97d1c81c928d70900367df2dc437b4e0d508.json": {
+      "bytes": 6645,
+      "sha256": "76b2d92b2074e8c4410ec83065d254849a258f778d8099fd91c0c131e7c1dc48"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/96c149e1b4162d1fb381604c909b1df63867d13fccedc0b014577c150d0dd9a9.json": {
+      "bytes": 7168,
+      "sha256": "2c1dddc0ade2f857dd078c792a7721032d1627677fd67b13a62ac224e4d42c38"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/990860ecd163da6a2ad97eb0d7e85735b5e1d3794b97d5b130e2fb791f1b72c1.json": {
+      "bytes": 4647,
+      "sha256": "023f840ff871f25ece2b1689dd5621534102c7630fc28ae1e5ce53372ab4d8d4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/99edec4c55df90540790dbb600803aea1ef50d39f304509e63757e5ef5e6796d.json": {
+      "bytes": 8288,
+      "sha256": "61b425767f4b1f21e4085f751acf2342f5b169b05e13bfb38209f5709e0fb2eb"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/9cf4ca9652e24ed47ef639749152c0ead78fd3dfe7978dca827d98d944f9ae7a.json": {
+      "bytes": 4478,
+      "sha256": "affc81654173a35ec02d4d23b4461572a483e2787bad32628bd35118523cdf40"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/9d618d050685936d2b06f62025dcaf0af5448b656c145a6f19e6d40af6b1841a.json": {
+      "bytes": 7552,
+      "sha256": "9e309cecee51ba3ee4a48c954248177640bc60844eca6efd28120ba8404ac0af"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/9fa22092fab0761133b3bb26c6d8bf0461313c026aba9ab4151dc32ba587d6c3.json": {
+      "bytes": 9810,
+      "sha256": "e7d4c64a7ba7a5cd711f83a6d1b0c57a5abd97ae39a7a7bd735ab81cf0b61ff4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/9faed766e331797d51ae48ba86b0c12372a9548e0ba68f5fd3fa240623d702f9.json": {
+      "bytes": 6790,
+      "sha256": "87bd196fdbb982c5ca21f21047d4ffe35281a895022d151a6553f1cb8c65b641"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a097b99d183b6da6708148a6c7b4ad34a26741555b02e3f724274be0e42a8949.json": {
+      "bytes": 6225,
+      "sha256": "3eda2c1fa0de16da43ac198a650ba1f0f3b1522331e4eb710af2f86c5e5cbb01"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a3e8a1c4f17bf1717b619693bfd1eeea389745037459e67e1f00d894737020e8.json": {
+      "bytes": 5441,
+      "sha256": "ae370761a807ebeadc26f9f1188f65829ce5e3f348c78991ec22508003850fd8"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a458ae971577fbbc9e5820a5b0b71ece2783080e9a4c196f6798088dae2cccf3.json": {
+      "bytes": 8279,
+      "sha256": "bdd97bab7169d28ef0c864efd3cb10c428ddad400653cf49b370e395b7cc6bd9"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a61fe1be40d70b274b578008f219e05102940b4fb875bd9a360789331f664ead.json": {
+      "bytes": 5193,
+      "sha256": "991bdafa30337e385f39ad0d89a5328f082572727182c6ac9a09ff64e41c404a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a737b27c10b890f971d483d57af152157afca307511606273872755254b8b8f8.json": {
+      "bytes": 7044,
+      "sha256": "301ccde74add5d63032dfc1792525d7589d19397782946b6f660b9be3e8fcee2"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a83a0d100e934d7278b115c397e2bcf1403687f72585615a5d4e425d4d98a4bf.json": {
+      "bytes": 14070,
+      "sha256": "62c985b4319b1ae309df6b5d862572e35cec71dee15cf2d8762cd147ae38b413"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/a9dc26158b76f41c78cfc5fc0ae5b3eca2a2b92c5e88c7577ba0a42ae6749872.json": {
+      "bytes": 6598,
+      "sha256": "2fc7f8c33a29f0724d3e16d0453d56fd60d97b868d950e9a88dea9e812a8eb90"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ae1b330076a01f9dcea23402b467e714c86605c338e706aea6f4df0aede14605.json": {
+      "bytes": 6902,
+      "sha256": "9a5ddf7099aabb3f73db1fce6aa1867a3ab3402f62981e7541bf743b636b9ca6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/af5dc7a670928a5cb814e9021d0dbe1a55688bc687d2ad10d82a2fb0c755e0fb.json": {
+      "bytes": 10998,
+      "sha256": "3739c45e57adb7afbd338139d8fead6af98afe087e7f11d89461cbe7cf7b7704"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/af652eb1c7cc11cfca992fb5f4dce9543a323e8cb88071662dbc10b0dc1ab94e.json": {
+      "bytes": 4585,
+      "sha256": "2159cf2bf5cbd7ac4a8d789f5fb2a28081475e9f8d08456459661066f0485c16"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b0b5196d959338761921f520679166f3d8a821ea65d6adb9f0bfea0a4f07a03b.json": {
+      "bytes": 6706,
+      "sha256": "2853afcf6f7481fd5ab2cf80e5bb25a8b75ad15c6fb2d01777f1bd9a14840ee0"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b10eee840546b298aec75d79096e33d5d6fcae2cade402a6fd0184d9e476967c.json": {
+      "bytes": 5156,
+      "sha256": "26c5ea099b647bc77670bff174e412fd72601bc48e533a5eeff3f4019f410e94"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b18c7e686ddde6c61c8c6767a07784f47a702b6f4c34b823398be6efead9be44.json": {
+      "bytes": 6924,
+      "sha256": "1d88a9a2bae34ed8b1545897854c65cc3df60eefbd4a3bcc568db7cbeba6fea3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b2b9e41cded65bbacc9de6ece3862f8b5d7c20f49b8a38bb78a513d2daf0be53.json": {
+      "bytes": 11636,
+      "sha256": "d365aa973c5466f830fb3438bde73e89e0d04c3b8c9f42628a100d919fc5902c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b44cea5338d035baab50be70f8345d465b572c580ac1f2cf0b11186db9b16d1e.json": {
+      "bytes": 4869,
+      "sha256": "167b0fa96636e6631ccd2f8f780fefd78f629cd70d0d58c4259d5d743d091301"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b5fccf918ae8d44bd14071b7f1089dabc1db88d0a2c11faefee69762b8504004.json": {
+      "bytes": 11402,
+      "sha256": "0dab48ecaa7f0487f1581658a0af8eff7ca1b0562847ec1b5b3837cca855124c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b6236cad6a68774b517ab5994fdfb10f275db40bc7759b9b6820d76d4e046a86.json": {
+      "bytes": 2612,
+      "sha256": "09001bf31b8c7625714415d1648349790b43cb7dd26ddd1a54bf560235374bac"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b675d2cae95e7e058132a94a6e688e3e4fef109f30fd51aa5095e55a951dd069.json": {
+      "bytes": 7063,
+      "sha256": "78b02c7ffc1f934168dfd9dd01fc5cc736971d51aa4212dd52a8382bf6fb6b85"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b67f617018b39bbbb4cb91dae1ecfe9295d38799429751e56ed5069d31e2d735.json": {
+      "bytes": 7218,
+      "sha256": "22da576d298c906f0fbad776e6add4f0bfdfbc9e0e6a91c55f1179475e00ff6e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b835fd9b0c64d305df47755d21ab1efebe9cc4fecae497963d28a247bd37a3c2.json": {
+      "bytes": 6098,
+      "sha256": "a5e9d7d00e8e80968cb06d58f3022eb9f731ca70384f2b3619b3c5ad050f0338"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b844dda90506f43447ac72a5ce257a18960edc3f399a339204ed3987d13001db.json": {
+      "bytes": 10243,
+      "sha256": "eb9656bd96b47a2f123ad31ea0bf1245c58d502a577a2038bce13e18e4ba3c98"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b8c302512d1bdb05406ca31b285600b2daa254603fc6c03acd677cadabdbf398.json": {
+      "bytes": 13453,
+      "sha256": "d4daeafb7d0eb8f9e884a9ea3efa34c9e2d7c70ae37327372aa31a4f4b85dd21"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/b8f7de83f087bdc6acbe61d043a1fba6be2e4b7020abe9d6964ac233265aeb56.json": {
+      "bytes": 7701,
+      "sha256": "992af02dc8d93df17677546e20513e4bde9f5f39bdcfd35213c33aae419faae3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/babc8da24911005cbdec1cc105e9a9d61cd0aa0cba00ca2aef9fb5916b5a3495.json": {
+      "bytes": 4497,
+      "sha256": "845b8cccdc253d95161a12266bba750f899b092ab24ad5548753d4301b85373f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/bad81f8d3b76a3424c6cfb94651f2350a1366ff0e7374183056f801c1b013db3.json": {
+      "bytes": 7817,
+      "sha256": "f2c1111a9fa6a4f77c51842c981938fc2ca7eb5cfd64e7cad594ce33d55757e1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/bb85a6fb94f338a5fb26ee40ac1370df8cc7f2e4193755f1ee2034c986c203db.json": {
+      "bytes": 8679,
+      "sha256": "f0de16fd13a89406d0499ba44faaa45be9d72cfc2c311ee4a47f7a6e343e625d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/bc56cdb3bd4df5f108866875850da728a85899901aeee7fa1810948f52752313.json": {
+      "bytes": 5612,
+      "sha256": "1ad651419505ffea25e02711f874a9b70b4c420eab404d33cb6c7651d55a66e2"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/beba1eefef255ed86a705ccb34baf3b1180e9352dbccddf0ca277d702de2ce00.json": {
+      "bytes": 10810,
+      "sha256": "d59aa8884e86a443f814618efe935c17c48036e6a7beb5a18091c064e82cb167"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/bfd69b94390d8cf23aa00c2822c553cd944e5c7433e420003c33981089001b9e.json": {
+      "bytes": 8522,
+      "sha256": "96cc919f6bc20ec671bb50f2e98c57f5c3486a13032b66ba94fba74f6cf925fb"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/bibliographic_metadata.json": {
+      "bytes": 79331,
+      "sha256": "92fee772bd202293839f4acfd0a4332b9610c135eda418f43546a8b852edecd7"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c0185043ec73d27da00e5bbd523790eb1a3e87399fa4e7f06ee333fd61b34e63.json": {
+      "bytes": 4641,
+      "sha256": "15395d78e3aca4124cfd34941c72051d62b6a8d85b48c410084fe660dc7181ab"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c1e6b31c6c8d64beec4fa26baaff3f50ff8ac52b004648963d4e5e4300e676d8.json": {
+      "bytes": 7412,
+      "sha256": "a28701cb013bb314c6338e6132c6b1deb8d29c4aae28cad88653ad2ad53b9ce6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c38254672db50acd5eab5e195b83fc254b37bcb14fc4a6fc173fcdae19065845.json": {
+      "bytes": 2976,
+      "sha256": "d6d9d905134c171a279360eb4bf7125bcff0102aa1127e111394e30b91945543"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c41045d02c08c92759ce851857bdc310246f9ea576b1b200d6656c4090de03e4.json": {
+      "bytes": 10743,
+      "sha256": "94b920bd6b33f65251e39414f3d2e1f6f28f138a3ec35c27c4842a543453f29f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c7360b7d8108c40bcec73511b403ed61737df8d43f5cbe6e85f8f7696a570c0d.json": {
+      "bytes": 7720,
+      "sha256": "6d0fad14f3dc9af23579755df546632f20d3f170f4bb1fa024241e8a2f0b718a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c755b60e444259ce5b1dcd49ab5290d0b690f2f3bef8fcd257c6cc0b407a0f88.json": {
+      "bytes": 4511,
+      "sha256": "a2ea23f7c05b5ca4787760bfac01ee6f14f47c9decbedf8c6a94308f73663770"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c7a2e7a40aedc19021195a3c0a96402320fddf91a60858c2764737d054605fad.json": {
+      "bytes": 8581,
+      "sha256": "ab37cc08d9e4d8a2aa7fc0c9aaa8d06a554fa8639722eaf5f82abd0fcfc707f4"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c827e9654541c68d06cf22a48ce1d4440570c578ddaf5c7243cb3069c48db00a.json": {
+      "bytes": 12470,
+      "sha256": "82416e5492ba7a9eef77ad66d01870158905352056a84b47cf52a795d0dbb3d2"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c839c742e7f66a553603db82adc190e4c5a1530c7ce04ee312f8eff022341d20.json": {
+      "bytes": 8914,
+      "sha256": "87f18d8b9bf4fc4ccea5b5285c6c2371759c64e9008709c942ba460ba4d35393"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c867b3907a9e6cec88c73c95c871b0f5e8a3356cd110bfc454062b7076088c17.json": {
+      "bytes": 9165,
+      "sha256": "dade54efaaf8e032dc9ab1cfdf466734c6feca67eb872ae6f1888fea77f55e4b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c8e4a3fd0b43db5846a362f916129f7f6b552c9777133ab24d1f807b2876a21f.json": {
+      "bytes": 7867,
+      "sha256": "c037376e9b45a869fcde60a8eeeb4a37815275fbfbf5a9eb4f3f621f0863c45b"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/c93de74887aa5835472e26314fee107513cd36dada32591e7918f75a5621cd63.json": {
+      "bytes": 9288,
+      "sha256": "364d15670e5c60af9cfd924624c0bdc975b2b04f4f0f0aed6ca7dbbdd7fe4ea8"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ca6db4e265c6696a25b1189c39701fad13752dbf0c43a3123e660fec7ce40d28.json": {
+      "bytes": 4259,
+      "sha256": "7111ee6f3a022f373cc95462a1c8f5a0effcf8a36ff55f78a88d8bf270213190"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ccb4370ef71765582f547470a88060a243d0cd7dfe5a8931badcd8bbef1e8337.json": {
+      "bytes": 6251,
+      "sha256": "28dce31f69af98bac922ccc3535b22625faa0e581d723bb8d924573bf3522c56"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ccc804d1595358cc80a25b8580eea1433a21715665b87656f83e1807db996087.json": {
+      "bytes": 3705,
+      "sha256": "025d851436ad025c3f0d7d03d64bec11e4b046b37cd3ac3e36148fb87bbbc36d"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/cfdc94613eb28c28bb86cb45e1c6beba1e605ecafc7327e10e9fe24034b20bfd.json": {
+      "bytes": 7001,
+      "sha256": "9760a90d7b58a23cdd5c577b77193bcfca24a66ec004a940cdd5602f594a4298"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/cfffab1033e970469bdc1564e0efcc01765d60b3f061ff37dc3b992da859cf99.json": {
+      "bytes": 10229,
+      "sha256": "4d8906b907a0a0ef31f2a301db909a9aedd052fba7b52e69a1e81f642c842bf5"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d06942dea056ec7811c859fcb0f7c0be81af13c0262f96d6740da74c300c5809.json": {
+      "bytes": 5028,
+      "sha256": "06120626c774ede37e47d5e074b475a4e49640a96523e1b97b9332f9a863533e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d2161a1a0dc4885b996c248e6f1caf9ee0596741faa365106ec5950e5d1dc53c.json": {
+      "bytes": 5230,
+      "sha256": "0b9e995ffc5565224c2ccaea52fbe1ef1286ebfd764f93a16ddd2ba75a9ded76"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d3ba84b9cd592ed5a13074bd226fe570c5bde28c6277a4a83cc41851f51bf432.json": {
+      "bytes": 5966,
+      "sha256": "5c62c186e5bbcd42c68af70dab6ded696705b87606103f73f61172a32a21ef14"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d408f9aea460f1f7543b29995e895108afb188c772a98fb348616178a1170a51.json": {
+      "bytes": 15875,
+      "sha256": "e1a82c1cd79f25441da4138ef525ec9cf14c08fb737cbefe76a1f4e179a23d58"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d4ec36683ef65fe364dadbddd9f20d7bc81aed84a4b0632adb053aff9bb9ed64.json": {
+      "bytes": 9158,
+      "sha256": "a1a7bf40ef28a9fa47e82e4c21dd6dc5d84ac32feeb9cc0db7d5b749be41fcca"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d6391b225aa395768a93387c190d2350465807f6585a0b32e9abd48148eec0af.json": {
+      "bytes": 7766,
+      "sha256": "4443ef834d07dd79e2db1af37f2af792b2a69b115543023bd3d5e57edc4f5711"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d69cd361bf8ecfd384488ba88081c959b27c263129fed7a742385a8ebbe2d82d.json": {
+      "bytes": 6577,
+      "sha256": "2316f371356908ec88b9c7f974b2e19f375d130de1f29732a1d99ed806db50ac"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d6b192b334a50d6796dd661ff9750a0f7013771896a1cc938b878b0c4b00d4f1.json": {
+      "bytes": 8289,
+      "sha256": "9d9e4de09dc976830add4b9afd412b2c2d9c7d74e31f5c88eb9bc1a9ba6e0c86"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d6cb532ed8ff99f56eeffb813b4bd769d8a5dfad89aee95696058a32a1065246.json": {
+      "bytes": 7141,
+      "sha256": "ff1981d9c4cc750d21c222f633012ec9ba377745607c8a18e970091097a574cf"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/d8e9c9e529ef019d88613c030d6cd56d2d07e8a37c49bf458b70e0ae55e37a01.json": {
+      "bytes": 6050,
+      "sha256": "4548bdc2a0d2ea87d2ec19593084f36d06669ee35f3a20fd81d92cff312d5e30"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/db18b97f0b8f6500fa4705589b395d731ff4409fd0c8cd53b713816042cce13d.json": {
+      "bytes": 7192,
+      "sha256": "ce0a555eee3a4863ffc77951184649614a35a9474cd736cdf98b901169584c57"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/dccbbe48b3aeaae1856604d3cdacd212b3cb926bd8a766c458b51932d87cac83.json": {
+      "bytes": 5472,
+      "sha256": "27e17dbd792a3a4d2baadef361726bc42949b10561319bad616643c81da15701"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/de4cab55bcbc85e122fc674793b61b61973c7544a53b7e43fc5144df2d8925b5.json": {
+      "bytes": 3337,
+      "sha256": "a8454f91858ad989679b54b3c5eec27776e2d8055e7c090c468a1fabe1534985"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/dea9c069a720331de56a41f4270af65ae6e0ab90e552835ac539b092281c574a.json": {
+      "bytes": 9748,
+      "sha256": "c77c211cba55b57603f0890f5193044b468c976e60fd57d0bd055fa1cf3ccc7c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/df1f1490f26b3fe23701b817766c63fbd85731103520273160f81cc7a3d8b2dd.json": {
+      "bytes": 7550,
+      "sha256": "75334a32ebab98db371bb705262f9d115844d661931272ec558226bd095306ae"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/df21d088a3d3b9897e1fb5a270d58a0a51711c4ef26db7ca91c24e38066eea6a.json": {
+      "bytes": 4125,
+      "sha256": "ec2272959488e8ea4616fe295598b83a9e4298b52d494760a352ef3fd85fb103"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e2e531e6de9dcb421e5696c190b286d31da7752b995eae30ac1cdc34140833ac.json": {
+      "bytes": 9250,
+      "sha256": "3fb0cb8fa66c2495c754f6289bdc1079998c4953ee0d43e97b1883bafdbfa356"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e3bc7d4a9a316db4f9a7984ab9fbc1de55fc3e27b89dfc62942f42e4e0218825.json": {
+      "bytes": 5339,
+      "sha256": "0e9c20c1f2e324eb27787edaefaf53283be5df9cf2d0d2b76eb81787a94725e3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e43560cfed570070cbe33644d98ed40aa7dfb34d6c07aa1614204e8d5ab630aa.json": {
+      "bytes": 6513,
+      "sha256": "92556b94984699ed23f9236a40fa260c5c6012d62eb4e9fdb810d778e0154676"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e4563d48fac8255acb9524ac73cafe467c6ab456516fde8142cc61219c855682.json": {
+      "bytes": 5069,
+      "sha256": "b82f7a1da3e044231e5a31770b104190f09adf418dc188ed3165ca94fab6335a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e71825c7527f7bc5dc57915d14b18524acf3116c2b26215645a3650474dc8998.json": {
+      "bytes": 6128,
+      "sha256": "d19814b281de5ac7f4e558db263cafd1677e07b23af7024c1ac6dc874596adc5"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e71e6b27fab9ab6fbe10b042e78c5567fa17393c4d6157e517f77c5498209be4.json": {
+      "bytes": 5466,
+      "sha256": "1575db267914558e6e560b8d1898da536c6d09d312c42b7930b13f1c50134932"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e7322c38d1e8d2ce4de4fc6a189830bc081283a99977e501c17cfda3b6c81b8c.json": {
+      "bytes": 7665,
+      "sha256": "f00496bb2d1cf0c4e3df5998c6ec36c34d81bf868e406b89cd393a650dbc4bae"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e8ed0537ba952911b98f49f7443672b4ea408130d654a6f2436177929b2c0efc.json": {
+      "bytes": 6213,
+      "sha256": "18508245a6cfd12b197dd4711246ede8d39955e293714241d3f3362f18ad422e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/e9d2db6a902d498699efad0b0a0c3b6cbf07d4eabb7ed53507aa0afaa16d273f.json": {
+      "bytes": 10094,
+      "sha256": "57a9a4dd2dc77312b44b1ad0ca76693c107d1c7d73e162b3cc1ed05f0abb459c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ea25fbffa0df1a0dc059a0252fc32fd1487c80c8825b506ec678f9f164c209ee.json": {
+      "bytes": 9714,
+      "sha256": "7705ed4af91b597552133bbdc25d6cef6c2a0bd4bb1d2ef1854aad120346c2d1"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/eb132cdababc55166521f3563fe4d7be2cbe86aa02ce584ef557464146f44395.json": {
+      "bytes": 7116,
+      "sha256": "ebc2158593e4df874974cc0e50e3e5c8be34d7310fee7b297629eadc9bf6f323"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ebbddd7bba6baf399758a85d4469ff17a2c7cf99d56aba56c5df9ee6d5dab7ff.json": {
+      "bytes": 4659,
+      "sha256": "326381f708d649d9efbc3724cf84ca2095699861c9bd16035d3b780fa42856ca"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ed605d90629c4ba6d952ba5f4f1a56c260a375afff0cad01e163edb305a8b927.json": {
+      "bytes": 7265,
+      "sha256": "1b7436386dba5eb4e03ccaf2f5cc8ccac574779e77b61ef350d53349d25f5c34"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/ede98d89d00e5a77ce768a0e5197886db4928440f49eea28844fd9a56e57e79c.json": {
+      "bytes": 6017,
+      "sha256": "120d91df5e578dd3aa64aa60685cecaccd1c856f847604f977f04118ea5a3f44"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f219a240ab5d11f3361274a7665d2d5b8f6f4866c4e2fab9dcc57e990a5d9eb3.json": {
+      "bytes": 7864,
+      "sha256": "4c098b6e8265c8b0b288ef83475084b107a3f332ee1df5973696a0c98ead4428"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f2a81c36ff8da9e3e0d9a2ee5324e80cb4eb8190e2afa45368d0ad12f8cb1b6d.json": {
+      "bytes": 7163,
+      "sha256": "628f75d4db591b99619bb7cc5972960a8fed372c8612e2160a4c4eb356011efd"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f32b2a12ba57ef42d8604c7b0e5bd327967d7b229e8a81cd1bc796bf44d54ba9.json": {
+      "bytes": 11623,
+      "sha256": "a4c8ab366eea99ce2d582e120ac419e284f1d2c5b8eb4b0d691aa1ecd01357f3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f34759f174472b8a5e3ef4c8184cf127b24a3e94a3ac82a5ba06865ecf4642fa.json": {
+      "bytes": 9898,
+      "sha256": "bb80be507f74fb031a2849c1f5b9a85a852c8ba1677b137bff1d1a1697c0ed5a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f36a81c28df92f5620a79c9277fce67547684f320d804ddc557c17151f6f800f.json": {
+      "bytes": 9760,
+      "sha256": "af49b6a8f0a0b744e45074b28b737008af7405bbe371a900de7414798aafb9f8"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f4000bbbc0639b3c0fe14ddae07dbbd7756aa5964f2b712f088bf1fcc94289cb.json": {
+      "bytes": 6336,
+      "sha256": "4faac83c8efd21c30c6e139707572349558ef5454ff405a84b4ebcc5c1af9b73"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f40bd3bd3e797cbba235bac40572599ef9f345283f64c6fa94576605471bea44.json": {
+      "bytes": 8634,
+      "sha256": "76a04be77ab93d733fccd0c40f808d0a0c7972387c43a647a20261784ae2218a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f40c85e9b92b8ac998006ceb9f290e588f27e2865fc502a820b98b80db78281d.json": {
+      "bytes": 7761,
+      "sha256": "ea4e8e06cd38e519607577de73f92ebab25bcd7938e8a5993b22d8e719fa17ed"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f5381ca2b7e81502a80abcfb41cb1bb99181b675eebc1b49b87953f8fab73b71.json": {
+      "bytes": 8623,
+      "sha256": "b1afb23fbcbd2adb10efe42518ac76c4c72c8aa6a8e9ab4423dc705511523f62"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f5465c24936c851e9ac661e8c1ca935d8c450c38a1922a2f0f8d9d85258a0fac.json": {
+      "bytes": 8550,
+      "sha256": "717007ba7e9ebdeceda960c8040b9e6e269c1e7f06f1912d73294e888bb2d85c"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f56339a3ed5c115809ad7ec7325bbf4a9232145a6acf459e8403ea7e24b2cb96.json": {
+      "bytes": 6129,
+      "sha256": "2c719b58ffedd4c69563f1f402a732c37337f2f4b545fd3d1f04b295d468ed9f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f57a92bf78c30765127ecad21432896582cfbdf38be0dd2026a2e34f496d2275.json": {
+      "bytes": 5256,
+      "sha256": "650c013eefa21090e82a687dec7bb3e4dedc12367b91385d9f9f30467af5966f"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f58042b717c940045b84f552e1ad8b915078b136747130c6b94ecd591799138c.json": {
+      "bytes": 14646,
+      "sha256": "2f5a4a577352849f68c4f1609574fdc7224b57349ba763bb23eb7ec68a38b146"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f61b2dac9b3dd293600382c751fd0c4c1f726118f02024df2ac9ef3464a4c46c.json": {
+      "bytes": 7544,
+      "sha256": "919c6ab92bfe04fa638a5799f0f4a72c7564f2a0e57ef75af35372c6c35ea32a"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f632bd12ea0e6d8f2d917ebc502d216508bef315625645c21b1a862a83ea1295.json": {
+      "bytes": 7750,
+      "sha256": "e6f887d22f15d3494493ce18a6efdbf46ca67ae9e62fe84d2128d67f8eb3c13e"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f95d3ad9d59a655af04ba32691097200af0805a9f20d5230051a14f7c998ec3a.json": {
+      "bytes": 7910,
+      "sha256": "ac724883c36725c8fe088adebf695e5640db3205872d5b2e178d97d72756a426"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/f9c871546bfabd7109fe67b5302e939891223fba642ac2818cb909e9113621d6.json": {
+      "bytes": 7920,
+      "sha256": "cdfd5ed60932fa178ac4cf75850cf6f31b6b5f61300a55dc19968187d0645df3"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/fc3d98c5912cceeeffcf27ea55f63266857ded4692557c34490be3fd94a17b83.json": {
+      "bytes": 8837,
+      "sha256": "a18c62a16ea4ac87d7180768dfca9b84c12413e4eba6f9e8f4076ab63649f2af"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/fcbb4c96e53342b3ca1cfe68b177d25bf394bc47211bba9b3b51cabdd7496033.json": {
+      "bytes": 9978,
+      "sha256": "8c20f5722c402db1e9aefcd44b1627e9debbc64c0d4e499d5d5c5d4a55301266"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/fded78dba33f90d4e727d67f9f1bf828da0287b0a42c0911cafaeadf22063897.json": {
+      "bytes": 9164,
+      "sha256": "2826619d21d1bbe5962664171d59d83e6d640dddd9cd7ec7be30b66904de2ba6"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/feab276604771c979d589418b26ebf203c03e15e0e4cb51eb86af6c3a561a37b.json": {
+      "bytes": 12730,
+      "sha256": "42e9532e3172581f29cbb87b6ffe6932dfec6846e35b1efc2faaaf4af5b944fa"
+    },
+    "review_inputs/v3-crossref-abbreviated-bibliographic/manifest.json": {
+      "bytes": 115423,
+      "sha256": "6e70f5377f90dbbc0647fa1bbee732ca0f9cb13d210d05346afdc530a868911f"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/04521787226c05f78263d0573c8f6da9f302b3fa58ace2ec717530b70308ddfc.json": {
+      "bytes": 61064,
+      "sha256": "c3d4411e593c87ec7f93afb3ed8c5946a2ca6e7d867d33911da4d464892f4c46"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/0490197489a212474147ceeee52dd525e5f89a80a284b8e60c35ee5d36f54d9f.json": {
+      "bytes": 35701,
+      "sha256": "6755954d87fa99c42d48c95390fd975eaa344e9570b73962f5519639075a04a9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/075b63dd636102a877f28d42831ec90cb6950eb2d0b9b89013840ff74bacc694.json": {
+      "bytes": 56702,
+      "sha256": "eecffc72caae0b9a8ab6d1cb3f29358ead29657211948fb737e2114003b842c4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/0840fc086a536b15ab251e4ebda3bd3ac5d35cc04a4c0811df6b428f1714d193.json": {
+      "bytes": 30215,
+      "sha256": "5c5615dc04f058ef6367fb01c52ae0520a0aebcbf8b36be74803f48a705b07a4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/088927f0a2a6cf46328d5255681cb3070c615255ef842b3639c68503ec27e857.json": {
+      "bytes": 31839,
+      "sha256": "3e5c11ac48b82d87a5b4fecba8ce764ece67f647db629439f8a824f11f5b5d6c"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/091eb14c93524ac546872b3f8f14aba854f2c1d45ff9fee76be96741cf32f9ec.json": {
+      "bytes": 145769,
+      "sha256": "30b4154b92e7ca2ce748096e17d33dc5915c951e58a6adbfc923f6d9804079d5"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/09c3a71c78ebfff8879bb2378728d2469421b8bebc201f04b1c4100b7ba88c4d.json": {
+      "bytes": 302351,
+      "sha256": "35741cf42fe9948e4859d5771b70d7bbe78f5b774dc866f5cfa221e907d51244"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/0b5a2bcd8757faff3d47b8c4c8b52033a97982f53ae9021e91b178283272f4fe.json": {
+      "bytes": 67278,
+      "sha256": "1b50f6ba778ce45336ace5a13c02b283cd50aa9fc7b821ce045793ee17afec23"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/0fe9bb9e5cfc8050cfc448433172570a2f9eaf06ef4028f491916c3281294644.json": {
+      "bytes": 49733,
+      "sha256": "a7a15f03e8b4f0a45418652bfe15b7f2d579c9da32fbb9df0ce032b19b71dc76"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1027961a2163559d0707c9c7a776e7bf37366ba7c68dfc0890d40e13f7c40010.json": {
+      "bytes": 51563,
+      "sha256": "9ec74791da2dba96d909bb0432e130af76cd3ba51abb2893b9aa9838cb39c0be"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/103361d010312affbef34b41f708269ce5494c5c8c1a027f963187caca90f84e.json": {
+      "bytes": 16988,
+      "sha256": "0ecfafcf30a6f4e2d455718cd9c33972599082e0c0a5277f07637814bf50a308"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/10b3f60bf8cf0dc566ded6c2e1ed4c8b5f81c4d02a0297d64ddb1765d7a43fcb.json": {
+      "bytes": 34931,
+      "sha256": "f4997feb625a2c0def62330953a8fabb5fb0a096de82fdea31bc85fdcc63179a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/11553fcbd7d7e3dd99c8c25d0a4b54ab1bc376ea378ae216093f0e4375a68832.json": {
+      "bytes": 45064,
+      "sha256": "dd692febe37d2967d09b48d4213223d59fecb08aa3b335bd04c360b934efe5a1"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/13d51b241bfde8b185601f9e8fa566a6bd6e4f8a36f53b737ebc9e5df522d730.json": {
+      "bytes": 50289,
+      "sha256": "fa82ccfe5204cc8cf4bb6c5a1f1e8a3ceb9e1c7f366b9e292942fb132c5445b5"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/141297c7344fd538ef204e56a152dad7312c9e76a07b9b89b353d0f8a27b7a8e.json": {
+      "bytes": 119030,
+      "sha256": "0bd09015fe7a8c66769c9928c2121450ca268c01c295e38e45dad639adfcae86"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/15ba476ad1e8d9a81e60de0f5ee3c42f19f466e47c24e887f9cc08bd51976bcc.json": {
+      "bytes": 44673,
+      "sha256": "a0b0cf7433a6963fcf44c530a13b110885e5fcf8460a0e9bc22c02d2cc367d81"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/18badf6dcedd7662d703b3a2f0b610bc9483cb6356be5dcb7c332b2600ffc827.json": {
+      "bytes": 49433,
+      "sha256": "89e612191e08eee4ac3c788acd1c010588347338406246921a9867350f8171f3"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/19f430cc63583630f0b9d54703e0ab9d6d380127bafc3212c8e6b0e1ff770135.json": {
+      "bytes": 40958,
+      "sha256": "e68f3191214d38ea17861cfcc97174c2a3f6ac2d70b56e374be8092418e9fbe4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1ae3a4e828c5dfa78a3f9069cfce00db18faafcca175b46ffd09a8e5a7894822.json": {
+      "bytes": 85907,
+      "sha256": "8bf41860bd8ca398ba7a2b4fa201302e8416466629a03f13995df645ccfe3d28"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1b16c92e5c595cee8b184bb59d5d81f9535a69ef9ad0415fec80ccd1f23c2fe6.json": {
+      "bytes": 69730,
+      "sha256": "4349d9c55db8dfd0aabdb18914cf0d3e88ef3bdbdb71cd3fb1089792a8d9dbf1"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1d1eddf29f62f22f73c508e573a4603af3aa332fc16571f8867d0b7a1e76ce4f.json": {
+      "bytes": 119972,
+      "sha256": "fdd642bb3e82e95c8754a26b43e098d10cd17df2361f52c042dcbc657d9aac1c"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1e55f7ec97052b377be580faeb8d526198255fd898f186fabe82e068bd365ba1.json": {
+      "bytes": 35964,
+      "sha256": "646ecd3c2d3431207d765a49ffaae43eb7e77575884e587fe84c267e423ffefa"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/1ff767fcdec8295ac0acf6a576c6e8427c344c8d651e7d753d52387e83099c6e.json": {
+      "bytes": 46748,
+      "sha256": "725f42ac9a6171c7662c200cd5502383045914373a543235eca6dc1e65e82076"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/201f62221ca95fa43dc72f4d26248bcdeaf001f52fecad2c89175f502a2e5a61.json": {
+      "bytes": 32573,
+      "sha256": "c5d23db973bd00be6058016d97a9b18a1c7b828a479a3de48be3d68189e92d39"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/267900d55de0cffe7aaa67b70f48fde0cc15ec88935151bdaa7db9472da17e8e.json": {
+      "bytes": 4972,
+      "sha256": "2065f9e3c040e7ec22c7bbc464be762d0b760247b83ec507b244e429be020e3e"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/2865174dde3c852297b926b43fd454c3ebe276f786b934b1f9329de386afa379.json": {
+      "bytes": 818571,
+      "sha256": "aceed024c5b1ef8db59923d26c0d7ca8699719a551983faf8b3646229d93626a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/2d7722c1acf4963a0653a8894027f07c5672709d21f959e16995b9799588d97b.json": {
+      "bytes": 1535305,
+      "sha256": "22582ab1452bab581adedbff78dc4a95a0cee7144f6d3cf15be18bdefb6b94e6"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/33811688480fcf82fbb7a5e03b5ef9b07bcc1225f05558473a0e0c17f8eb0d7d.json": {
+      "bytes": 27642,
+      "sha256": "c488304ac59d7c6de58e03d693ba8321c39ef6cfdab35b41074853c9e7069ff9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/35332c810ddbe796e483f26ed62a20cd56fc11cb5d9d33c08562bf96ed1e24b2.json": {
+      "bytes": 256035,
+      "sha256": "a052e524fd37fac47d9838a085863564cb525ce6c747b4d5d3ecde429e5accfd"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/37a86e94029ce753b21a76d3f3593c5057ec806e5bd7b59de3c5507414274e3e.json": {
+      "bytes": 55177,
+      "sha256": "9a11f6a9e9999167de1a8ee92ef1e3555e48cc58362e1483beb3fbcf6ad0c22a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/3b4077571a1a57a53504efef432c7207635f27a7bceb11542bea808027a98f11.json": {
+      "bytes": 310112,
+      "sha256": "408ba63a38107c12c413e2a8ff5f79ecb0c8d6548d1da28a584be7e4594cd2eb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/456a290d0bededea1e2ae4f3c295b728438e701243f176586a8aeb26641b0173.json": {
+      "bytes": 62575,
+      "sha256": "61b3cb24b121fbf70f57acdbacc177694e085c5c9d1d33c8e05e1356f66bbd95"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/479cd691f41ef4e5124d5797e1db902717a3760e8538bc3b483b0a2dc81e77f5.json": {
+      "bytes": 26744,
+      "sha256": "7ed5e8f3e3468f8cddb3e895b071f7553dc4dc3f641d8a93c12ac7b86fa8647d"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/48a20fde124d2aff84cc03aff8aa1eea837141fe5cd63fe94a31bf61e6a69d75.json": {
+      "bytes": 68162,
+      "sha256": "1c531ab123ad41d5ba7009c3e77433b756cec90ff9fd48926cd37ea1a1115233"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/4cabfbc916cce13da0d9fc49bbaa5b4d027d7c33e4858517c7f2b8607dbaa654.json": {
+      "bytes": 30702,
+      "sha256": "c8ee1463613065661c28a546b958ae327935fc5321aeda61c98e4debdf526efa"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/4fa556e1980c87a2ad56cb427ef1c19b5f6b165a7e7166fbfe095c9be96438cc.json": {
+      "bytes": 15294,
+      "sha256": "b1e49dda3647b2ea96fae4a28682b2fb6156fa0f34928653290c3fe207f58342"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5023b06d62b75687a89ae16346b3acce27539aa28edd513bb4b9f870c898c310.json": {
+      "bytes": 43676,
+      "sha256": "449623f42a0ffdec4467fe40ef36b451df8d951a26581645e7aa8343b9444fb0"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/529f828e1c0e4868435fbbc05594be6a52621473c178b220e8b12a7181f53c9d.json": {
+      "bytes": 64605,
+      "sha256": "17a9f685e655a303ba74b28bff2118d23d50b51e3f458b4981bba4c6d734014b"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/539daef58ea9850fd7b7a1715da6a4e77b7d8f78dd05da35bcb5912057621381.json": {
+      "bytes": 57427,
+      "sha256": "a202fadbb2caf6fbba7db92e79e56f9f51efb0fa99f1e3b66ef5a021ec9fec58"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5535a2fef513b9cc8d05babfceb4f053c1824b4dacefccc2ef4bcde6c35b05f3.json": {
+      "bytes": 44754,
+      "sha256": "561fa11c20825275025fbdc37724f9126ce99ab84de44506fa18815418764222"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5572f1d0009920275c891cb931c06ac87c9f082afa130ef8747dac1a8a631496.json": {
+      "bytes": 113932,
+      "sha256": "70020942c63cf09ee6ead75a94876f76a5ea01d327c22aed6dae21eb57d98f1f"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/557de19578550f9195d201b8cbcf5d0eef7863641773e1a237505398b86be95d.json": {
+      "bytes": 62895,
+      "sha256": "2c1dcf95b69be2b2b7398b85a58bed01f8aa7ac528ca0c799e49350697b41aed"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/572bd0d3c86316b77b296acf7a115d6ecf93f13462dbd611d73d9008f92f4417.json": {
+      "bytes": 78668,
+      "sha256": "48716ee3cd4fa34a1ae40a02164a3238424d9c4c5e804729449ed0ad26d030a1"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5845192ecc91477eb8eeb30406dadd74831e5fa9e4832bbd029b51e03a691af7.json": {
+      "bytes": 54126,
+      "sha256": "a4b475812266f0d1eeebe4cf4674e397c40d459075f8f9100c39736209c5fc91"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/58842cf84ee9cb07b2f03702db28174b50b539d5e1d7d49ff3ef559b12daf9f2.json": {
+      "bytes": 48763,
+      "sha256": "1557811af5781cfc68d21cdcf9a26f4508b4da0c2c458b24c197b839cf8d352b"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/58c654636dc4d20df851a36552dea5daf52e893e9028c3be00e8bb8a56e907ca.json": {
+      "bytes": 119268,
+      "sha256": "a5e09b6c3fb55f8c18eb2bf17ade29ac497d9dbf65ec246c524671d9e7a5de40"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/58f1f94979e00d3b5eb7a68badb97988d2377f74b67ca4cd9cd3cfb331db4caa.json": {
+      "bytes": 27116,
+      "sha256": "f86bee7f1b6e336d755571ceb666432c90494845bef4069ac940f891b818d87d"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5962c0a47569eed350f1c8462e5569cfbb4131d734d82a7c3449f8dce317d29f.json": {
+      "bytes": 32268,
+      "sha256": "02f3616328d5a0ea87809afc3f6a399fea2c785754dea0a8d2440178803e6e9f"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5c42e0146c1fd82d1a3be05bca5ab3082385925176afdd389cb1a09057cc7e63.json": {
+      "bytes": 73230,
+      "sha256": "28de5569c4211360388822ff3cd08ad2b73cc3fdf17957bde9877566cc2f81ff"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5f44bdf5fce1ac6dd3cfbe68e6a2fa880288e3c4b43fdaaf035905c0921fed2e.json": {
+      "bytes": 67984,
+      "sha256": "f917ba96841ccc8d7f4a1704ba7c90212f46bbc604d3cad3bcbda0b87f070b2a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/5fed9a46771aaa6f1d73365f500162284f2df911931d92d7db5fc043a7ab9f19.json": {
+      "bytes": 79107,
+      "sha256": "41fd765ef06654337e08526ede785e5c6283d87eec9047cf6998d643365e3f0f"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/627505e6fb2b0bcf7f9a6a30a13317e27b05a55dabbe0d2da6da4622d6eee2d8.json": {
+      "bytes": 26442,
+      "sha256": "5921775c4d7f6db431538eece97b6bda310e4ca7b9b26bb4507fe9338621a819"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/6372e799db1341de75dad454247c4c8a08fdb4a129d546076c769e4c293dc46f.json": {
+      "bytes": 61808,
+      "sha256": "f30bc0b110aacef1ee2ccea407402163a075c2023596e7d9583973aa45814325"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/64fa90e25c721ef8ef7262ff71806ee3501eb05da0e4165ff5603bee8776bf54.json": {
+      "bytes": 1700484,
+      "sha256": "d9ddea031654a9e20b0ab69865c70d56d1289480e474f84fbf907b51c7857966"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/657c2d8dfe9a431febe1ee2e736c6ed8ce76965cc0bf1ca1a8275c25573e4fcc.json": {
+      "bytes": 33087,
+      "sha256": "8865a8a17b10b67f36d7558df55e0c1c4269c382b008af295db571157d256311"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/66a7a96bdd7d02d2ff9f0c3b7f85728a7373e0eccf08fecbf7498b734d3b7c46.json": {
+      "bytes": 86738,
+      "sha256": "2a0e00785db57350d0444343e318db12ce4adcee3ce655ce88307eda9e1f3f14"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/67b8209fd60467f6b772351edbd155ba11955592e09d8894671ee4ad87196b7a.json": {
+      "bytes": 48607,
+      "sha256": "0bb3d73472957e423fa30937b2f62608bd50945f99d777ba03418836a6d795d9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/699ed97b6719139684283eee6f889fe9586aef071c767f4b1ab43dd268554de4.json": {
+      "bytes": 30107,
+      "sha256": "f688fa55fdd5770fda769a276578418ba20c2c6425b1b7f083d6622bd2ecec79"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/69e23e17bcadab8596006be607f109b17f7243df013081337d943f128b87f37a.json": {
+      "bytes": 36483,
+      "sha256": "ec561a00596c04c0f87b2fa3eb3cb71958ad9cab3c7e770f786a1bb8419117c2"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/706f680e2536b94e4fb00f1e0cbf28591e045302bdb7ff77c17065b07d424658.json": {
+      "bytes": 66103,
+      "sha256": "9669bd1d7bfa1624c8abfac399b05b3194d401c607c628c9f5509d29432c43b1"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7145fe8c9ab40269cff6aaa467850d5a979b45a2bd59829256dc1ff34de90e96.json": {
+      "bytes": 32686,
+      "sha256": "2bdac39d9796bc25d8be98a0bc7a597f8db436a9ee00bef689a8ae2dfb22da87"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/71e3dd81e2ccd8fbc2bc772fa6b0cc2aa38b2269cbf03efc723d39b49b179785.json": {
+      "bytes": 23403,
+      "sha256": "1e3c1e424b9255aeb429286dd182e9e3933edb72bd57d0889fb28c1fd95cf5d5"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/732885ac335c6c7fa959873efd2426cb6f10cace72b42c3bb1da4d4c6150bdc0.json": {
+      "bytes": 440672,
+      "sha256": "312fc7bfb35b58f19f694094120c4bcf99a60af4a6b65fac38c3cfe20eb6e068"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7563a46bc559b47c4947dc2574d92bea3247e606ceb61989a50af488662ca323.json": {
+      "bytes": 76575,
+      "sha256": "8d347d3495356e1798f2fe294d83c06e682fb56eb1df1d31f9227f5b815a30b3"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7599db53f21d790d0107f4875b861db354318d37955a59666f6e14183a8eb038.json": {
+      "bytes": 28133,
+      "sha256": "6a68aabb9a2bdc4092b4f62de22cc9a9cd800fd8f2dce1464d9d26ec7d94da72"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7744ae6937c96e61cf7b76658b11527f194e76cb3602b45a0585b271c763762b.json": {
+      "bytes": 24674,
+      "sha256": "c938b97034826ced2be1cf3d67b1641bbebf6dc5e00fcba16960f07554c8e156"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/788c893f778fe31fe8a0358e218a184604ebc1308d6c9f6c8e6ca40b51edd9d6.json": {
+      "bytes": 362261,
+      "sha256": "eea995db78496ffdaa596ab7256b4057aa4006ce49c51bc8ba9baef36cecf7ba"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7b5e83ceec9309960658bbb110f20db4070a4fd2a9b21c194782609fcd64030f.json": {
+      "bytes": 60478,
+      "sha256": "7745230437c9a0347195dd73233511efb084647016168785a476c78c2828552e"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7e54641ff21735e45abaf9eba370e4b503a1b19236b783f4153e80461425e74e.json": {
+      "bytes": 32332,
+      "sha256": "0c1084b891be983b756f4b3e58aa3fc29810a6199cb7e965c4afe5794cec68fc"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/7f78eae3de710a22bb26aa65971ce2efdac0efc155ab0a0baa31292a008abcd8.json": {
+      "bytes": 118846,
+      "sha256": "9dbd6064d7f0479a9ad64191dc6beb9b4a5abd652ed8a07be17dc3695313c1c3"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/819a3e95300fae2001c97de90fcf7cf0383b726810d39bf06140f9b717fd53f9.json": {
+      "bytes": 30285,
+      "sha256": "a0c824ca0dddc600d506df9cc4d93b0631b4a8879978bdd51129aa756f38b6d4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/85b1cc2f46c0d698947b1879e51eabc14267270373cd67be2890da2fad908b0c.json": {
+      "bytes": 39479,
+      "sha256": "3b526f2b7b968e0696a1be16f006881593403fa1bc0fa1da6e452f3e59639841"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/89b4d2a8fdcc71cf8c321f4558ab572ed1f003ff162f1b5e1913a66d9b26c809.json": {
+      "bytes": 26604,
+      "sha256": "d6dbf0120cb493ec4417d9f7a8ceab1262c5100896c4d029cfbf4f40397fca91"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/89c007fcddadb3fe0ef98476d0768e306b26f8173e37237d789041c04968ad18.json": {
+      "bytes": 88698,
+      "sha256": "3370c449c55a5d0b3a45f371684ff8d225344b2ffff3fe815999f950aa67c55b"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/8eb2b62350335835fce742e2c929f710397b7e4e3d28c267453e43f48dd2d025.json": {
+      "bytes": 32304,
+      "sha256": "8a0a96baac736791fe77fae408e5fcec2c25e45aa55fb5ae180388131796d7d0"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/930f15d86cf61abc3cac60f6c366689ceade8dda0cf34f3dd81989fca8cc19d6.json": {
+      "bytes": 50490,
+      "sha256": "f2f7d6a98b3bed61230d0592ebe1f11b1c3c44098bbdadaaa299b5a41b48db83"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/939cf63e698bd63abd46cdf088f629413eb5cd6c9c5883306aeea12c782c7509.json": {
+      "bytes": 38765,
+      "sha256": "ab8cfb95dc2c5b69e7cb5f3825f1a9000f3ca3ee0b03be2639b9ac65fa16bdbc"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/940ca7c42702215b86320e31d3f143bdf3f6f8f189d9b52446271ef8b00db231.json": {
+      "bytes": 29278,
+      "sha256": "484681db925b7bba2a4e5902a137f0c174bd492739f548166fa6518477862ff8"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/95a6c932d65bd98be75177327c7e27dfca7bf791e8f1b2d969193ed34e1a23cd.json": {
+      "bytes": 43162,
+      "sha256": "82082ef66a064b000c45c6a9d9040d0a1d36c290e0187244119ef3f13e178d35"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/972080b548cd674936835ddf79693c3a258ab80e34d9593d411e05b4343fa666.json": {
+      "bytes": 37850,
+      "sha256": "d438977ffef4991e62612be94db32cc6b37e5e11125b5479c4f5d7773b42c74c"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/995c90dd12a43a5e92a0207cb7d6bc7d4643249abafe7e315b52d3f5f7058c73.json": {
+      "bytes": 234505,
+      "sha256": "bd9be529fdd3ac8bd9e05bd39fd34c57ecc6dfd4b71d5a2680bbdc03013dc338"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/99800272e5bacf4dbc06f05fccd0fb1e7d8c0dcd95c32dfe035fcc1874c17667.json": {
+      "bytes": 25012,
+      "sha256": "f227977d2e871606d1a59e0c50049dfa40fa3ca766a24a0c2c49b99b968a2194"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/9b7240d5e598b3cef31d6a10b3fbda4e1a8c7077b5d6c53d6fc6f8316fc88083.json": {
+      "bytes": 677355,
+      "sha256": "0c897af150be44333482d997a87d352b70589a2e1a8c0d57456395f41908a6cc"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/9dca5b8648498a0c3d0b6245d29f723e38782e81c3a4e0875ae496a61526ae61.json": {
+      "bytes": 35608,
+      "sha256": "9818497798f5d4694bc50d7a002b88ea7930479ca3a4506130ef109b58f7eb68"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/9e587eb71a1abaa25e4d7ffcef551f1aac3ba82f1e2013f03352657868187b47.json": {
+      "bytes": 182556,
+      "sha256": "a92ee88a97c8efb39aa3d5f84b3e5d60507b4ba2b67e89f0d0c0258e7bf7f237"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/9ee47076cbf139c91c61ff240b2a77e00b7c419513c8357b3bea2dca541242e9.json": {
+      "bytes": 42462,
+      "sha256": "e973789d11f95aff9809acbaa18f0a3ccc568fae6c43970f874d8fa7a4fed6bd"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/9ef54138824cab796632b46f8967650607303d54d17100b87a028a6b54164fa0.json": {
+      "bytes": 78521,
+      "sha256": "b7c1c5aabad80b7e027cc0c3a80003b5930c0e08b37b03d4de980f7296905719"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/a2654767da53df01ca226a3d72eba5d10195abcac8d52be8bb1cd2787bc6d1fa.json": {
+      "bytes": 61990,
+      "sha256": "a37ec9be2773a5c75d8e0d49fc4af2b80e216e071c96c4c8c7ac7680c4abc2bb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/a39c988e94e317404c675746abcd2ae53c42ee0acfbcf24fd008357cdb3041a9.json": {
+      "bytes": 28025,
+      "sha256": "c25556be29daf5c1e50b70bc93141291c52c8a80d540921b13fc185f8aa6af5d"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/aac4f6ecd32f2fb707725e6caffcd2a15dd94c2394864cd2449981445d627823.json": {
+      "bytes": 66967,
+      "sha256": "d4abd1d12972be672099b2df3cf6dfbb7a17f64ae1c98cd4ba38cbbf798d31bb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/abe3144bf51adfec2b75d7272ddd0f52157f714a41e37f751740606006a13076.json": {
+      "bytes": 12868,
+      "sha256": "23ce05d1f35632098e60e558bc9fa635e382b9a43529d1de251aaf52193b7f4e"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/adc1a31fa3e648b3a28c152d3ed673d9db83a541a3c5a4df027a54d063cb6b60.json": {
+      "bytes": 60208,
+      "sha256": "b683f17049bba81d84dbb7535c01434353a07aaa637d62450d52a679bc7a49d9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/af7811cf66f39d5ddc0f892f227498cb11f2a9e2ef00a38bb412fbb84af6808f.json": {
+      "bytes": 24405,
+      "sha256": "65f3eadd389f39051f930103bc8ab0679d73bbc5100bf4fe2456c49126a19c40"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/afde8ff7e2b2c9eb104b5e79a44402f5757e93e9aceedc928e45a35e5302759d.json": {
+      "bytes": 44287,
+      "sha256": "d20d26a2047769586f1a3bd3e87a10cb7df2084d6c90279d58185acef89d927a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b11529d15d8118d8b8ec53fd3864009488ad0d59a34ef2158cfdc38f0563b3a7.json": {
+      "bytes": 47695,
+      "sha256": "7a903cba9c1629a24180d7adc33c6ff7f4ff97d322e457e0eabc4a77cdc69f12"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b244c007d39edd832ef5e67621a07c9f46cb2729ca1a9079204934018210db25.json": {
+      "bytes": 48962,
+      "sha256": "3ef1421c6d82300b09f0fd50e752c9ae8e88d7ae85f1b5c30a7a478ba45313b9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b2734bcd17319aaf1c1b95c3783d8b1c80b2ec38a459ee7cbf85f11e8618b2df.json": {
+      "bytes": 54340,
+      "sha256": "2b3be44a6a631ea17dec17bb432d17b3941e3c0d13c8762dff5a42f654dcbe02"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b2997316344e108258514db3c2a60dfc69e52fdc2d6af4617385fab77df5419b.json": {
+      "bytes": 1613113,
+      "sha256": "4cbb964377434fbf4506d1fb4a667a16dae62f99afdcb25af5b0412540664653"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b46818d04a2f71d43eff23c2e8fe46335312f903a4b93bccd98dfb49c753243b.json": {
+      "bytes": 245683,
+      "sha256": "4970ca7e9a027ba7f9b11ca9d4314fb8b818f9435a9dd7047a287212395673e3"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b4b78576c1860c0e368a19ecab0f3d87def5274bf6a496093df08d0ea084183a.json": {
+      "bytes": 71136,
+      "sha256": "6515222c99ca8f94b4421b0da9b3bc9a837cc6dfe246ff6ec4c4e8f0c9bfce23"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b5ab291f12ef9c113f83d195519e6bcc33e8797c4c0857d9f898e6d30155b7f6.json": {
+      "bytes": 46913,
+      "sha256": "2d3bb1551cff1ed95fdbd07f185a39d699522eaa257467f800b4e0a4354a15bb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/b92a6ad1d6eb8979d0e33c0daef3a3721a8e350dce85695d28275d9be8ef81c1.json": {
+      "bytes": 19819,
+      "sha256": "2037f178d6a5028d7c0531787dab0b94f27d6a80e7ade821ecf1520ac9ebcbe9"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/bb582e312384702cce3d3537a0b2be2bbb373fdafc55f4c552e8061b17d53352.json": {
+      "bytes": 41437,
+      "sha256": "c6f5512c1cbd2bf73aca7bc0de0d948a2c0d1f7fe7c7d7ca0071cd22aabe10c4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/bc3ecdb79f2aab14526a5deb5d65f93e213f1d44ee06f901843a7f8b5d510f79.json": {
+      "bytes": 52069,
+      "sha256": "5c371f72d3e91e4e5a23ea9a572c4f1ad681466d0252a9bab95083ab8004b955"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/bd5d6fc58cbe51dc0403ae5c1230b43cb096a8d139c2867bb97603c4ea357fbf.json": {
+      "bytes": 21443,
+      "sha256": "c4a54202f747fffdd1c12cbcfafec5ac8e941454f876d114ce277ec49df94549"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/bdfd3fa7fdebea77f03d0dbb376b0c3b6849a1795e69d0f8358f8fc8f3b63ee5.json": {
+      "bytes": 46998,
+      "sha256": "ca3e886123730daa733f5f0788ebc229231b1d7f2ca68c8810f3a77c55ab25df"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c45eb837d437f064c901751900609eae5e0dc775bf69a2860c6efa568ab63163.json": {
+      "bytes": 58707,
+      "sha256": "297517f1611465bdec69caf3d7f8c64cf4867ed52ebb0f4b2bd3abf9c44a8784"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c50b2987d25620fce13edd8f3e168ba64b4f71764831c3ec479eccb971d84360.json": {
+      "bytes": 35313,
+      "sha256": "898d84cf9894fd16e12fcdfbad2173635c90bf78089435e6b8d224da8eb0a051"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c51e768476ad812c6c3e225a5725a3b8d6b1a71e1769ecccd7e4a326506cf15b.json": {
+      "bytes": 38343,
+      "sha256": "0fd370f0e1d590847cb3425249a493ab5dcbf30cd5162637464ccacad6b9cf60"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c97024f115b0b7315a9f2ed072dca1abe423913a71bb66cf7109f3d3d6d24d91.json": {
+      "bytes": 38777,
+      "sha256": "f504beb7fdd5e788e7b54cb26d7f78ffd44945665b99f2e1c492f93d60799118"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c97519e62369bd4a6ad1b3a346407822644800387ea6a5bf2c781fce93afa494.json": {
+      "bytes": 51178,
+      "sha256": "16bd2aa8655d3a4062cd1525ad4ada067496fa25ef81b1b20287651567d636cd"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c97e8b035f827d2d9bdd2fd3fdd19f79989c3ecfb64a2284c3970b2417c49e6b.json": {
+      "bytes": 817843,
+      "sha256": "1b26b0c96c2360929613d99e0c20da155325bc7d072763cac1106cd9ae52d2bd"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/c9f7fd2068f7f74894dc7bdab1de751be3427e35ae2a2d438d435b36e7169041.json": {
+      "bytes": 32605,
+      "sha256": "0663782810038b8b0e6bfcc9a741d7f54c169cdc66e1f34f5781fb2c92ecc476"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/cbc3b51784a278c6dc1621415723a50c7012a9f57c97d5dd8d402ff4f2f33075.json": {
+      "bytes": 687,
+      "sha256": "c34b8a08b1ee52fa863e5fdc216aa189f5bfb044cea9c0f5cce369f04c2e6ecb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/ce5a824d4fd780b97f69cd5b3c2bbb1901da6b493dc26d9b74256966dab6f039.json": {
+      "bytes": 46746,
+      "sha256": "a7ad07eeefbb6395a3ccf025825f3adc88f1b5acdc81ad5f659132f895c2f042"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/cf323aa48a67d2ee5e2d4489faf3fc02e2b3cfc35e24523889e82c549132e8da.json": {
+      "bytes": 55676,
+      "sha256": "5cedf4b3a33affd29f9f5e4e112cf9b90efc6cb663bfe9f9d60b01a4ee3e7a01"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/crossref_metadata.json": {
+      "bytes": 10854720,
+      "sha256": "d80c3a0fc84269d0a6d10d0ab9f5c61c00120c0585b3eb1c16a65ef4dfbab102"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d0ae7b5b16547807b56c80730ab2938c557a892441cc4315e05632a03c6b90af.json": {
+      "bytes": 58844,
+      "sha256": "83b00bef878e55a00803ce9e5f556d32c3bd29e86c447c0e943cbe0dec28573a"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d288fe01511a9416c46c412c97bd1f0ff87b6df82986eda3aee51b15f388f15f.json": {
+      "bytes": 43175,
+      "sha256": "cfc13f7fbfe6a89e120c965df100fe6beb7215aa1d0dedbba63cb9f03d43970e"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d2bd73231f25a16404de607167717166df25edd13df0b29f99e805fca789209c.json": {
+      "bytes": 48764,
+      "sha256": "58f2f6c3ee4247d97c3d7fee55074401d92dc83ea69f23ed5891ad1abe3d836d"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d6b89fc7625b5d5afd9e9e20c6b70fe60f8fded317605b72038f1cd50d1de085.json": {
+      "bytes": 60358,
+      "sha256": "a7ad93a13d0a4a205eb15af8f36b479d7e781b0c5a0c75918f412da04749d7fb"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d6fed9ce1bd894f320f609bdbfec5b782d07f29a493188e301b255d9778fecab.json": {
+      "bytes": 41356,
+      "sha256": "74c03bb2e6e9e18d06224e2abc57acfb711e321b3155d378ea695f2662e42d86"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d78e9528e8ca98d0c2c3ff0c24580e4f114bba9865a7b161b705499897dce4cc.json": {
+      "bytes": 71767,
+      "sha256": "22f8f531196af19487ab875e1b7636f59b6680c0856b9b8be8defcc209bac7f4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/d7e9f65e2864d1cfb3bac172da0b6a6740cd49cf78f55c316cb6af3941fe194e.json": {
+      "bytes": 52935,
+      "sha256": "85419f525e6b773186862a6c8416f424efd7b52ff362f2916122c2821c417bc7"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/da17b716e772d6b4095365864f741ae769edc77ff073ced5f9a0c39a8f7457a8.json": {
+      "bytes": 64098,
+      "sha256": "fac0511465d65fe3fc070c0218a4d82aa787e6339a8010ed8432eff05f265635"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/dbc44d3c1cfe00ce5779b76106193205fd2ab272444f4bcaf93c239222b7a357.json": {
+      "bytes": 1843467,
+      "sha256": "99a98a3f391514465905071c4050afc4353fa2d167ab1483e6cff78caebf86ee"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/df7bfeaab0b7a17706c7e794393d565748632ef5d51526f7c6e8f2b1013c8817.json": {
+      "bytes": 29045,
+      "sha256": "661346b8131f073469f3bbcb87524f781cc3fe234d7ba87f9955fdbc462f5893"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/e0ceba42bd3a3581ef5957926d6976cdd46fa6516abfdd416553427918689fca.json": {
+      "bytes": 70187,
+      "sha256": "fd74dd479877bf629d53298e7004df547a6f9acdd742d4ee4a7a8e08e248b6cf"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/e70c1357ef29a5d806207a97fbff1474df78f9b26f9ae0f4b6a4cf6271133182.json": {
+      "bytes": 29602,
+      "sha256": "bc38ada7443fe79c2b64f38d7de8dfff0f55a96e28a0dbc3075ed6d7b030d11b"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/e9186b7cbac362418d3a2b83a80a08f08e14b143d60e1cab7448b8205a5eba0b.json": {
+      "bytes": 82018,
+      "sha256": "b8cc9da4c6e3b37d3bc7a5b70c88f2a405966be3ee1b24357945e27c073825ab"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/ea34693dd39e0d6a55f78e2c93a5331b32b7092858f5f046f5323434d7ac1f56.json": {
+      "bytes": 37991,
+      "sha256": "951db59913686c63bac13390a67217255c92efb89cc50f313b18b3d83c677e5c"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/eadd1099fb70ccf4c96758573d55d4032834a68d42c07f91bbad788225393802.json": {
+      "bytes": 82532,
+      "sha256": "9251b0cc582b6ac5da09eff519e5cdef332368b2e12413c55da5d51a4ad51e07"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/eb2ac5eb313df674bf6cd7cc8c3bcf316a632078232d9da7327279137b260d2e.json": {
+      "bytes": 52276,
+      "sha256": "1021b8e3e0c08a8500187a3a126876d098eef55ddc7b9dfa2cfbb730575b9ad7"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/eb72851157ac2ca9d596497d2a10c3621a5431678a747fc628afed94ffb28253.json": {
+      "bytes": 58929,
+      "sha256": "054b6df182814bc4d932899a041ffc51a346885181777be3a32f6b67a57d3816"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/ef52866078c86871bdc7880b6d846a444eea2a3116b72e156b0975f753f2a194.json": {
+      "bytes": 106794,
+      "sha256": "c03529c6cd813f339214adc8341076c40328cb94db678e1d5d6c97c99a1f5dc1"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/f236212bdccb3d553eaea562e37c416690d1e60b797bd2ffc0639072f27185a6.json": {
+      "bytes": 18429,
+      "sha256": "5304191218ae9136a6c36554450f47a8140a379bc20ae93da92c35be278e8242"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/f4e72b77e1d6ff8a3fd798ac17ef2fd800251c0bcbf8ad9d9f3ba521fbd7043d.json": {
+      "bytes": 626582,
+      "sha256": "d2fd259ae832e5784fc616dfaf5c2d16bc9b8e23b27c888e2c8a03fa0b0e3280"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/f53fd3b4994b7fb51fe354ab0847eceee45cf2d09fe30629c7413c19d3096cc2.json": {
+      "bytes": 23902,
+      "sha256": "f8129b6c0faf3416893deda4ed2f782d6a08eed25f934f2117405f2a140a7328"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/f788b98cd04f71f36c37cf2e64b5591dc0409c01599aba34c889696d3264fa60.json": {
+      "bytes": 50840,
+      "sha256": "6168cb029d489f41f20fea252d8fe48430de483df8191378c44c095ea3234ed4"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/f9f634fca311f2ef370f8ff4edf4d01a1098c667c873302ec1c45ca26a09d802.json": {
+      "bytes": 33635,
+      "sha256": "00d129affbad7becfcf751f8aa39e64db77fc9128ea8beb8049ec59ced2d5f8f"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/fab5c3f0c637f9c52ea46ff81fcfd817f317908ea72173a976567bec83c6003f.json": {
+      "bytes": 37805,
+      "sha256": "b981ce6c762311b2612583f76e554eeac38d8fdb0e93014f7a5632e957bcfbc0"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/faf35174f93bac0adda0126b03a50b3cc1a458c82a4749d9b59b2b327fc4a1c2.json": {
+      "bytes": 65011,
+      "sha256": "d9dd8ce6a7faf3edbd1c2130c6696edf9e431f65991f5ded73d4b711f12aa801"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/fbcbe5dc6a6339eb48ec9cde90f59f7008677908add8961c132568f603711d31.json": {
+      "bytes": 62816,
+      "sha256": "7295a64efff2b23ddd62a9f040766fde9ecbce32e79234dbb7d8a178fe581262"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/fc62c879c7921a1ccdfefd192df51cbdf43e776d0ef57249a7318d01c1da84c0.json": {
+      "bytes": 102101,
+      "sha256": "f55ac6e219a5709a227367297d3b6320d7709329957be8365c6dcd60ffe6cd9c"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/ff17c7b01a56d93784eb5d66e9c444dff760d09f2c84bfb8d768e521f00b6544.json": {
+      "bytes": 74142,
+      "sha256": "fc73eccf9bd601f8a3c90ed08e93d073764b479dd4dbb23e721acb0ed1bbf272"
+    },
+    "review_inputs/v3-crossref-all-competing-candidates/manifest.json": {
+      "bytes": 224706,
+      "sha256": "44e50e1350fff84db992686f5cbaed3853d698dfdce459f80c8c9c6d1be63efb"
     },
     "review_inputs/v3-crossref-aps-coordinates/355bf267456e63cd8904b414025ad12a59121abdf1d0845b1bd732949d14eeac.json": {
       "bytes": 190856,
@@ -2083,6 +4267,406 @@
     "review_inputs/v3-crossref-competing-articles/manifest.json": {
       "bytes": 412882,
       "sha256": "59dcc7ac0a7cc19a28816750cf8627a2c5ae74e7973f3506e89a04a7afad6aef"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/00bc981ae1d6577f378ad4637b3f07f173bbfa60d4df8298f1485e7d26bc126c.json": {
+      "bytes": 187,
+      "sha256": "6ec0a900b362c5149fd8a58cf16525b414923941dd1284fb1f8083a4e7d54c97"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0258ed0d1d5e38ff7adcf3648892331bad058d0f95174b850e33afc74028cfe3.json": {
+      "bytes": 18746,
+      "sha256": "75f8e7ed21b6db9873261086c96cc708379de9aeca78abeae3b630cc3c9cbaf3"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0279263a030d82e8ab8e8a4af2e69535499b074031082577ee512b67f2a1b8b2.json": {
+      "bytes": 15296,
+      "sha256": "7a531d7cf3c91845baa862c403997a445ee6413fbbbafb9a106e635fc4235d80"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0307a143fa332e9e4a4434ec6f83b4f0bae0016bb80c6f5e58556fd32f8a3a43.json": {
+      "bytes": 45587,
+      "sha256": "b2bf563fca2723187fc75d6708f8de14e1706a67391de8fa5320d7b5d178518b"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/031cf0b42b1dc9e79245b5ed7dc7100e6b690acb8d0f67417921c8457db548fa.json": {
+      "bytes": 12827,
+      "sha256": "ca52f2da1e8291ad25d3c99cf0dbfe6b81391a60bf59afbe907a2c0d6b1e5f9d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/03cd35de4f68696a00f19424408ec2723715d0c20a5627a45ebb6e3869154650.json": {
+      "bytes": 187,
+      "sha256": "6ec0a900b362c5149fd8a58cf16525b414923941dd1284fb1f8083a4e7d54c97"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/04e0ba6743f3e7e406d363caf8ba737d957c6873a0b8c242276921e6d7fff63b.json": {
+      "bytes": 7319,
+      "sha256": "e50e9948cfd23d9a35c2504aa008af32fd948f336f6404fc74cef808ff55fe5f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/063fcac7da1760c5620d02c72dc346c5999b4c0ef21df23eba8266589dea8f8a.json": {
+      "bytes": 19188,
+      "sha256": "cb101fd99972c73617a212baead33ef28d3fdd8c021ab09367036876892c5a55"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/07180d4c9815f6e4eb6d6e9de8094273661e0ca50b7f0e300f26bbbd45cafdab.json": {
+      "bytes": 25397,
+      "sha256": "523eb99195aadeddce3f2e03f3d15e8a69ce6d94206478df7a47b6a1d226ffc8"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0cefb92b2bb1973ad9268c899faf7afcc4fbd176b5531ce79fa41bf3ec98f95d.json": {
+      "bytes": 23266,
+      "sha256": "37c6174df9df391c80d4317282551bf18f78656ac2df6faacf471418eebe3d0d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0e9b32455320f857f2425e61ad0fd05189d6a2a97afae57c0c622385e61dbbb5.json": {
+      "bytes": 13489,
+      "sha256": "fa8978fbdb32358c6ae2bcab78a2dff221544f39f336122b83b14eb032fa1d32"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/0fc9671b3f8027efacfc0fa9e7bb8b4df9d9dd83a059f1f5ea1bfaafe9f62141.json": {
+      "bytes": 5113,
+      "sha256": "26e7b7fc1b93551223090ec786f1a27c66e263ac65785929ec523e74b564f02d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/14076e7cb357097b5d8cc6c95b31494e60adfe74039dc31cc87bb8aa154f7037.json": {
+      "bytes": 11907,
+      "sha256": "1c559da1230c5d278b47c33978510b3f48147110c20face3728b0a029e21efc7"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/159c700caec0ae94376260fde2c3d47474489f7929531546416959bcfe9869be.json": {
+      "bytes": 12264,
+      "sha256": "16049d8908aeb3dbe499913329c502df1517eb2345f7a28cd98237a3d7068b94"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/1e8643ac76640be49db27003d3023f29a13b7385c0456da3357c64c2eda4defb.json": {
+      "bytes": 35112,
+      "sha256": "cee4b6ea1338abf470171f3974d11830427adebc6a2ae3fa66a6532629464472"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/20fa41746ceab947b06279aa5dbf07f8df26dcabb4417264fae24e8a67daa9a5.json": {
+      "bytes": 9792,
+      "sha256": "0f0f9c315418f8c5a3449a15808981f57c550eda1508c42152fdf754c0d708c4"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/229c731cf259f2b95e82e815450ce62585eed1114dbb9c6481aa519a07346b9d.json": {
+      "bytes": 5659,
+      "sha256": "32d7824407e7e972c5edf085f7b32f8099c9967e86bdd943e942b7c1b914e00f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/254abbdb6f7c82af6ff5e8d0d31b7aee763721045979d06c8383efb01a058f6e.json": {
+      "bytes": 14354,
+      "sha256": "51afc106015c9ce3c32550d73f0a9d4c8943f2da2ff2d9c298d8ab0cdd188e5f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/256a3742d04a168a8e59421e14e2caaae3c92e203bf745feef89ec69065d9bd8.json": {
+      "bytes": 17112,
+      "sha256": "3e3cbd7d7b29df8de80c628674112d3e2252c5d3b1e50b325d1caf0c2ebe5c96"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/2710214aec789bb1321bb14db45281d023840e14f98a87ac68b333acec4e9298.json": {
+      "bytes": 17274,
+      "sha256": "9f61122cb8a7322d922a5f714de5cf7c029bdf72043acdc446f0cc6964c6ae25"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/2bc9135d6000b24caa7b17a4fdc1cd224246479d3b15da4252cdd038be4b1f65.json": {
+      "bytes": 13130,
+      "sha256": "eea3f170532cbf2b7114056e792281ab553fa3255b92b8d9301a97b4027b9b86"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/2fea07c46c1d4b35270c1452863a55d467449c3081d8651da64116f0fffa69ec.json": {
+      "bytes": 10550,
+      "sha256": "bb5415fe34820756d6bffcf714b93bf5881400dc19c25eb4fd34a96daadecd5a"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/2ff2f75f1615f4f675c2b471d698a7e5e3d7d78774e549cf38ebf37beaef7f21.json": {
+      "bytes": 21100,
+      "sha256": "92a4a8966a996a47788db9766d6f998e275dc323106a3d4ecf7f738d990a8f7e"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/32f7ebb7a363c613089ae89ccc3806975056ff3f7c20354649528f22b6c7958f.json": {
+      "bytes": 7188,
+      "sha256": "3c861056b149ad8fcf32f2acc996006bf62cc75da8062266b0b65db77e8555cb"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/343cc4a102ab2f9dde11621e94f6170b49702552efc6cc7064e8353312918e4a.json": {
+      "bytes": 4704,
+      "sha256": "78b1e6a3ba1ce3eeb53d5c6962ec3f3d007c5f1dfe6e4f3fc3db7605e5dc9277"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/35dadb8e5e4e5f3000a933a93825f0c83dd8b1642d33cf621e87c9e374dfe57a.json": {
+      "bytes": 15753,
+      "sha256": "531a4d8425e219ad17df6386c1084a8e052af01a014ca4d77e95132c40b03e6d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/3af697474e710baf87433c00c24d96e34a36345e0d900d20d58fbb91942f142a.json": {
+      "bytes": 43941,
+      "sha256": "13e7f859c63ea0a450465793ef160a944ffa2327216366fc46a9b7d0ac2539f7"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/3e8dcee566efb21d36d5166e381bb750adf3f930725034c28712b7af1da28249.json": {
+      "bytes": 12359,
+      "sha256": "9b3bc4ef6df5d32d0fa07956388a44120fdc5681730d720edf261ecde0aab19d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/3f41d6c7b278e3a977cb993e5665f807846ede8ce01aeee1e70c974aeee511f3.json": {
+      "bytes": 19912,
+      "sha256": "279a92eec33c76e599baa47c195a3755c0100eabb489892ea2291a83a6a12471"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/3f917a8ad8740a6d0b0f286699ee4cc96ccb4b3267d7d423cadddb374be81049.json": {
+      "bytes": 26333,
+      "sha256": "a26776b868fd21ec90b498da51335a5c0735730e8e4500efdb389c7df6433853"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/4bae439b57792e55f394288c0c12039db386f37f245eddc9c082be1b6fbbbdbc.json": {
+      "bytes": 15663,
+      "sha256": "41f575407c217861f53f8a155823080c872ceb736d5b4b177059bbc3e104ccc6"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/4cabc1b7e52aa9cc744e475e419d12d0bcdf96290dfe80e830f331d6683eda32.json": {
+      "bytes": 12148,
+      "sha256": "1a5e3d8abe1e47bc26716de5c1aeb26965852adcb25963d8430f01636f379855"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/4d12158cdca32d0d684ba679cbf461bcbb6b225f71f6254ae9fae2cbfad86b9d.json": {
+      "bytes": 12754,
+      "sha256": "989617b13ac80de492810accdfda20dcc0a3438b4499eabe1ccc25dbeb7a6601"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/4fb778f0c75bd22a064ea68d6d8833238b0cbe70974cdcc9ddfdd44c251f4d13.json": {
+      "bytes": 37449,
+      "sha256": "30c27c1238c5970c1d49a6ad2415f0cb045d0110316be58d411c5037fb12e7fd"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/53b27dc3bc2d1b10f8967fc464e8d479048be25b68dbbeef3bfca81a406cc1e4.json": {
+      "bytes": 10827,
+      "sha256": "4a18537433fdae64347e95a7cc975ccefa183eb555b204fb24e1d2601810fdd6"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/53cfa02cc742202b9bc952a44f46a7b33ed8938a25cf564d021fbda947025c3b.json": {
+      "bytes": 13276,
+      "sha256": "7bd4151d91c574638bfdaba097efc364304de55d0d8a78509f1f326b009cfe62"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/55aed56f9fbbcf446b00167afe62406d10c11e59805ae311b6f7f2459e9374e4.json": {
+      "bytes": 10360,
+      "sha256": "0cd7a91cd5f428dda2081dda9f3c25cfdf0e7cd53b1af53049ed2a3d1b49bd95"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/5edd10b1dcb66cc5ff6997f09ba8de90fa8af2d03e5f0bfdb04ef3d113ae56f7.json": {
+      "bytes": 35719,
+      "sha256": "613b453252bf9d8452e5df9c46729aa65259162100c24b6e871935dd0f6aff1c"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/623dc2f63918f888d175eed2ba768704e012f8134807b1e2757c0135633cef3a.json": {
+      "bytes": 6864,
+      "sha256": "5487d7fd5fa6d2a5d508ba41c746df00a4c228d0724dcd2c69d81fa824c064b9"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/62e18e8f461d4d573e165d166eefb8a556e41f2e27f2b59554d46b06029b5a12.json": {
+      "bytes": 21096,
+      "sha256": "83886cebd7f92a6b3e4da7a86bfdfd08fb6fb9cdd233c80198d607b0adfe9bed"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/6cdf4d2c76fd161047ce99d602f537f30012c576886b3b3d5a05d2a59c529a33.json": {
+      "bytes": 11669,
+      "sha256": "71b7d087534983513993c24d807507b38801871a4f9888e936edfd4326fa663b"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/6d144c9e81884c2334744cca5e9e373616382909d022cb893c5748b98974d68f.json": {
+      "bytes": 20874,
+      "sha256": "76804c51edec46528eed7b4486ef40de0ee2d25724cd962cfa019ea736ae52eb"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/77bd95afca9e0e14d9b04296060a046d4cd9a3fa550b385933e950aae6ddce89.json": {
+      "bytes": 187,
+      "sha256": "6ec0a900b362c5149fd8a58cf16525b414923941dd1284fb1f8083a4e7d54c97"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/7a7eb9d1e4a4fe47381d6d7a29965e072686a54596496d03f82b59416f4b6d53.json": {
+      "bytes": 13490,
+      "sha256": "da5d301d01744f90f222d396c7c5714c75c0cb88c1a2b8197ec2920a89706dad"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/7a960f16e186db5b0a0e9f0b10e3bc37c21d1e171b2e488d9f43ba26d1672925.json": {
+      "bytes": 12622,
+      "sha256": "f9c9a34013ffbd4bb62c8d464a173a22b88180297804db9afa85dd247f3e12b2"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/8148411b49a95d2212074b539aa7d454d3c6a0fdf1d309b3fa044fea9331efff.json": {
+      "bytes": 13080,
+      "sha256": "66a3d0a444f3800c95fbd5b28c90fd1a27f1f9c58f2061b249fff877a0501738"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/8241b39b253da1200840c8596b0050e2e3bf89b250c496e3b8209b21335f8b05.json": {
+      "bytes": 8053,
+      "sha256": "300e0db51ba85fce5e746ac3f5e1fa5a1d7356dccec331bd1d66eeab773d7e23"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/869840f73ce1a3ab66d01b019cb2c3d57e7f394732b596e7c01b4f1f8fbeaad9.json": {
+      "bytes": 11022,
+      "sha256": "8b959e5cb44ec31298cc79651ee1b7adf8ca4b55ca7f7cfa2f204ec38c05a932"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/87330f8eaa008e872427907a0e783ef39fafa2b0f1d6b51afe3906603578003b.json": {
+      "bytes": 7794,
+      "sha256": "27c087628e8cb52c70c5a37759621374e78a88ad66ae1ec28f00420ff2bf62d7"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/8a7abff7c48c4212bbb2f9e43c9f9d546929cc08b04552223f0dbdadf6a0c272.json": {
+      "bytes": 16279,
+      "sha256": "40dfec36459006596daaf8561c80e2cd3bd41e10a2831d40fa5371ae38667a82"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/8c00c990965b336b8f47d367f3e3c32769ca4c6afc5564817caea05406feb467.json": {
+      "bytes": 11020,
+      "sha256": "ba37f021bde0000f17e243468ba5d8ba76f229fcfd4e09babdaead8a4eea8742"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/8ef3e18873f16af9a9e4035183873f62447c9dc329f58b39aa513714ca76b2cd.json": {
+      "bytes": 12631,
+      "sha256": "42eba4a956a3b99e68f1a88bf45f248c7686c5c503c37eec47a6e359227caf66"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9030eefbb93045254ba51478d1d4e36d79bdbe7bafde2b0deccdc3e10fec85f7.json": {
+      "bytes": 187,
+      "sha256": "6ec0a900b362c5149fd8a58cf16525b414923941dd1284fb1f8083a4e7d54c97"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/90cad40df6071931f8fb68bf5d003219486f787d67e8e2f4730c65ed3f4c19fc.json": {
+      "bytes": 17287,
+      "sha256": "862c5858ed7cc1d8b28f1f8b7419bb1ee3140af9deb9ac5f6847565d46b0ecb2"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/926d70df0b742d91930ee1a0466c761fa916c74d9ef417f7aa5a3fbd57043186.json": {
+      "bytes": 5080,
+      "sha256": "ccf1ebd0d41c4c2c8348b476e5a1ad65b58b5c96d44be9173f60f2119cfb3ff3"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/92c900386dd1453f18cd5842b9825fb48c685234c80e7624f0dd9785032b41b5.json": {
+      "bytes": 18668,
+      "sha256": "15c1101e52e9f99d5a56d303ad9dd82d1482d54be0e454c4731976857bfb810a"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/98a99a07e1f2ba2a0c5306e5d327e8a1b888b37054b7a6707bbcee8236814008.json": {
+      "bytes": 16204,
+      "sha256": "dcffbbee6c57e0949de4fc0d4fc9f1c7df0838c9c3e1d2e5b3d49a1fda0d3a81"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/99639c5742fbb40dc772d434903950db6d4018a3451d8a858758a2a79e83c0ca.json": {
+      "bytes": 15237,
+      "sha256": "13b47485fb253d21f85c904d1fc19f65fc57b72f3f30273a47a448084d0a7b4e"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9a96e73bb42a59b5fcd96449477e0051517d32ede2e17c7e3d1e2b7305de1a6e.json": {
+      "bytes": 6205,
+      "sha256": "681656df7fcaec9ebd0153bb6e9cdff9017304bca9cb758a0da2566d5541f05a"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9d59124df20581e7a8825770ecb8fb176b4111b180a652ad4ebdb5e8f6b8947d.json": {
+      "bytes": 52181,
+      "sha256": "7cf50efe40c101760f96967aaa1d945ef94b8f731dd7785e21bcaa9ba029207b"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9d86434ab966759b557ee806b6181f4f089f2e5f16ac5117cfcf2812c1611c42.json": {
+      "bytes": 29717,
+      "sha256": "b7707ca38dfb4e8ea53c3e134b1e58a284764c40c2c0e95c7be60391f9b936bc"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9d951a923bc179d726828c47ceefdc1c89057bf6699b9b2ecee30cbdb7bec0a0.json": {
+      "bytes": 4418,
+      "sha256": "41b2b73954cc578885d857247e19c047b2fc63d3a2103bc06545715f78b2bcd9"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/9e0629c321e3a73427321fdd49008ec897db20dbab5062fe42331b3f1fc35160.json": {
+      "bytes": 12803,
+      "sha256": "f4b138b78413cfbdca315ae374189948d0af243075ef9ddd7007720a3dddd1f4"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/a3d8ab035feaa837ba448a93d57403f2597eac1cbc23dd32dd7b78527e58ad98.json": {
+      "bytes": 16804,
+      "sha256": "0776de265ddef91b9d70eca8e4d85bd21eb95075c1066418bba014de022fc6f7"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/a69081f711bb7f652e414b7919f90c08984f2478aada6062c7057ca4afc6185a.json": {
+      "bytes": 18260,
+      "sha256": "bf3449b997026dfd4266f11450e29a0bfbb8ec5584d726047f7be16724825757"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/aa3c09c0545d53bc50be1ce81cb2465f21fa7f6fc96edbb2708ec849c71c3e65.json": {
+      "bytes": 14992,
+      "sha256": "4dc33dbfde8b8848ac3c448df289f211dea6ae7849824045758b18ccd1ace643"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/acdaaf03c09ef0b9e17780f8742466da39a171af9d8197ebdab8023e2bb8c0a2.json": {
+      "bytes": 6035,
+      "sha256": "5de18815b42e28d0e234738adf247b78eb5f89ad1fc0cd68283bda575e04270f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/ad74b6be19250d14427a0d1e9f05a132182385466af48beb3a557a6c363d48f6.json": {
+      "bytes": 17632,
+      "sha256": "580a8ace0edaad31115feda74f0ab29034b8dc8f9ec0503e69a1628c4776a041"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/ae2b5f2817da0f573cc0feeaf4fb8aa78595cdc456cafd32c605429d942f925a.json": {
+      "bytes": 13662,
+      "sha256": "fec73f49dc0f24fe0bb70d567b10781517fb70282edc6ac5f7810a0370e13b93"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/ae40bfb434414b0383f295a4212a28743281d0b00c5a5205163e17310a958200.json": {
+      "bytes": 24559,
+      "sha256": "426ad959fe10f425796951243ea0df7ef562dc032d7d4706e2a8448e9c5949c6"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/ae7e36a147f2a305150b6c0292b94e118052212d17f1659794c2e60b23a98c8f.json": {
+      "bytes": 4135,
+      "sha256": "695a6a119acd8ab83850109440d02fa7c8fd122bbe43bb4b76b62edad6d3ce50"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/b3ca767b11cfede0a6b35a238305d32eec7b62ff860e0d1f87cd1f17bf16abbb.json": {
+      "bytes": 15541,
+      "sha256": "b1c7b179c957c8b8ed661663a07fcef8ccbeb994d5a765ae68abd3a7bca2227f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/b49dde139a97da1552d46bfb59950afbb0d56457b529a8a29a32a2ef78b55df8.json": {
+      "bytes": 14306,
+      "sha256": "59b168b5b4836c70dc6a66338b3f4207a5454fd5dd25fe15e136fe9dbb99d6d6"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/b5f6a0c8b900783f8c91c904a2f8633e969e66e9f5161dd1e463793c683db966.json": {
+      "bytes": 13631,
+      "sha256": "4b01d11e30a40942be475f70181974420d3d9731c71d47f9989a198874f870b2"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/b90b2878e808c574b938c1b219919831fca7b4e096acb2ca2b6e6da2e5159b27.json": {
+      "bytes": 19711,
+      "sha256": "7c1845403a4fe54d6dcf7f219fb4c27590832652728ab77f4d2db1569753460e"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/bb3c785a15bd611f4a1ac9286447dac700579aa960941e4e9b4cf241de6d8d54.json": {
+      "bytes": 14028,
+      "sha256": "860aa317dbe453607953953e5c14baf9f1e8362f6e782362b3c1cd2cb0dfeea3"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/bccac9f673cefea6a64da9460ef10d5e2277545d2808e18b963e768f95616950.json": {
+      "bytes": 21504,
+      "sha256": "a706a76499d4ad6042c437852327023d4d2baf73c87ba802f188fccd1d674130"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/bec7f72a037a8abc39a88e77b9153b7c0be147ee5bc53773f5164e6fee5a02c4.json": {
+      "bytes": 18452,
+      "sha256": "88616a0f07b2e520e038281d9be1b6276e8dfb3789e6560b604611c3a94a4622"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/c004f638ecf5a6b6dd6f1f97ec70bb35a2fde3b5e59ba367151d60ef940e40f2.json": {
+      "bytes": 8135,
+      "sha256": "296824cb5ebde55f1da487975582124dcdd0b836659cb553740f77b9a97286bd"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/c1ec826823f719187d3d20d334ec28d27d2c13349abc021179c16b22b2da58ac.json": {
+      "bytes": 20552,
+      "sha256": "9c5ea1372b8cdc43c6d3c06f40077116c37b713a4cbef134148a81bdcaa80900"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/c28866584d6305dd3de19b81f40dcf442d5f3b6210130b645f948c4e6a07ced3.json": {
+      "bytes": 7100,
+      "sha256": "1b05f3997145a892090115625cbc8f47b6c6d45a07762e6f0b4d36279feb1b7b"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/c9f7453f1ecc9551ba9e1f7ca92ec14f2aa40ff841df5cecc7ead0f0aae84e17.json": {
+      "bytes": 9710,
+      "sha256": "711406140ec76e860c4c115c29aa45def9c8f4ee657417c0ded559894a39a78a"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/cb4159027425e94c8f5a0c68721696921b6608b5d534d758dd2748530544f670.json": {
+      "bytes": 8784,
+      "sha256": "d7d250521ecbebba2d9046f3d3dfe0246e53e040baaa898767d6de40671a1bdb"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/cbbb948d5ce58389a399119c0f29dc45ff4baece1c77c6802dd636b9795fdc6c.json": {
+      "bytes": 17723,
+      "sha256": "808ccb5bf49a98804fc52f588151555ff1b60b0f2d588ec1e281c7278d176a06"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/d13c170b0edd75f988285f019d0cecb7f4790113a79c1b087a84454a7788d928.json": {
+      "bytes": 37719,
+      "sha256": "c85d56bd4c01cb8baf8c196cac3bd37431672de2e89f768b4ee1fa8f04122ab3"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/d47d8b67b5e67cb8822978e5ebc82629b19a0e5736946d430d08bf738c095c91.json": {
+      "bytes": 45954,
+      "sha256": "979e60c73ef1abad683b68a73f288e2aadecfeec5996c00ff1068ae24fff4143"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/d84f0d8d795117ac1c7b274081e369b09ef2a86ed005032c83d0ac94f6e15e4c.json": {
+      "bytes": 8038,
+      "sha256": "c9b769e26d35bb7c0b71d2acf95fb42a5ddf7927d588be01fad4ebd15844e4b3"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/e1a51338dfaf022816b5ef028221a5628dfd4696dbe9ad10ca4767093a9c1613.json": {
+      "bytes": 8106,
+      "sha256": "7b4d7febabd40ce79a33de81039ffd8f9dc53809f7446eed1874faf4181b8e52"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/e66ee42feda5e2f5e40fa2540e37d695f3b0bd59263943d779e0d3d53297804d.json": {
+      "bytes": 13011,
+      "sha256": "6df61b28b40cafe84fad92478970684c736907a2a519fd1c8443cef27818062d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/eae9db185f23b751873c83db402986e49a61356ae5558cfd3ea7c492e04781e5.json": {
+      "bytes": 7693,
+      "sha256": "ede64aabd3e9b8bdcca4f9382ae0ea020155b6e981ed781e80f85fdbc31271b9"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/f07ddb824a63665ef3580d7199dc647ec923c654ecf144844231c3627694dd3e.json": {
+      "bytes": 14986,
+      "sha256": "5b3d1a374df219247bf16c3575c7c9113c37b62a79ad9171872fd72fd5b4a4ce"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/f25418f35e82360a98b6b247827afde07240265d962dc33a12aace12a7131d86.json": {
+      "bytes": 17001,
+      "sha256": "917fd4c74c5ac34156022bf9fd8a9dff42e963297b913d848ea85ece60853e7f"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/f325c9ab9be8e3bc33ee71b94f18be2cd9b6e2f78e6117af9001cd6a82684130.json": {
+      "bytes": 11935,
+      "sha256": "62ffa4a11639dbc1cf2648f4c54b5c655a104208ee8a78e33abe19fc93ef7dad"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/f52bb62b9f1c4fe8439fd4eaf83ae240999ef6a30605c3f44500d672e2701a2e.json": {
+      "bytes": 8878,
+      "sha256": "eb0632bd4ef5b1e2aef3d957c3bb8e6dd10c26324a46fd1412e374843644c6d5"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/f7b5da2add35bbd11b0432b3a5bfd7b683468b85d6fa8d5a30cd2c99d8cfd8ce.json": {
+      "bytes": 31729,
+      "sha256": "a01250fbaa6be09e22e39fe755e5cc904107fc06e3ea2aa820fad1352f32f40d"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/fa62165bac02dadf6bf4a78ace57cc167792212b99af3c57d257c9c59aabaa02.json": {
+      "bytes": 12739,
+      "sha256": "77aa4c1e1ab746a99b033875394f7d65cbf9c39896e7c73c9a3e170cef81137e"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/fc21d3e9fbc5daf82bd1021b5389cc17ef7d9dcdb5d07404361cce549fd05fab.json": {
+      "bytes": 25031,
+      "sha256": "ccd38bac72a694f76b97501e90ffed9772ea22b9ebe933245ff06dc65de4eaa2"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/fd5435bd64d99e0283632b6e088960e26510dbe2f18c7b9b39dc1aa2348fc108.json": {
+      "bytes": 24975,
+      "sha256": "5bd30453ec21cc1dfc39794eaf33994e634663977dab2662471cafd9ec1cd0a2"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/journal_metadata.json": {
+      "bytes": 85749,
+      "sha256": "fba7231637250d1a73f14c2db040a007966440a43279600cd20e6a1472ad966a"
+    },
+    "review_inputs/v3-crossref-journal-coordinates/manifest.json": {
+      "bytes": 46741,
+      "sha256": "07be982b158cce08f0e5e99d718ec8c552771788bcb372d82db7c6d0157b5d36"
     },
     "review_inputs/v3-crossref-next-candidates/04bca328457581ef58adfe739e047d3c3d4923590db164b0834bd7c3ffceb1fe.json": {
       "bytes": 49621,
@@ -4778,19 +7362,19 @@
     }
   },
   "automatic_status": {
-    "MATCH": 35496,
-    "NO_MATCH": 43251,
-    "PENDING": 11253
+    "MATCH": 35516,
+    "NO_MATCH": 43512,
+    "PENDING": 10972
   },
   "disputed_groups": {
     "cited_id_outside_pool": {
-      "NO_MATCH": 1104,
-      "PENDING": 1880
+      "NO_MATCH": 1145,
+      "PENDING": 1839
     },
     "unresolved_citation_no_candidate_in_pool": {
       "MATCH": 164,
-      "NO_MATCH": 830,
-      "PENDING": 3210
+      "NO_MATCH": 908,
+      "PENDING": 3132
     }
   },
   "final_acceptance": false,
@@ -5067,9 +7651,9 @@
     "predictions": {
       "files": {
         "data/predictions/part-00000.parquet": {
-          "bytes": 3161724,
+          "bytes": 3162068,
           "rows": 90400,
-          "sha256": "38f245250d86d1b66a3ca1c65827633cb4eef9af41dd6b5cbdd8f3a0b0642d09"
+          "sha256": "d75a14873875660b0da7b8d791608940ab703d8356c8ba1ec6cb909952fec667"
         }
       },
       "rows": 90400
