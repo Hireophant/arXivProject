@@ -262,6 +262,9 @@ def run_matching(
 
     if not is_pilot and manifest.get('synthetic', False):
         raise ValueError('Production run cannot use synthetic exchange pack. allow_pilot=True is required for synthetic packs.')
+    if not is_pilot:
+        raise ValueError('Production evaluation uses python -m scripts.run_m3_khang: '
+                         'prepare, select on validation, then final with the frozen model.')
 
     # 2. Load selection and partition mapping
     publications, manual_entries = load_selection(selection_root)

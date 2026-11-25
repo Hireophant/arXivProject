@@ -1,0 +1,95 @@
+{
+  "inputs": {
+    "input_snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+    "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+    "labels_hash": "01d566932486d560d37f9e4fb42021975e947e53a9742ab60561b6574eadc99e",
+    "manual_sha256_lf": {
+      "Danh.csv": "96acd97b33c424f785384416e352a85f5e86214be8df3986a77b8436a6f941a6",
+      "Khang.csv": "ec4e1bd18fc6f2247c1c1a888e5b468d24dc351dc681727d19f2ded59284911f",
+      "Khanh.csv": "aa0d4c4d6f7c04e1814cf703355b6fa254c77b4a58db1929007b333ec3fd9a23",
+      "Nguyen.csv": "573be54d2a8bdf72d6b9eaa334cf32d9f8492960965d68953ecf2a6cb3d3881b"
+    },
+    "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
+    "rule_version": "khanh-cascade-m3-v3",
+    "automatic_labels_sha256": "45a6b47eaaa9274e715aa252797c805227281c1c9992f9a8a08c4705f48bcc36",
+    "automatic_archive_sha256": "62bc57f630a60d544ec975c591ffc9bb4f391c33da5676d1133f23a1d3df219e",
+    "rule_freeze_sha256": "540d6348bd943eda5a4e92dddc97875a589b62dd229959026ab70829a6121089"
+  },
+  "seed": 42,
+  "features": [
+    "title_jaccard",
+    "author_jaccard",
+    "arxiv_id_signal",
+    "title_missing",
+    "authors_missing",
+    "title_char_3gram",
+    "author_coverage"
+  ],
+  "dependencies": {
+    "python": "3.13.9",
+    "numpy": "2.2.1",
+    "sklearn": "1.7.2",
+    "xgboost": "3.1.3",
+    "joblib": "1.5.2",
+    "pyarrow": "21.0.0"
+  },
+  "source_sha256": {
+    "scripts/run_m3_khang.py": "b123816a023b2aef222547af0379b3aaac42132e28c844139f69f30910d38e02",
+    "scripts/m3_model_inputs.py": "658c1f3e6a86f5cabf6ca33c218408d2285af3ef82a454051880eee628daebc4",
+    "scripts/m3_manual_packets.py": "b6b0e0ec6acc702c9c0d84da2c2eb2843af52702635a1becf3c3a73a2ce9b179",
+    "src/matching/contracts.py": "2660cecae6d1ca374c961dfb3e00a2434ff5b29f405dd345967b9944bb421b21",
+    "src/matching/inputs.py": "47ece09751435e027bd081455785480d419798c9d1325766b11dc63b378960e7",
+    "src/matching/cleaning.py": "529070039ff1bba30f739bc58de1ab278484cac8ccba30096dc0e9980eb5b79a",
+    "src/matching/features.py": "164f267f439ecd2fc40bd90f35e06cd7c6178d11ba1b9e59c0510bdd89a68ce2",
+    "src/matching/evaluation.py": "91df19f0fae2fdf696e6f566e4489c25326676ad3480299a739040b75f44a872",
+    "src/matching/splitting.py": "939b2b91c7d5d0c3999cf0eac4adec99b4792abb9250c0351bb9ab77292dcbd1",
+    "src/matching/labelling.py": "dbf9b656e308cb387eb46aabb1785e80817664cb1f77b3981e0f983183894298",
+    "src/matching/export.py": "4886feffdfa334d91760979bf57e85d0688a2465e7ee1bee369f67bc8f952bd3"
+  },
+  "cache_sha256": {
+    "registry.json": "25097e0b06acaa9e411faebe8b6a86de7da4d9605929432c2d211c7baba2495f",
+    "train.npy": "f9215855249bb9413758bc2f721c36af4bb0360de3749a923eadc6c4b5977892",
+    "valid.npy": "22f97b047bacd554b900168b18b87c2185c7db164677784e906930abebc520c7",
+    "test.npy": "5f78ba8fd7e00ec8f041a44c3e7ab81b3da13f4961e293e09c35e72b9988860a"
+  },
+  "selection_sha256": "fa5180ef727115469f3008064f157fd037b5a2c23223ebadd278b7d377d5df8c",
+  "winner": {
+    "name": "lr-1-plain",
+    "config": {
+      "C": 1.0,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 500,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 42,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "validation": {
+      "mrr_at_5": 0.4444444444444444,
+      "labeled_entries": 315,
+      "reciprocal_rank_sum": 140.0,
+      "manual": {
+        "mrr_at_5": 0.5375,
+        "labeled_entries": 80,
+        "reciprocal_rank_sum": 43.0
+      },
+      "automatic": {
+        "mrr_at_5": 0.4127659574468085,
+        "labeled_entries": 235,
+        "reciprocal_rank_sum": 97.0
+      }
+    },
+    "artifact": "models/lr-1-plain.joblib",
+    "sha256": "5d791476f6f56996c6e2f9e9a8a127839efe136295ff4f25b8f823704b1c98f5"
+  },
+  "frozen_at": "2026-11-25T13:46:42.123353+00:00",
+  "tie_break": "Largest validation MRR@5. Prefer a fitted estimator on a tie with the baseline, then the first fitted configuration in the declared order (plain logistic C=1 first)."
+}

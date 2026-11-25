@@ -20,3 +20,7 @@ Notebook hiện có đường rơi về pack mẫu khi thiếu nguồn. Pipeline
 
 - [ ] Chạy production trên corpus thật, pass preflight và test liên quan, dùng đúng nhãn/split đã khóa. Có log cho thấy **chấm valid → chọn model → khóa model → chấm test**.
 - [ ] Bàn giao Nguyên và nhóm **model bundle**, **MRR@5 valid/test** và bảng chọn model, **manifest** có snapshot/split/label/model/predictions hashes, **`predictions.parquet`** và lệnh tái lập. Thiếu đầu vào production thì ghi rõ blocker và giữ bằng chứng test công cụ.
+
+## Bản chạy thử trên corpus thật · 25/11/2026
+
+Đã chạy selection khóa 2.018 bài với 400 nhãn manual và 90.000 nhãn automatic v3. Xem [kết quả, model và lệnh tái lập](../../../data-M3/handoff/khang-model/README.md). [Manifest bàn giao cho Nguyên](../../../data-M3/handoff/khang-model/run_manifest.json) đi cùng file predictions trong thư mục này. Nhóm cần xác nhận snapshot và việc dùng lại split test trước khi ghi điểm chính thức.

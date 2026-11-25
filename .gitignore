@@ -60,6 +60,7 @@ HCMUS_CSC14119_Group8_arXivProject/
 # Share only the reviewed M3 handoff ZIPs and their README.
 !/data-M3/handoff/
 /data-M3/handoff/*
+!/data-M3/handoff/khang-model/
 !/data-M3/handoff/khanh-20261119/
 /data-M3/handoff/khanh-20261119/*
 !/data-M3/handoff/khanh-20261119/README.md
