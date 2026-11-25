@@ -2,9 +2,11 @@
 import json
 from pathlib import Path
 import os
+from types import SimpleNamespace
 
 import pytest
 
+from scripts import run_m3_export_v3
 from scripts.adjudicate_v3 import adjudicate_publication
 from scripts.run_m3_export_v3 import build_review_predictions, validate_prediction_coverage, verify_package
 
@@ -96,6 +98,41 @@ def test_coverage_rejects_unlabeled_predictions_even_at_equal_row_count(mode, co
     rows = [prediction, extra] if mode == 'extra' else [extra]
     with pytest.raises(ValueError, match=counts):
         validate_prediction_coverage(rows, labels, {PID: 'train'})
+
+
+def test_build_uses_staged_review_ledger_when_original_changes(tmp_path, monkeypatch):
+    locked = tmp_path / 'locked'
+    locked.mkdir()
+    for name in run_m3_export_v3.SELECTION_FILES:
+        (locked / name).touch()
+    published = tmp_path / 'published.zip'
+    published.touch()
+    (tmp_path / 'published-manifest.json').touch()
+    reviews = tmp_path / 'reviews.jsonl'
+    corrections = tmp_path / 'corrections.jsonl'
+    for path in (reviews, corrections):
+        path.write_text('original\n', encoding='utf-8')
+    empty = tmp_path / 'empty.jsonl'
+    empty.touch()
+    out = tmp_path / 'out'
+    args = SimpleNamespace(locked=locked, source=tmp_path, published=published, source_reviews=reviews,
+                           historical_reviews=empty, trace=empty, reference_corrections=corrections,
+                           archive_reviews=None, review_queue=None, source_evidence=[], m2_bibtex=[],
+                           manual_labels=[], output=out)
+
+    def build(source, root, archive_name, manual_labels, queue):
+        for path in (reviews, corrections):
+            path.write_text('changed\n', encoding='utf-8')
+        for name in ('source_reviews.jsonl', 'reference_corrections.jsonl'):
+            assert (root / 'review_inputs' / name).read_text(encoding='utf-8') == 'original\n'
+
+    def verify(root):
+        assert (root / 'review_inputs' / 'reference_corrections.jsonl').read_text(encoding='utf-8') == 'original\n'
+
+    monkeypatch.setattr(run_m3_export_v3, '_build_staged_package', build)
+    monkeypatch.setattr(run_m3_export_v3, 'verify_package', verify)
+    run_m3_export_v3.build_package(args)
+    assert (out / 'review_inputs' / 'source_reviews.jsonl').read_text(encoding='utf-8') == 'original\n'
 
 
 def test_real_package_when_supplied():

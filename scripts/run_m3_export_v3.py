@@ -172,29 +172,84 @@ def _package_labels(root, labels, selection, source_snapshot):
 def build_package(args):
     if args.output.exists():
         raise FileExistsError(args.output)
-    selection = json.loads((args.locked / 'selection_manifest.json').read_bytes())
-    publications, manual_keys = load_selection(args.locked)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.output.parent) as temporary:
+        temporary = Path(temporary)
+        root = temporary / 'review'
+        locked = root / 'locked_selection'
+        locked.mkdir(parents=True)
+        for name in SELECTION_FILES:
+            shutil.copyfile(args.locked / name, locked / name)
+
+        inputs = root / 'review_inputs'
+        inputs.mkdir()
+        source_approval = args.published.with_name(args.published.stem + '-manifest.json')
+        shutil.copyfile(args.published, inputs / args.published.name)
+        shutil.copyfile(source_approval, inputs / source_approval.name)
+        for source, name in (
+            (args.source_reviews, 'source_reviews.jsonl'),
+            (args.historical_reviews, 'historical_reviews.jsonl'),
+            (args.trace, 'citation_trace.jsonl'),
+            (args.archive_reviews, 'archive_reviews.jsonl'),
+            (args.reference_corrections, 'reference_corrections.jsonl'),
+        ):
+            if source is not None:
+                shutil.copyfile(source, inputs / name)
+        queue_path = args.review_queue
+        for evidence in args.source_evidence:
+            target = inputs / evidence.name
+            if target.exists():
+                raise ValueError(f'Duplicate evidence artifact: {evidence.name}')
+            if evidence.is_dir():
+                shutil.copytree(evidence, target)
+            else:
+                shutil.copyfile(evidence, target)
+                if evidence == queue_path:
+                    queue_path = target
+
+        overlay_dir = root / 'm2_overlays'
+        overlay_dir.mkdir()
+        for path in args.m2_bibtex:
+            target = overlay_dir / f'{path.parent.name}.jsonl'
+            if target.exists():
+                raise ValueError(f'Duplicate M2 overlay file: {target.name}')
+            shutil.copyfile(path, target)
+        manual_labels = [row for path in args.manual_labels for row in read_annotation_csv(path)]
+        queue = _read_jsonl(queue_path) if queue_path else {}
+        _build_staged_package(args.source, root, args.published.name, manual_labels, queue)
+        verify_package(root)
+        root.rename(args.output)
+
+
+def _build_staged_package(source, root, archive_name, manual_labels, queue):
+    locked = root / 'locked_selection'
+    inputs = root / 'review_inputs'
+    selection = json.loads((locked / 'selection_manifest.json').read_bytes())
+    publications, manual_keys = load_selection(locked)
     if selection['metadata']['status'] != 'locked' or any(pub['status'] != 'locked' for pub in publications):
         raise ValueError('Expected locked M3 selection')
-    corpus = args.source / 'corpus'
-    inventory = args.source / 'common_inventory.csv'
-    manifest = json.loads((corpus / 'manifest.json').read_bytes())
+    corpus = source / 'corpus'
+    inventory = root / 'common_inventory.csv'
+    shutil.copyfile(source / inventory.name, inventory)
+    shutil.copyfile(corpus / 'manifest.json', root / 'source_manifest.json')
+    manifest = json.loads((root / 'source_manifest.json').read_bytes())
     if (manifest['snapshot_id'] != selection['metadata']['snapshot_id']
             or manifest['snapshot_id'] != _snapshot(manifest)
             or compute_content_sha256(inventory) != selection['metadata']['inventory_sha256']):
         raise ValueError('Corpus provenance differs from locked selection')
     partitions = {row['arxiv_id']: row['partition'] for row in publications}
     automatic = {row['arxiv_id'] for row in publications if row['pool'] == 'automatic'}
-    published = _load_published(args.published, automatic, selection)
+    published = _load_published(inputs / archive_name, automatic, selection)
     entries = _index(_read_table(corpus, manifest, 'bibtex', filter_pids=set(partitions)))
-    overlays = _load_overlays(args.m2_bibtex, entries)
+    overlays = _load_overlays(sorted((root / 'm2_overlays').glob('*.jsonl')), entries)
     entries.update(overlays)
     if published.keys() != {key for key in entries if key[0] in automatic}:
         raise ValueError('Published automatic labels differ from locked registry')
     references = _read_table(corpus, manifest, 'references', filter_pids=set(partitions))
     corrections = []
-    if args.reference_corrections:
-        corrections = [json.loads(line) for line in args.reference_corrections.read_text('utf-8').splitlines() if line]
+    correction_file = inputs / 'reference_corrections.jsonl'
+    if correction_file.exists():
+        corrections = [json.loads(line) for line in correction_file.read_text('utf-8').splitlines() if line]
     if any(partitions.get(row['arxiv_id']) != 'train' for row in corrections):
         raise ValueError('Source corrections in a train review must refer to train publications')
     reference_patches = _correct_references(references, corrections)
@@ -204,11 +259,12 @@ def build_package(args):
         pools[row['arxiv_id']].append(row)
     for key in sorted(entries):
         by_pub[key[0]].append(entries[key])
-    reviews = _read_jsonl(args.historical_reviews)
-    if args.archive_reviews:
-        reviews.update(_read_jsonl(args.archive_reviews))
-    reviews.update(_read_jsonl(args.source_reviews))
-    trace = _read_jsonl(args.trace)
+    reviews = _read_jsonl(inputs / 'historical_reviews.jsonl')
+    archive_reviews = inputs / 'archive_reviews.jsonl'
+    if archive_reviews.exists():
+        reviews.update(_read_jsonl(archive_reviews))
+    reviews.update(_read_jsonl(inputs / 'source_reviews.jsonl'))
+    trace = _read_jsonl(inputs / 'citation_trace.jsonl')
     train = {key for key in published if partitions[key[0]] == 'train'}
     if (reviews.keys() | trace.keys()) - train:
         raise ValueError('Source decisions and development trace must be automatic train keys')
@@ -219,75 +275,40 @@ def build_package(args):
         )
         labels.extend(pub_labels)
         checks.extend(pub_checks)
-    manual_labels = [row for path in args.manual_labels for row in read_annotation_csv(path)]
     combined = manual_labels + labels
     _check_label_registry(publications, manual_keys, combined, entries.values(), references)
     print(f'Reviewed {len(checks)} disputed keys; {len(combined)} combined labels', flush=True)
     predictions = build_review_predictions(entries.values(), references, combined, partitions)
     print(f'Ranked {len(predictions)} keys with the feature baseline', flush=True)
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=args.output.parent) as temporary:
-        root = Path(temporary) / 'review'
-        (root / 'locked_selection').mkdir(parents=True)
-        for name in SELECTION_FILES:
-            shutil.copyfile(args.locked / name, root / 'locked_selection' / name)
-        shutil.copyfile(corpus / 'manifest.json', root / 'source_manifest.json')
-        shutil.copyfile(inventory, root / 'common_inventory.csv')
-        inputs = root / 'review_inputs'
-        inputs.mkdir()
-        shutil.copyfile(args.published, inputs / args.published.name)
-        source_approval = args.published.stem + '-manifest.json'
-        shutil.copyfile(args.published.with_name(source_approval), inputs / source_approval)
-        shutil.copyfile(args.source_reviews, inputs / 'source_reviews.jsonl')
-        shutil.copyfile(args.historical_reviews, inputs / 'historical_reviews.jsonl')
-        shutil.copyfile(args.trace, inputs / 'citation_trace.jsonl')
-        if args.archive_reviews:
-            shutil.copyfile(args.archive_reviews, inputs / 'archive_reviews.jsonl')
-        if args.reference_corrections:
-            shutil.copyfile(args.reference_corrections, inputs / 'reference_corrections.jsonl')
-        for evidence in args.source_evidence:
-            target = inputs / evidence.name
-            if target.exists():
-                raise ValueError(f'Duplicate evidence artifact: {evidence.name}')
-            if evidence.is_dir():
-                shutil.copytree(evidence, target)
-            else:
-                shutil.copyfile(evidence, target)
-        (root / 'm2_overlays').mkdir()
-        for path in args.m2_bibtex:
-            shutil.copyfile(path, root / 'm2_overlays' / f'{path.parent.name}.jsonl')
-        _copy_source_tables(corpus, manifest, root, overlays, reference_patches)
-        _package_labels(root, labels, selection, manifest['snapshot_id'])
-        _write_jsonl(root / 'combined_labels.jsonl', combined)
-        _write_jsonl(root / 'disputed_case_review.jsonl', checks)
-        queue = _read_jsonl(args.review_queue) if args.review_queue else {}
-        _write_jsonl(root / 'pending_reviews.jsonl', (
-            dict(arxiv_id=label['arxiv_id'], citation_key=label['citation_key'],
-                 partition=partitions[label['arxiv_id']],
-                 evidence=queue.get(_key(label)) if partitions[label['arxiv_id']] == 'train' else None)
-            for label in labels if label['status'] == 'PENDING'
-        ))
-        pred_path = root / 'data' / 'predictions' / 'part-00000.parquet'
-        pred_path.parent.mkdir()
-        export_predictions(predictions, pred_path, candidate_pool={
-            (row['arxiv_id'], row['ref_arxiv_id']) for row in references
-        })
-        write_json(root / 'staging_manifest.json', dict(
-            status=REVIEW_STATUS, final_acceptance=False, selection_hash=selection['selection_hash'],
-            source_snapshot=manifest['snapshot_id'], published_archive=args.published.name,
-            ranking='m3-feature-baseline', prediction_scope='combined_label_keys',
-            label_rows=len(combined), automatic_status=Counter(row['status'] for row in labels),
-            disputed_groups=summarize_disputed(checks), m2_overlay_rows=len(overlays),
-            reference_correction_rows=len(reference_patches),
-            tables=_table_inventory(root), artifacts={
-                path.relative_to(root).as_posix(): _file_info(path)
-                for path in sorted(root.rglob('*')) if path.is_file()
-                and not path.relative_to(root).as_posix().startswith('data/')
-            },
-        ))
-        verify_package(root)
-        root.rename(args.output)
+    _copy_source_tables(corpus, manifest, root, overlays, reference_patches)
+    _package_labels(root, labels, selection, manifest['snapshot_id'])
+    _write_jsonl(root / 'combined_labels.jsonl', combined)
+    _write_jsonl(root / 'disputed_case_review.jsonl', checks)
+    _write_jsonl(root / 'pending_reviews.jsonl', (
+        dict(arxiv_id=label['arxiv_id'], citation_key=label['citation_key'],
+             partition=partitions[label['arxiv_id']],
+             evidence=queue.get(_key(label)) if partitions[label['arxiv_id']] == 'train' else None)
+        for label in labels if label['status'] == 'PENDING'
+    ))
+    pred_path = root / 'data' / 'predictions' / 'part-00000.parquet'
+    pred_path.parent.mkdir()
+    export_predictions(predictions, pred_path, candidate_pool={
+        (row['arxiv_id'], row['ref_arxiv_id']) for row in references
+    })
+    write_json(root / 'staging_manifest.json', dict(
+        status=REVIEW_STATUS, final_acceptance=False, selection_hash=selection['selection_hash'],
+        source_snapshot=manifest['snapshot_id'], published_archive=archive_name,
+        ranking='m3-feature-baseline', prediction_scope='combined_label_keys',
+        label_rows=len(combined), automatic_status=Counter(row['status'] for row in labels),
+        disputed_groups=summarize_disputed(checks), m2_overlay_rows=len(overlays),
+        reference_correction_rows=len(reference_patches),
+        tables=_table_inventory(root), artifacts={
+            path.relative_to(root).as_posix(): _file_info(path)
+            for path in sorted(root.rglob('*')) if path.is_file()
+            and not path.relative_to(root).as_posix().startswith('data/')
+        },
+    ))
 
 
 def verify_package(root, *, verify_ranking=False):
