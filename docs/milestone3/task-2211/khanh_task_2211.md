@@ -4,25 +4,25 @@ Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic 
 
 ## Gói v3 đã đối chiếu nguồn
 
-Gói `data-M3/runs/v3-verified-short-titles-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.476 `MATCH`, 42.196 `NO_MATCH` và 12.328 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
+Gói `data-M3/runs/v3-primary-author-roles-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.480 `MATCH`, 42.856 `NO_MATCH` và 11.664 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
 
 | Nhóm gốc | Tổng | MATCH | NO_MATCH | PENDING |
 |---|---:|---:|---:|---:|
-| ID trích dẫn ngoài pool | 2.984 | 0 | 938 | 2.046 |
-| Fallback thiếu ứng viên | 4.204 | 164 | 509 | 3.531 |
+| ID trích dẫn ngoài pool | 2.984 | 0 | 1.022 | 1.962 |
+| Fallback thiếu ứng viên | 4.204 | 164 | 721 | 3.319 |
 
-Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 12.257 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 11.593 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
 
-Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `9c083c81e00ee4499517aa558d15cdbee4839f70c8968e8faf071f233634c362`.
+Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `bea6939072556ce6cb45db06b03a985c04148c75c00c825e8a639be1979d56ab`.
 
 ```powershell
-python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-verified-short-titles-handoff" --verify-ranking
-python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-verified-short-titles-handoff"
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-primary-author-roles-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-primary-author-roles-handoff"
 ```
 
 ## Đối chiếu archive M1 và nguồn TeX
 
-Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 167 ca đủ bằng chứng đều khớp nhãn tay, còn 73 ca được giữ mở khi thử quy tắc.
+Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 170 ca đủ bằng chứng đều khớp nhãn tay, còn 70 ca được giữ mở khi thử quy tắc.
 
 Đã đối chiếu `Behnke:2013xla` và `Galli:2011fq` với nguồn chính thức. Hai ứng viên `1306.6329` và `1107.5454` giữ ID trong pool và được sửa title, authors theo arXiv. Cả hai citation có `NO_MATCH` sau khi kiểm những ứng viên còn lại trong pool đã khóa. [Phiếu nhãn theo nguồn](khanh_v3_source_reviews.jsonl) · [Bản sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Báo cáo ILC](https://linearcollider.org/from-design-to-reality/downloads.html) · [Bài d=4](https://arxiv.org/abs/1105.3311) · [Bài d=5](https://arxiv.org/abs/1107.5454)
 
