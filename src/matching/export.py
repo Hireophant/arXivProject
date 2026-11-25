@@ -531,6 +531,7 @@ def verify_submission_dataset(
 
     # 5b. Labels validation against Foreign Keys and Candidate Pool (if provided)
     label_by_key = {}
+    label_keys_by_pub = defaultdict(set)
     if active_labels is not None:
         validate_labels(active_labels, table_rows.get('bibtex', []), table_rows.get('references', []))
         for l in active_labels:
@@ -539,6 +540,7 @@ def verify_submission_dataset(
             if paper_ids and l_pid not in paper_ids:
                 raise ValueError(f'Foreign key violation: label publication {l_pid} not found in papers table')
             label_by_key[l_pid, l_key] = l
+            label_keys_by_pub[l_pid].add(l_key)
 
     # 6. Predictions Coverage Validation
     predictions_coverage_valid = True
@@ -552,11 +554,17 @@ def verify_submission_dataset(
             raise ValueError(
                 f'Prediction coverage violation: predictions contain publications outside selection: {sorted(extra_pubs)[:5]}'
             )
+        extra_label_pubs = set(label_keys_by_pub) - set(selected_pubs)
+        if extra_label_pubs:
+            raise ValueError(
+                f'Label coverage violation: labels contain publications outside selection: {sorted(extra_label_pubs)[:5]}'
+            )
 
         for pid, sel_part in selected_pubs.items():
             if paper_ids and pid not in paper_ids:
                 raise ValueError(f'Selected publication {pid} not found in papers table')
-            expected_keys = bibtex_entries_by_pub.get(pid, set())
+            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None
+                             else bibtex_entries_by_pub.get(pid, set()))
             actual_rows = pred_by_pub.get(pid, [])
             actual_keys = {r['citation_key'] for r in actual_rows}
 
@@ -566,6 +574,10 @@ def verify_submission_dataset(
             if actual_keys != expected_keys:
                 missing = expected_keys - actual_keys
                 extra = actual_keys - expected_keys
+                if extra and active_labels is not None:
+                    raise ValueError(
+                        f'Prediction coverage violation: prediction {(pid, sorted(extra)[0])} missing label'
+                    )
                 msg = f'Publication {pid}: expected {len(expected_keys)} entries, got {len(actual_keys)}'
                 coverage_issues.append(msg)
                 predictions_coverage_valid = False
@@ -580,16 +592,23 @@ def verify_submission_dataset(
                         f'Partition mismatch for publication {pid}, entry {r["citation_key"]}: expected {sel_part}, got {r["partition"]}'
                     )
                 label = label_by_key.get((pid, r['citation_key']))
+                if active_labels is not None and label is None:
+                    raise ValueError(f'Prediction coverage violation: prediction {(pid, r["citation_key"])} missing label')
                 if label is not None and r['groundtruth_arxiv_id'] != label['groundtruth_arxiv_id']:
                     raise ValueError(f'Prediction ground truth differs from label for {(pid, r["citation_key"])}')
     else:
         # No explicit selection provided: each publication in predictions must have complete entries
         for pid, actual_rows in pred_by_pub.items():
-            expected_keys = bibtex_entries_by_pub.get(pid, set())
+            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None
+                             else bibtex_entries_by_pub.get(pid, set()))
             actual_keys = {r['citation_key'] for r in actual_rows}
             if actual_keys != expected_keys:
                 missing = expected_keys - actual_keys
                 extra = actual_keys - expected_keys
+                if extra and active_labels is not None:
+                    raise ValueError(
+                        f'Prediction coverage violation: prediction {(pid, sorted(extra)[0])} missing label'
+                    )
                 msg = f'Publication {pid}: expected {len(expected_keys)} entries, got {len(actual_keys)}'
                 coverage_issues.append(msg)
                 predictions_coverage_valid = False

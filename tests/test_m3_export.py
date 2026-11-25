@@ -218,6 +218,30 @@ class ExportTests(unittest.TestCase):
                     allow_pilot=False, expected_corpus_scope=1
                 )
 
+            # An extra prediction for an unlabelled key must never pass coverage.
+            good_label = [dict(bad_label[0], groundtruth_arxiv_id='2101.00027')]
+            extra_bib = dict(bib_row, citation_key='k2')
+            extra_pred = dict(pred_row, citation_key='k2', groundtruth_arxiv_id=None)
+            pq.write_table(pa.Table.from_pylist([bib_row, extra_bib], schema=parquet_schema('bibtex')),
+                           data_dir / 'bibtex' / 'part-00000.parquet')
+            pq.write_table(pa.Table.from_pylist([pred_row, extra_pred], schema=parquet_schema('predictions')),
+                           data_dir / 'predictions' / 'part-00000.parquet')
+            with self.assertRaisesRegex(ValueError, 'prediction .*missing label'):
+                verify_submission_dataset(
+                    data_dir, selection=selection, labels=good_label,
+                    allow_pilot=True, expected_corpus_scope=1,
+                )
+
+            pq.write_table(pa.Table.from_pylist([pred_row], schema=parquet_schema('predictions')),
+                           data_dir / 'predictions' / 'part-00000.parquet')
+            selected_only = verify_submission_dataset(
+                data_dir, selection=selection, labels=good_label,
+                allow_pilot=True, expected_corpus_scope=1,
+            )
+            self.assertTrue(selected_only['predictions_coverage_valid'])
+
+            pq.write_table(pa.Table.from_pylist([bib_row], schema=parquet_schema('bibtex')),
+                           data_dir / 'bibtex' / 'part-00000.parquet')
             empty_prediction = dict(pred_row, groundtruth_arxiv_id=None)
             pq.write_table(pa.Table.from_pylist([], schema=parquet_schema('references')), data_dir / 'references' / 'part-00000.parquet')
             pq.write_table(pa.Table.from_pylist([empty_prediction], schema=parquet_schema('predictions')), data_dir / 'predictions' / 'part-00000.parquet')
