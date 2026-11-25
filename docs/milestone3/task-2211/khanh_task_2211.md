@@ -4,20 +4,20 @@ Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic 
 
 ## Gói v3 đã đối chiếu nguồn
 
-Gói `data-M3/runs/v3-primary-author-roles-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.480 `MATCH`, 42.856 `NO_MATCH` và 11.664 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
+Gói `data-M3/runs/v3-next-candidate-evidence-handoff.zip` hiện ở `REVIEW_REQUIRED`. Trong 90.000 nhãn automatic có 35.496 `MATCH`, 43.251 `NO_MATCH` và 11.253 `PENDING`. Khánh tiếp tục đối chiếu nguồn M1/M2. Bảng bên dưới ghi kết quả cho hai nhóm từng bị chốt thiếu bằng chứng.
 
 | Nhóm gốc | Tổng | MATCH | NO_MATCH | PENDING |
 |---|---:|---:|---:|---:|
-| ID trích dẫn ngoài pool | 2.984 | 0 | 1.022 | 1.962 |
-| Fallback thiếu ứng viên | 4.204 | 164 | 721 | 3.319 |
+| ID trích dẫn ngoài pool | 2.984 | 0 | 1.104 | 1.880 |
+| Fallback thiếu ứng viên | 4.204 | 164 | 830 | 3.210 |
 
-Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 11.593 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+Gói chứa locked selection, 400 nhãn tay, 90.400 combined labels và predictions cùng sáu bảng Parquet. `pending_reviews.jsonl` đi kèm từng key chưa chốt. Còn 11.182 key train, 22 validation và 49 test. Bổ sung 1.858 hàng BibTeX từ các lượt chạy lại M2 và sửa metadata cho 17 dòng metadata ứng viên M1 theo nguồn arXiv. [Biên bản nhãn](khanh_v3_source_reviews.jsonl) · [Sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
 
-Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `bea6939072556ce6cb45db06b03a985c04148c75c00c825e8a639be1979d56ab`.
+Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. SHA-256 của ZIP là `10e471a5b07a50b6fa2f68b853e1c4a47bf4fad2f80509e0554e9a9af31655e7`.
 
 ```powershell
-python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-primary-author-roles-handoff" --verify-ranking
-python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-primary-author-roles-handoff"
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-next-candidate-evidence-handoff" --verify-ranking
+python -m scripts.run_m3_export_v3 freeze-preflight "data-M3/runs/v3-next-candidate-evidence-handoff"
 ```
 
 ## Đối chiếu archive M1 và nguồn TeX
