@@ -17,6 +17,7 @@ import pyarrow.parquet as pq
 
 from scripts.prepare_m3_train_rule_review import write_json
 from scripts.review_m3_v3_train import _index, _key, _load_overlays, _read_jsonl
+from src.m2.bib import latex_to_text
 from src.matching.cleaning import _author_key, _cited_ids, _text
 from src.matching.contracts import normalize_arxiv_id
 from src.matching.features import _jaccard, _title_parts
@@ -25,6 +26,13 @@ from src.matching.splitting import load_selection
 
 DOI = re.compile(r'10\.\d{4,9}/\S+', re.I)
 GENERIC = {'anonymous', 'unknown', 'and others', 'et al', 'collaboration'}
+APS_CITATION = re.compile(
+    r'\b(?P<journal>Phys\.?\s*Rev\.?\s*(?:Lett\.?|[A-E]|X)|Rev\.?\s*Mod\.?\s*Phys\.?)'
+    r'\s+(?P<volume>\d{1,3})\s*'
+    r'(?:,\s*(?P<page_first>\d{1,8})(?:[–-]\d+)?\s*\((?P<year_last>\d{4})\)'
+    r'|(?:\(\d{1,3}\))?\s*\((?P<year_first>\d{4})\)\s*(?P<page_last>\d{1,8}))',
+    re.I,
+)
 
 
 def _doi(value):
@@ -285,6 +293,49 @@ def _arxiv_work_from_tex_link(entry, confirmation, archive_sha, official_arxiv):
                 occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
 
 
+def aps_bibliography_coordinates(confirmation):
+    """Build a provisional publisher lookup from coordinates agreed by the pinned source versions."""
+    coordinates = set()
+    for version in confirmation['versions']:
+        items = version.get('bibitems') or []
+        if len(items) != 1:
+            return None
+        matches = list(APS_CITATION.finditer(latex_to_text(items[0]['body'])))
+        if len(matches) != 1:
+            return None
+        match = matches[0]
+        journal = re.sub(r'\W+', '', match['journal']).lower()
+        page = match['page_first'] or match['page_last']
+        volume = match['volume']
+        year = int(match['year_first'] or match['year_last'])
+        lead = _name_initials(tuple(version['authors'][:1]))
+        if not lead:
+            return None
+        coordinates.add((f'10.1103/{journal}.{volume}.{page}', volume, page, year, lead))
+    return next(iter(coordinates)) if len(coordinates) == 1 else None
+
+
+def _work_from_bibliography_coordinates(entry, confirmation, archive_sha, publisher_articles):
+    if not confirmation or confirmation['archive_sha256'] != archive_sha:
+        return None
+    coordinates = aps_bibliography_coordinates(confirmation)
+    if not coordinates:
+        return None
+    doi, volume, page, year, lead = coordinates
+    arxiv_ids, dois = _citation_identifiers(entry)
+    publisher = publisher_articles.get(doi)
+    if (arxiv_ids or dois - {doi} or not publisher or publisher['doi'] != doi
+            or len(publisher['arxiv_ids']) > 1
+            or publisher['is_update'] or publisher['publication_type'] != 'journal-article'
+            or publisher['volume'] != volume or publisher['year'] != year
+            or page not in {publisher['article_number'], (publisher['page'] or '').split('-')[0]}
+            or lead != _name_initials(tuple(publisher['authors'][:1]))):
+        return None
+    return dict(publisher, short_title_verified=True, archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
+                bibliography_coordinates=dict(volume=volume, page=page, year=year),
+                occurrences=[dict(version=row['version'], root=row['root']) for row in confirmation['versions']])
+
+
 def _fill_candidate_metadata(candidate, official, identifier, publisher=None):
     if not official or official['arxiv_ids'] != [identifier]:
         return candidate
@@ -499,6 +550,10 @@ def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None
         work = _arxiv_work_from_tex_link(entry, tex_link_confirmation, archive_sha, official_arxiv or {})
         if work:
             method = 'pinned_tex_and_official_arxiv_identifier'
+    if not work and method in {'source_identity_missing', 'citation_text_does_not_corroborate_archive'} and publisher_articles:
+        work = _work_from_bibliography_coordinates(entry, tex_link_confirmation, archive_sha, publisher_articles)
+        if work:
+            method = 'pinned_tex_and_publisher_coordinates'
     if not work and method == 'source_identity_missing':
         work = _work_from_tex(entry, tex_confirmation, archive_sha)
         if work:
@@ -675,7 +730,7 @@ def _tex_source_rows(path):
 
 def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_audit=False,
         tex_confirmations=None, arxiv_metadata=None, doi_metadata=None, arxiv_candidate_metadata=(),
-        bibliographic_metadata=None, candidate_doi_metadata=None, tex_identifier_confirmations=(),
+        bibliographic_metadata=None, candidate_doi_metadata=(), tex_identifier_confirmations=(),
         use_linked_bibliography=False):
     if output.exists():
         raise FileExistsError(output)
@@ -765,7 +820,9 @@ def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_
         official_arxiv.update(_registered_metadata(path))
     official_dois = _registered_metadata(doi_metadata)
     official_bibliography = _registered_metadata(bibliographic_metadata)
-    publisher_articles = _registered_metadata(candidate_doi_metadata)
+    publisher_articles = {}
+    for path in candidate_doi_metadata:
+        publisher_articles.update(_registered_metadata(path))
     tex_links = {}
     for path in tex_identifier_confirmations:
         tex_links.update(_tex_source_rows(path))
@@ -844,7 +901,7 @@ if __name__ == '__main__':
     parser.add_argument('--arxiv-candidate-metadata', type=Path, action='append', default=[])
     parser.add_argument('--doi-metadata', type=Path)
     parser.add_argument('--bibliographic-metadata', type=Path)
-    parser.add_argument('--candidate-doi-metadata', type=Path)
+    parser.add_argument('--candidate-doi-metadata', type=Path, action='append', default=[])
     parser.add_argument('--m2-overlays', type=Path, nargs='*', default=[])
     args = parser.parse_args()
     run(args.package, args.accounts, args.output, scan_corpus=args.scan_corpus,

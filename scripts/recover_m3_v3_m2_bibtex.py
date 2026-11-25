@@ -39,7 +39,7 @@ def _recover(entry, versions):
     return recovered, 'recovered' if recovered else 'no_new_field'
 
 
-def _source_entries(zip_file, member_names, pid, keys, target):
+def _source_entries(zip_file, member_names, pid, keys, target, *, capture_bibitems=False):
     prefix = f"{pid.replace('.', '-')}/sources/"
     versions = {}
     for member in member_names:
@@ -66,9 +66,16 @@ def _source_entries(zip_file, member_names, pid, keys, target):
     cited = keys | {key for _, result in flattened.values() for key in normalize.cite_keys(result.text)}
     by_key = defaultdict(list)
     for version, (path, result) in flattened.items():
+        items = defaultdict(list)
+        if capture_bibitems:
+            for key, label, body in bib.iter_bibitems(result.text):
+                if key in keys:
+                    items[key].append(dict(label=label, body=body))
         for extracted in bib.extract(path, result.text, extra_citation_keys=cited):
             if extracted.citation_key in keys:
                 row = _entry_to_dict(extracted, pid)
+                if capture_bibitems:
+                    row['bibitems'] = items[extracted.citation_key]
                 by_key[extracted.citation_key].append(dict(row, version=version, root=str(result.root)))
     return by_key
 
@@ -84,7 +91,8 @@ def _confirm(entry, versions):
                                    for row in versions)
 
 
-def run(package, accounts, queue, output, *, confirm_existing=False, capture_identifiers=False):
+def run(package, accounts, queue, output, *, confirm_existing=False, capture_identifiers=False,
+        capture_bibitems=False):
     if output.exists():
         raise FileExistsError(output)
     accounts = _archive_path(accounts)
@@ -92,7 +100,9 @@ def run(package, accounts, queue, output, *, confirm_existing=False, capture_ide
     keys_by_pub = defaultdict(set)
     for key, row in pending.items():
         incomplete = not row['title'] or not row['authors']
-        if capture_identifiers:
+        if capture_bibitems:
+            include = True
+        elif capture_identifiers:
             include = len(_cited_ids(row)) == 1
         else:
             include = (confirm_existing and not incomplete) or (not confirm_existing and incomplete)
@@ -132,14 +142,19 @@ def run(package, accounts, queue, output, *, confirm_existing=False, capture_ide
                 if {row['citation_key'] for row in rows}.intersection(keys) != keys:
                     raise ValueError(f'Missing locked citation in {pid}')
                 with TemporaryDirectory() as tex:
-                    source = _source_entries(archive, members[pid.replace('.', '-')], pid, keys, Path(tex))
+                    source = _source_entries(archive, members[pid.replace('.', '-')], pid, keys, Path(tex),
+                                             capture_bibitems=capture_bibitems)
                 recovered_rows = 0
                 updated = []
                 for row in rows:
                     key = row['citation_key']
                     if key in keys:
                         versions = source.get(key, []) if source is not None else []
-                        if capture_identifiers:
+                        if capture_bibitems:
+                            fields = {}
+                            has_bibitem = any(version['bibitems'] for version in versions)
+                            reason = 'captured_bibitem' if has_bibitem else 'bibitem_unavailable'
+                        elif capture_identifiers:
                             fields = {}
                             ids = _cited_ids(pending[(pid, key)])
                             confirmed = versions and all(_cited_ids(version) == ids for version in versions)
@@ -177,6 +192,7 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--confirm-existing', action='store_true')
     modes.add_argument('--capture-identifiers', action='store_true')
+    modes.add_argument('--capture-bibitems', action='store_true')
     args = parser.parse_args()
     run(args.package, args.accounts, args.queue, args.output, confirm_existing=args.confirm_existing,
-        capture_identifiers=args.capture_identifiers)
+        capture_identifiers=args.capture_identifiers, capture_bibitems=args.capture_bibitems)

@@ -329,3 +329,24 @@ def test_short_citation_title_requires_pinned_doi_title_and_author():
     stale = dict(corroborated, versions=[dict(corroborated['versions'][0], doi='10.1234/different')])
     result, _ = adjudicate(*args, **options, tex_link_confirmation=stale)
     assert result is None
+
+
+def test_publisher_coordinates_must_confirm_pinned_aps_citation():
+    arxiv_id = PID
+    entry = _entry(title='Phys', doi=None)
+    item = dict(entry, version='v1', root='main.tex',
+                bibitems=[{'body': 'A. Lovelace, Phys. Rev. D 44, 1825 (1991).'}])
+    confirmation = dict(archive_sha256='a' * 64, versions=[item])
+    doi = '10.1103/physrevd.44.1825'
+    publisher = dict(doi=doi, arxiv_ids=[], s2_id=None, title=TITLE, authors=[AUTHOR],
+                     source_url=f'https://api.crossref.org/works/{doi}', publication_type='journal-article',
+                     is_update=False, volume='44', page='1825-1835', article_number=None, year=1991)
+    rival = _m1(ALT, 'another-work', 'Convergence Methods for Differentiable Optimization', 'Grace Hopper', None)
+    args = (entry, [_pool(rival)], [rival], {})
+    options = dict(tex_link_confirmation=confirmation, archive_sha='a' * 64)
+    result, route = adjudicate(*args, **options, publisher_articles={doi: publisher})
+    assert result['status'] == 'NO_MATCH' and route == 'pinned_tex_and_publisher_coordinates'
+    proof = json.loads(result['evidence'])['identified_work']
+    assert proof['source_publication'] == arxiv_id and proof['bibliography_coordinates']['page'] == '1825'
+    result, _ = adjudicate(*args, **options, publisher_articles={doi: dict(publisher, volume='45')})
+    assert result is None
