@@ -36,7 +36,8 @@ def _record(work):
                 related_dois.add(related_doi)
             if name not in {'has-preprint', 'is-preprint-of', 'is-identical-to'}:
                 continue
-            candidate = _id(raw.removeprefix('10.48550/arxiv.'))
+            identifier = related_doi.removeprefix('10.48550/arxiv.') if related_doi else raw
+            candidate = _id(identifier)
             if candidate:
                 related_arxiv.add(candidate)
     return dict(doi=doi, title=title, authors=[name for name in authors if name],

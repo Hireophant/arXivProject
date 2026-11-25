@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from scripts.fetch_m3_doi_evidence import _record as crossref_record
 from scripts.reconcile_m3_v3_m1 import _record, _registered_metadata, adjudicate, bibliography_signature
 from scripts.recover_m3_v3_m2_bibtex import _recover
 from scripts.run_m3_export_v3 import _correct_references
@@ -214,3 +215,11 @@ def test_registered_metadata_requires_original_response_bytes(tmp_path):
     raw.write_bytes(b'<changed/>')
     with pytest.raises(ValueError, match='Source response differs'):
         _registered_metadata(metadata)
+
+
+def test_crossref_accepts_case_insensitive_arxiv_doi_relation():
+    record = crossref_record(dict(DOI=DOI, title=[TITLE], author=[dict(given='Ada', family='Lovelace')],
+                                 relation={'has-preprint': [dict(id=f'10.48550/arXiv.{TARGET}')],
+                                           'references': [dict(id=f'10.48550/arXiv.{ALT}')]}))
+    assert record['arxiv_ids'] == [TARGET]
+    assert record['related_dois'] == [f'10.48550/arxiv.{TARGET}', f'10.48550/arxiv.{ALT}']
