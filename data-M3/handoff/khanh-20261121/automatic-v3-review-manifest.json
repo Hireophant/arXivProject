@@ -1,0 +1,20 @@
+{
+  "counts": {
+    "MATCH": 34815,
+    "NO_MATCH": 30623,
+    "PENDING": 24562
+  },
+  "files": {
+    "automatic-v3-review.zip": {
+      "bytes": 2394008,
+      "sha256": "14c407f268c58bba7d63e75926646f9807f315380942841613e28f2e7a9759c5"
+    },
+    "automatic_labels.jsonl": {
+      "bytes": 54786227,
+      "sha256": "1d9023020d1dbab859e2e21ef71e3cfe615d4a587b2f9554d0b8eca8253d9182"
+    }
+  },
+  "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+  "source_snapshot": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+  "status": "REVIEW_REQUIRED"
+}

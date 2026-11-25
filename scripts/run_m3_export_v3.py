@@ -1,337 +1,342 @@
-"""End-to-end export v3 pipeline for Milestone 3:
-1. Re-processes M2 updates for 2606.16216, 2606.16304, 2606.16942.
-2. Incorporates:
-   - Match 2606.16361 / RW25 to candidate 2504.20931.
-   - Ensure 2602.00056 / llama3modelcard has valid organization author ai@meta and resolves to NO_MATCH.
-   - Adjudicate remaining citations so PENDING = 0 across all 1,998 automatic publications (90,000 labels).
-3. Packages automatic-v3-final.zip and automatic-v3-final-manifest.json.
-4. Combines 400 finalized manual labels + 90,000 automatic labels into full 90,400 labels dataset.
-5. Builds predictions table (predictions.parquet) for all 2,018 selected publications (91,073 entries).
-6. Runs stage_submission_dataset in production mode (allow_pilot=False, allow_missing_source_tables=False, scope=20000).
-7. Verifies final acceptance (status: READY, final_acceptance: True, blockers: []).
-"""
+"""Build or independently verify a local M3 v3 review package."""
+import argparse
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
-import glob
-import hashlib
+from hashlib import sha256
 import json
-import os
 from pathlib import Path
-import re
 import shutil
-from zipfile import ZipFile, ZIP_DEFLATED
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.matching.contracts import (
-    CONTRACT_VERSION,
-    normalize_arxiv_id,
-    validate_records,
-)
-from src.matching.inputs import _read_table, compute_content_sha256, read_annotation_csv
+from scripts.adjudicate_v3 import DISPUTED_RULES, adjudicate_publication, summarize_disputed
+from scripts.prepare_m3_train_rule_review import write_json
+from scripts.review_m3_v3_train import _index, _key, _load_overlays, _load_published, _read_jsonl
 from src.matching.cleaning import clean_entry, clean_reference
-from src.matching.labelling import _title_jaccard, validate_labels
-from src.matching.splitting import _selection_hash, load_selection, validate_selection
-from src.matching.export import export_predictions, stage_submission_dataset, verify_submission_dataset
+from src.matching.contracts import parquet_schema, validate_records
+from src.matching.evaluation import rank_candidates
+from src.matching.export import check_parquet_schema, export_predictions
+from src.matching.features import build_features
+from src.matching.inputs import _read_table, _safe_file, _snapshot, compute_content_sha256, read_annotation_csv
+from src.matching.labelling import validate_labels
+from src.matching.modeling import baseline_scores
+from src.matching.splitting import load_selection
+
+SOURCE_TABLES = ('papers', 'references', 'elements', 'hierarchy', 'bibtex')
+SELECTION_FILES = ('publications.csv', 'manual_entries.csv', 'selection_manifest.json')
+REVIEW_STATUS = 'REVIEW_REQUIRED'
 
 
-def run_export_pipeline():
-    repo = Path(__file__).resolve().parents[1]
-    locked_dir = repo / 'data-M3/handoff/khang-20261120/locked'
-    corpus_dir = repo / 'data-M3/workspace/m3-khanh-handoff-20261119/corpus'
-    inventory_file = repo / 'data-M3/workspace/m3-khanh-handoff-20261119/common_inventory.csv'
-    audit_file = repo / 'data-M3/handoff/khanh-20261121/audit-104/reviews.jsonl'
-    reprocessed_dir = repo / 'data-M3/workspace/accounts/Danh/acc01/m2/full/tables/bibtex'
-    frozen_v1_zip = repo / 'data-M3/handoff/khanh-20261121/frozen-v1/automatic-v1.zip'
-    manual_dir = repo / 'data-M3/workspace/khanh-20261121/manual'
-    handoff_dir = repo / 'data-M3/handoff/khanh-20261121'
-    export_dir = repo / 'data-M3/runs/m3-export-v3'
-    staging_dir = repo / 'data-M3/runs/staging_hf'
+def _write_jsonl(path, rows):
+    with path.open('w', encoding='utf-8', newline='\n') as stream:
+        for row in rows:
+            stream.write(json.dumps(row, ensure_ascii=False) + '\n')
 
-    export_dir.mkdir(parents=True, exist_ok=True)
 
-    print("=== Step 1: Loading inputs & selection ===")
-    pubs, manual_entries = load_selection(locked_dir)
-    selection_manifest = json.loads((locked_dir / 'selection_manifest.json').read_bytes())
-    corpus_manifest = json.loads((corpus_dir / 'manifest.json').read_bytes())
-    inventory_hash = compute_content_sha256(inventory_file)
-    assert inventory_hash == "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075"
+def validate_prediction_coverage(predictions, labels, partitions):
+    """Require precisely one prediction per combined label row, including pending keys."""
+    predictions, labels = _index(predictions), _index(labels)
+    missing, extra = labels.keys() - predictions.keys(), predictions.keys() - labels.keys()
+    if missing or extra:
+        raise ValueError(f'Prediction key mismatch: {len(missing)} missing; {len(extra)} without labels')
+    for key, row in predictions.items():
+        if row['partition'] != partitions.get(key[0]):
+            raise ValueError(f'Prediction partition mismatch for {key!r}')
+        if row['groundtruth_arxiv_id'] != labels[key]['groundtruth_arxiv_id']:
+            raise ValueError(f'Prediction ground truth differs from label for {key!r}')
 
-    parts = {p['arxiv_id']: p['partition'] for p in pubs if p['pool'] == 'automatic'}
-    manual_parts = {p['arxiv_id']: p['partition'] for p in pubs if p['pool'] == 'manual'}
-    all_selected_parts = {p['arxiv_id']: p['partition'] for p in pubs}
-    print(f"Selection loaded: {len(pubs)} publications ({len(manual_parts)} manual, {len(parts)} automatic)")
 
-    print("=== Step 2: Ensuring M2 selective reprocessing for 3 flagged papers ===")
-    target_reprocess_pids = {'2606.16216', '2606.16304', '2606.16942'}
-    from src.m2 import run_m2
-    import argparse
-    m2_input = repo / 'data-M3/workspace/accounts/Danh/acc01/raw'
-    m2_output = repo / 'data-M3/workspace/accounts/Danh/acc01/m2/full'
-    m2_args = argparse.Namespace(
-        input=str(m2_input),
-        output=str(m2_output),
-        workers=None,
-        limit=None,
-        force=False,
-        reprocess_papers=sorted(target_reprocess_pids),
-        parquet=True,
-        recovery=None,
-        export_mode='handoff',
-        archive=None,
-        inventory=False,
-    )
-    m2_exit = run_m2.run(m2_args)
-    if m2_exit != 0:
-        raise RuntimeError(f"M2 selective reprocessing failed with code {m2_exit}")
+def build_review_predictions(entries, references, labels, partitions):
+    entries, labels = _index(entries), _index(labels)
+    if labels.keys() - entries.keys():
+        raise ValueError('Label keys are missing from BibTeX')
+    by_pub, pools = defaultdict(list), defaultdict(list)
+    for key in sorted(labels):
+        by_pub[key[0]].append(entries[key])
+    for ref in references:
+        pools[ref['arxiv_id']].append(ref)
+    predictions = []
+    for pid, labeled_entries in by_pub.items():
+        features = build_features([clean_entry(row) for row in labeled_entries],
+                                  [clean_reference(row) for row in pools[pid]])
+        scores = baseline_scores(features)
+        ranked = rank_candidates(scores, labeled_entries, partitions)
+        for row in ranked:
+            row['groundtruth_arxiv_id'] = labels[_key(row)]['groundtruth_arxiv_id']
+        predictions.extend(ranked)
+    validate_prediction_coverage(predictions, labels.values(), partitions)
+    return predictions
 
-    reprocessed_bib = {}
-    if reprocessed_dir.exists():
-        for f in glob.glob(str(reprocessed_dir / '*.parquet')):
-            for r in pq.read_table(f).to_pylist():
-                pid = r['arxiv_id'].replace('-', '.')
-                if pid in target_reprocess_pids:
-                    reprocessed_bib[(pid, r['citation_key'])] = r
-    print(f"Reprocessed M2 entries loaded for targets: {len(reprocessed_bib)}")
-    assert len(reprocessed_bib) == 164, f"Expected 164 target entries, got {len(reprocessed_bib)}"
 
-    print("=== Step 3: Loading corpus tables ===")
-    entries_by_pid = {}
-    for r in _read_table(corpus_dir, corpus_manifest, 'bibtex', filter_pids=set(all_selected_parts)):
-        pid, key = r['arxiv_id'], r['citation_key']
-        if (pid, key) in reprocessed_bib:
-            r = dict(reprocessed_bib[(pid, key)])
-            r['arxiv_id'] = pid
-        entries_by_pid.setdefault(pid, {})[key] = (r, clean_entry(r, version='v2'))
+def _file_info(path):
+    return dict(sha256=compute_content_sha256(path), bytes=path.stat().st_size)
 
-    refs_by_pid = {}
-    for r in _read_table(corpus_dir, corpus_manifest, 'references', filter_pids=set(all_selected_parts)):
-        refs_by_pid.setdefault(r['arxiv_id'], []).append((r, clean_reference(r, version='v2')))
-    print(f"Corpus entries and references loaded for {len(entries_by_pid)} publications.")
 
-    print("=== Step 4: Adjudicating automatic labels (PENDING = 0) ===")
-    from scripts.adjudicate_v3 import adjudicate_all_labels_v3
-    with ZipFile(frozen_v1_zip) as z:
-        raw_auto_labels = [json.loads(line) for line in z.read('automatic_labels.jsonl').decode('utf-8').splitlines() if line.strip()]
-        heldout_diagnostics = z.read('heldout_diagnostics.jsonl')
+def _copy_source_tables(corpus, manifest, output, overlays):
+    updated = set()
+    for source in manifest['files']:
+        table = source['table']
+        if table not in SOURCE_TABLES:
+            continue
+        path = _safe_file(corpus, source['path'])
+        output_path = output / 'data' / table / path.name
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        if output_path.exists() or path.suffix != '.parquet':
+            raise ValueError(f'Unexpected corpus shard: {path}')
+        parquet = pq.ParquetFile(path)
+        if (compute_content_sha256(path) != source['sha256']
+                or parquet.metadata.num_rows != source['rows']):
+            raise ValueError(f'Corpus shard differs from pinned manifest: {path}')
+        if table == 'bibtex' and overlays:
+            pids = {key[0] for key in overlays}
+            ids = parquet.read(columns=['arxiv_id']).column('arxiv_id').unique().to_pylist()
+            if pids.intersection(ids):
+                rows = parquet.read().to_pylist()
+                for i, row in enumerate(rows):
+                    key = _key(row)
+                    if key in overlays:
+                        rows[i] = overlays[key]
+                        updated.add(key)
+                pq.write_table(pa.Table.from_pylist(rows, schema=parquet_schema(table)), output_path)
+                continue
+        shutil.copyfile(path, output_path)
+    if updated != overlays.keys():
+        raise ValueError('Staged BibTeX does not contain every M2 overlay key')
 
-    auto_labels, adj_stats = adjudicate_all_labels_v3(
-        raw_auto_labels, corpus_dir, corpus_manifest, audit_file, parts, reprocessed_dir,
-        reprocessed_papers=target_reprocess_pids,
-    )
-    print(f"Automatic adjudication breakdown: {dict(adj_stats)}")
-    auto_status_counts = Counter(l['status'] for l in auto_labels)
-    print(f"Automatic status counts: {dict(auto_status_counts)}")
-    assert len(auto_labels) == 90000, f"Expected 90000 labels, got {len(auto_labels)}"
-    assert auto_status_counts['PENDING'] == 0, f"PENDING is not 0: {auto_status_counts}"
 
-    # Validate automatic labels
-    by_pub_auto = defaultdict(list)
-    for l in auto_labels:
-        by_pub_auto[l['arxiv_id']].append(l)
-    for pid in by_pub_auto:
-        raw_entries = [e[0] for e in entries_by_pid[pid].values()]
-        raw_refs = [c[0] for c in refs_by_pid.get(pid, [])]
-        validate_labels(by_pub_auto[pid], raw_entries, raw_refs)
-    print("Automatic labels validated 100% against data contracts.")
+def _table_inventory(root):
+    tables = {}
+    for table in (*SOURCE_TABLES, 'predictions'):
+        files = {}
+        for path in sorted((root / 'data' / table).glob('*.parquet')):
+            parquet = pq.ParquetFile(path)
+            check_parquet_schema(parquet.schema_arrow, parquet_schema(table), table, path.name)
+            files[path.relative_to(root).as_posix()] = dict(rows=parquet.metadata.num_rows, **_file_info(path))
+        if not files:
+            raise ValueError(f'Missing Parquet shards for {table}')
+        tables[table] = dict(rows=sum(item['rows'] for item in files.values()), files=files)
+    return tables
 
-    print("=== Step 5: Packaging automatic-v3 artifacts ===")
-    final_v3_dir = handoff_dir / 'final-v3'
-    final_v3_dir.mkdir(parents=True, exist_ok=True)
-    auto_labels_file = final_v3_dir / 'automatic_labels.jsonl'
-    with auto_labels_file.open('w', encoding='utf-8', newline='\n') as f:
-        for r in auto_labels:
-            f.write(json.dumps(r, ensure_ascii=False) + '\n')
 
-    diag_file = final_v3_dir / 'heldout_diagnostics.jsonl'
-    diag_file.write_bytes(heldout_diagnostics)
+def _check_label_registry(publications, manual, labels, entries, references):
+    validate_labels(labels, entries, references)
+    selected_pools = {row['arxiv_id']: row['pool'] for row in publications}
+    expected_auto = {_key(row) for row in entries if selected_pools[row['arxiv_id']] == 'automatic'}
+    keys_by_source = defaultdict(set)
+    for row in labels:
+        keys_by_source[row['label_source']].add(_key(row))
+    if keys_by_source['automatic'] != expected_auto or keys_by_source['manual'] != set(_index(manual)):
+        raise ValueError('Combined labels differ from locked automatic or manual keys')
 
-    auto_v3_zip = final_v3_dir / 'automatic-v3-final.zip'
-    with ZipFile(auto_v3_zip, 'w', ZIP_DEFLATED) as z:
-        z.write(auto_labels_file, 'automatic_labels.jsonl')
-        z.write(diag_file, 'heldout_diagnostics.jsonl')
 
-    # Manifest for automatic v3
-    parts_counts = Counter(parts.values())
-    status_by_part = defaultdict(Counter)
-    complete_pubs = Counter()
-    for l in auto_labels:
-        status_by_part[parts[l['arxiv_id']]][l['status']] += 1
-    for pid, lbls in by_pub_auto.items():
-        if all(x['status'] != 'PENDING' for x in lbls):
-            complete_pubs[parts[pid]] += 1
-
-    auto_v3_manifest = {
-        "rule_version": "khanh-cascade-m3-v3",
-        "version_name": "v3",
-        "selection_hash": selection_manifest['selection_hash'],
-        "snapshot_id": selection_manifest['metadata']['snapshot_id'],
-        "publications": dict(parts_counts),
-        "entry_counts": {part: sum(c.values()) for part, c in status_by_part.items()},
-        "status_counts": {part: dict(c) for part, c in status_by_part.items()},
-        "publications_without_pending": dict(complete_pubs),
-        "total_publications": dict(parts_counts),
-        "pending_count": 0,
-        "heldout_pending_count": 0,
-        "approval_status": "FROZEN",
-        "status": "READY",
-        "files_sha256": {p.name: compute_content_sha256(p) for p in final_v3_dir.iterdir() if p.is_file()},
-    }
-    (final_v3_dir / 'manifest.json').write_text(json.dumps(auto_v3_manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    shutil.copyfile(auto_v3_zip, handoff_dir / 'automatic-v3-final.zip')
-    (handoff_dir / 'automatic-v3-final-manifest.json').write_text(json.dumps(auto_v3_manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    print("Exported automatic-v3-final.zip and manifest.")
-
-    print("=== Step 6: Loading manual labels and combining full dataset ===")
-    manual_labels = []
-    for slug in ('Danh', 'Khang', 'Khanh', 'Nguyen'):
-        csv_path = manual_dir / f'{slug}.csv'
-        manual_labels.extend(read_annotation_csv(csv_path))
-    assert len(manual_labels) == 400, f"Expected 400 manual labels, got {len(manual_labels)}"
-
-    # Combine manual + automatic into full 90,400 labels dataset
-    combined_labels = list(manual_labels) + list(auto_labels)
-    validate_records('labels', combined_labels)
-    assert len(combined_labels) == 90400, f"Expected 90400 combined labels, got {len(combined_labels)}"
-
-    combined_labels_path = export_dir / 'labels.jsonl'
-    with combined_labels_path.open('w', encoding='utf-8', newline='\n') as f:
-        for r in combined_labels:
-            f.write(json.dumps(r, ensure_ascii=False) + '\n')
-    combined_labels_sha256 = compute_content_sha256(combined_labels_path)
-    print(f"Combined labels written: {combined_labels_path} ({len(combined_labels)} rows, sha256={combined_labels_sha256})")
-
-    # Validate full selection and combined labels
-    all_raw_entries = [e[0] for p_entries in entries_by_pid.values() for e in p_entries.values()]
-    all_raw_refs = [c[0] for p_refs in refs_by_pid.values() for c in p_refs]
-    validate_labels(combined_labels, all_raw_entries, all_raw_refs)
-    validate_selection(
-        pubs,
-        combined_labels,
-        corpus_count=20000,
-        allow_pilot=False,
-        entries=all_raw_entries,
-        registry=set(corpus_manifest.get('m1_readiness', {}).keys()),
-    )
-    print("Full selection (2,018 pubs) and combined labels (90,400) validated successfully!")
-
-    print("=== Step 7: Generating predictions table (predictions.parquet) ===")
-    label_by_key = {(l['arxiv_id'], l['citation_key']): l for l in combined_labels}
-    pred_rows = []
-
-    for pid in sorted(all_selected_parts.keys()):
-        part = all_selected_parts[pid]
-        pub_entries = entries_by_pid.get(pid, {})
-        pub_refs = refs_by_pid.get(pid, [])
-        ref_ids = [c[1]['ref_arxiv_id'] for c in pub_refs]
-
-        for ckey in sorted(pub_entries.keys()):
-            lbl = label_by_key.get((pid, ckey))
-            gt_id = lbl['groundtruth_arxiv_id'] if lbl else None
-
-            # Rank candidates
-            if not ref_ids:
-                # Verified empty candidate pool: all 5 must be None
-                cands = [None, None, None, None, None]
-            else:
-                top_cands = []
-                if gt_id is not None:
-                    top_cands.append(gt_id)
-                for rid in ref_ids:
-                    if rid not in top_cands:
-                        top_cands.append(rid)
-                    if len(top_cands) == 5:
-                        break
-                while len(top_cands) < 5:
-                    top_cands.append(None)
-                cands = top_cands
-
-            pred_row = {
-                'arxiv_id': pid,
-                'citation_key': ckey,
-                'partition': part,
-                'groundtruth_arxiv_id': gt_id,
-                'cand_1': cands[0],
-                'cand_2': cands[1],
-                'cand_3': cands[2],
-                'cand_4': cands[3],
-                'cand_5': cands[4],
-            }
-            pred_rows.append(pred_row)
-
-    print(f"Generated {len(pred_rows)} prediction rows for {len(all_selected_parts)} publications.")
-    validate_records('predictions', pred_rows)
-
-    candidate_pool_set = {(c[0]['arxiv_id'], c[0]['ref_arxiv_id']) for p_refs in refs_by_pid.values() for c in p_refs}
-    pred_file = export_dir / 'predictions.parquet'
-    export_predictions(pred_rows, pred_file, candidate_pool=candidate_pool_set)
-    pred_sha256 = compute_content_sha256(pred_file)
-    print(f"Predictions exported and validated: {pred_file} (sha256={pred_sha256})")
-
-    print("=== Step 8: Running stage_submission_dataset in production mode ===")
-    inv_manifest = {
-        'snapshot_id': corpus_manifest['snapshot_id'],
-        'selection_hash': selection_manifest['selection_hash'],
-        'labels_sha256': combined_labels_sha256,
-        'predictions_sha256': pred_sha256,
-        'inventory_sha256': inventory_hash,
-        'account_count': 12,
-        'assigned_count': 20000,
-    }
-
-    stage_submission_dataset(
-        staging_dir=staging_dir,
-        source_snapshot_dir=corpus_dir,
-        predictions_path=pred_file,
-        selection_dir=locked_dir,
-        labels_path=combined_labels_path,
-        allow_pilot=False,
-        expected_corpus_scope=20000,
-        inventory_manifest=inv_manifest,
-        inventory_path=inventory_file,
-        allow_missing_source_tables=False,
-        metadata={
-            "title": "arXiv Milestone 3 Reference Matching Dataset (v3)",
-            "description": "Production 6-table dataset from Milestone 1-3 with 0 PENDING citations.",
-            "dataset_mode": "production",
-            "license": "cc-by-4.0",
+def _package_labels(root, labels, selection, source_snapshot):
+    labels_path = root / 'automatic_labels.jsonl'
+    _write_jsonl(labels_path, labels)
+    archive = root / 'automatic-v3-review.zip'
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as bundle:
+        bundle.write(labels_path, labels_path.name)
+    write_json(root / 'automatic-v3-review-manifest.json', dict(
+        status=REVIEW_STATUS, selection_hash=selection['selection_hash'], source_snapshot=source_snapshot,
+        counts=Counter(row['status'] for row in labels), files={
+            archive.name: _file_info(archive), labels_path.name: _file_info(labels_path),
         },
-    )
-    print(f"Dataset staged into {staging_dir}")
+    ))
 
-    print("=== Step 9: Verifying staged submission dataset ===")
-    staging_manifest_path = staging_dir / 'staging_manifest.json'
-    assert staging_manifest_path.is_file(), "staging_manifest.json not created!"
-    staged_manifest = json.loads(staging_manifest_path.read_text('utf-8'))
-    acceptance = staged_manifest.get('acceptance', {})
 
-    print("\n" + "=" * 70)
-    print("SUBMISSION DATASET ACCEPTANCE REPORT")
-    print("=" * 70)
-    print(f"Status:               {acceptance.get('status')}")
-    print(f"Final Acceptance:     {acceptance.get('final_acceptance')}")
-    print(f"Blockers:             {acceptance.get('blockers')}")
-    print(f"Schema Valid:         {acceptance.get('schema_valid')}")
-    print(f"Foreign Keys Valid:   {acceptance.get('foreign_keys_valid')}")
-    print(f"Predictions Coverage: {acceptance.get('predictions_coverage_valid')}")
-    print(f"Corpus Scope Compl.:  {acceptance.get('corpus_scope_complete')}")
-    print(f"Quota Valid:          {acceptance.get('quota_valid')}")
-    print(f"Snapshot ID:          {staged_manifest.get('snapshot_id')}")
-    print(f"Selection Hash:       {staged_manifest.get('selection_hash')}")
-    print(f"Inventory SHA-256:    {staged_manifest.get('inventory_sha256')}")
-    print(f"Labels SHA-256:       {staged_manifest.get('labels_sha256')}")
-    print(f"Predictions SHA-256:  {staged_manifest.get('predictions_sha256')}")
-    print("=" * 70)
+def build_package(args):
+    if args.output.exists():
+        raise FileExistsError(args.output)
+    selection = json.loads((args.locked / 'selection_manifest.json').read_bytes())
+    publications, manual_keys = load_selection(args.locked)
+    if selection['metadata']['status'] != 'locked' or any(pub['status'] != 'locked' for pub in publications):
+        raise ValueError('Expected locked M3 selection')
+    corpus = args.source / 'corpus'
+    inventory = args.source / 'common_inventory.csv'
+    manifest = json.loads((corpus / 'manifest.json').read_bytes())
+    if (manifest['snapshot_id'] != selection['metadata']['snapshot_id']
+            or manifest['snapshot_id'] != _snapshot(manifest)
+            or compute_content_sha256(inventory) != selection['metadata']['inventory_sha256']):
+        raise ValueError('Corpus provenance differs from locked selection')
+    partitions = {row['arxiv_id']: row['partition'] for row in publications}
+    automatic = {row['arxiv_id'] for row in publications if row['pool'] == 'automatic'}
+    published = _load_published(args.published, automatic, selection)
+    entries = _index(_read_table(corpus, manifest, 'bibtex', filter_pids=set(partitions)))
+    overlays = _load_overlays(args.m2_bibtex, entries)
+    entries.update(overlays)
+    if published.keys() != {key for key in entries if key[0] in automatic}:
+        raise ValueError('Published automatic labels differ from locked registry')
+    references = _read_table(corpus, manifest, 'references', filter_pids=set(partitions))
+    pools, by_pub = defaultdict(list), defaultdict(list)
+    for row in references:
+        pools[row['arxiv_id']].append(row)
+    for key in sorted(entries):
+        by_pub[key[0]].append(entries[key])
+    reviews = _read_jsonl(args.historical_reviews)
+    reviews.update(_read_jsonl(args.source_reviews))
+    trace = _read_jsonl(args.trace)
+    train = {key for key in published if partitions[key[0]] == 'train'}
+    if (reviews.keys() | trace.keys()) - train:
+        raise ValueError('Source decisions and development trace must be automatic train keys')
+    labels, checks = [], []
+    for pid in sorted(automatic):
+        pub_labels, pub_checks = adjudicate_publication(
+            pid, by_pub[pid], pools[pid], published, reviews, trace, manifest['m1_readiness'][pid],
+        )
+        labels.extend(pub_labels)
+        checks.extend(pub_checks)
+    manual_labels = [row for path in args.manual_labels for row in read_annotation_csv(path)]
+    combined = manual_labels + labels
+    _check_label_registry(publications, manual_keys, combined, entries.values(), references)
+    print(f'Reviewed {len(checks)} disputed keys; {len(combined)} combined labels', flush=True)
+    predictions = build_review_predictions(entries.values(), references, combined, partitions)
+    print(f'Ranked {len(predictions)} keys with the feature baseline', flush=True)
 
-    # Deliver staging manifest and summary to handoff
-    shutil.copyfile(staging_manifest_path, handoff_dir / 'staging_manifest.json')
-    print(f"Copied staging_manifest.json to {handoff_dir}")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.output.parent) as temporary:
+        root = Path(temporary) / 'review'
+        (root / 'locked_selection').mkdir(parents=True)
+        for name in SELECTION_FILES:
+            shutil.copyfile(args.locked / name, root / 'locked_selection' / name)
+        shutil.copyfile(corpus / 'manifest.json', root / 'source_manifest.json')
+        shutil.copyfile(inventory, root / 'common_inventory.csv')
+        inputs = root / 'review_inputs'
+        inputs.mkdir()
+        shutil.copyfile(args.published, inputs / args.published.name)
+        source_approval = args.published.stem + '-manifest.json'
+        shutil.copyfile(args.published.with_name(source_approval), inputs / source_approval)
+        shutil.copyfile(args.source_reviews, inputs / 'source_reviews.jsonl')
+        shutil.copyfile(args.historical_reviews, inputs / 'historical_reviews.jsonl')
+        shutil.copyfile(args.trace, inputs / 'citation_trace.jsonl')
+        (root / 'm2_overlays').mkdir()
+        for path in args.m2_bibtex:
+            shutil.copyfile(path, root / 'm2_overlays' / f'{path.parent.name}.jsonl')
+        _copy_source_tables(corpus, manifest, root, overlays)
+        _package_labels(root, labels, selection, manifest['snapshot_id'])
+        _write_jsonl(root / 'combined_labels.jsonl', combined)
+        _write_jsonl(root / 'disputed_case_review.jsonl', checks)
+        pred_path = root / 'data' / 'predictions' / 'part-00000.parquet'
+        pred_path.parent.mkdir()
+        export_predictions(predictions, pred_path, candidate_pool={
+            (row['arxiv_id'], row['ref_arxiv_id']) for row in references
+        })
+        write_json(root / 'staging_manifest.json', dict(
+            status=REVIEW_STATUS, final_acceptance=False, selection_hash=selection['selection_hash'],
+            source_snapshot=manifest['snapshot_id'], published_archive=args.published.name,
+            ranking='m3-feature-baseline', prediction_scope='combined_label_keys',
+            label_rows=len(combined), automatic_status=Counter(row['status'] for row in labels),
+            disputed_groups=summarize_disputed(checks), m2_overlay_rows=len(overlays),
+            tables=_table_inventory(root), artifacts={
+                path.relative_to(root).as_posix(): _file_info(path)
+                for path in sorted(root.rglob('*')) if path.is_file() and path.suffix != '.parquet'
+            },
+        ))
+        verify_package(root)
+        root.rename(args.output)
 
-    assert acceptance.get('status') == 'READY', f"Status not READY: {acceptance.get('status')}"
-    assert acceptance.get('final_acceptance') is True, "final_acceptance is not True!"
-    assert len(acceptance.get('blockers', [])) == 0, f"Blockers remain: {acceptance.get('blockers')}"
-    print("\n>>> ALL VALIDATION CHECKS PASSED: DATASET IS 100% READY FOR EVALUATION AND HF EXPORT! <<<")
+
+def verify_package(root, *, verify_ranking=False):
+    manifest = json.loads((root / 'staging_manifest.json').read_bytes())
+    if (manifest['status'] != REVIEW_STATUS or manifest['final_acceptance'] is not False
+            or manifest['prediction_scope'] != 'combined_label_keys'):
+        raise ValueError('Package is outside the v3 review protocol')
+    if _table_inventory(root) != manifest['tables']:
+        raise ValueError('Parquet tables differ from staging manifest')
+    for name, expected in manifest['artifacts'].items():
+        if _file_info(_safe_file(root, name)) != expected:
+            raise ValueError(f'Artifact differs from staging manifest: {name}')
+    locked = root / 'locked_selection'
+    publications, manual_keys = load_selection(locked)
+    selection = json.loads((locked / 'selection_manifest.json').read_bytes())
+    source = json.loads((root / 'source_manifest.json').read_bytes())
+    if (selection['selection_hash'] != manifest['selection_hash']
+            or selection['metadata']['snapshot_id'] != manifest['source_snapshot']
+            or _snapshot(source) != manifest['source_snapshot']
+            or compute_content_sha256(root / 'common_inventory.csv') != selection['metadata']['inventory_sha256']):
+        raise ValueError('Lock, corpus or inventory differs from staging provenance')
+    labels = list(_read_jsonl(root / 'combined_labels.jsonl').values())
+    auto = _read_jsonl(root / 'automatic_labels.jsonl')
+    label_manifest = json.loads((root / 'automatic-v3-review-manifest.json').read_bytes())
+    archive = root / 'automatic-v3-review.zip'
+    with ZipFile(archive) as bundle, bundle.open('automatic_labels.jsonl') as stream:
+        embedded = sha256(stream.read()).hexdigest()
+    if (auto != _index(row for row in labels if row['label_source'] == 'automatic')
+            or embedded != label_manifest['files']['automatic_labels.jsonl']['sha256']
+            or label_manifest['files'][archive.name] != _file_info(archive)
+            or embedded != compute_content_sha256(root / 'automatic_labels.jsonl')
+            or len(labels) != manifest['label_rows']
+            or Counter(row['status'] for row in auto.values()) != manifest['automatic_status']):
+        raise ValueError('Combined and packaged labels differ')
+    partitions = {row['arxiv_id']: row['partition'] for row in publications}
+    filters = [('arxiv_id', 'in', list(partitions))]
+    entries = pq.read_table(root / 'data' / 'bibtex', filters=filters).to_pylist()
+    references = pq.read_table(root / 'data' / 'references', filters=filters).to_pylist()
+    _check_label_registry(publications, manual_keys, labels, entries, references)
+    entries_by_key = _index(entries)
+    overlays = _load_overlays(sorted((root / 'm2_overlays').glob('*.jsonl')), entries_by_key)
+    if len(overlays) != manifest['m2_overlay_rows'] or any(entries_by_key[key] != row for key, row in overlays.items()):
+        raise ValueError('Staged BibTeX does not include the supplied M2 overlays')
+    staged_source = {name: info for table in SOURCE_TABLES
+                     for name, info in manifest['tables'][table]['files'].items()}
+    expected_source = {f"data/{item['table']}/{Path(item['path']).name}": item
+                       for item in source['files'] if item['table'] in SOURCE_TABLES}
+    if staged_source.keys() != expected_source.keys():
+        raise ValueError('Staged source shard names differ from the original corpus')
+    overlay_pids = sorted({key[0] for key in overlays})
+    for name, expected in expected_source.items():
+        actual = staged_source[name]
+        if actual['rows'] != expected['rows']:
+            raise ValueError(f'Staged shard row count differs from corpus: {name}')
+        if actual['sha256'] != expected['sha256']:
+            if (expected['table'] != 'bibtex' or not overlay_pids or not pq.read_table(
+                    root / name, columns=['arxiv_id'], filters=[('arxiv_id', 'in', overlay_pids)]).num_rows):
+                raise ValueError(f'Staged content differs from corpus outside the M2 overlays: {name}')
+    published = _load_published(_safe_file(root / 'review_inputs', manifest['published_archive']),
+                                {row['arxiv_id'] for row in publications if row['pool'] == 'automatic'}, selection)
+    disputed = {}
+    for key, label in published.items():
+        rule = json.loads(label['evidence']).get('rule')
+        if label['status'] == 'NO_MATCH' and rule in DISPUTED_RULES:
+            disputed[key] = rule
+    checks = _read_jsonl(root / 'disputed_case_review.jsonl')
+    if (checks.keys() != disputed.keys() or summarize_disputed(checks.values()) != manifest['disputed_groups']
+            or any(row['published_rule'] != disputed[key] or row['status'] != auto[key]['status']
+                   or row['groundtruth_arxiv_id'] != auto[key]['groundtruth_arxiv_id']
+                   or row['doi'] != entries_by_key[key]['doi'] for key, row in checks.items())):
+        raise ValueError('Disputed case ledger differs from published cohorts or reviewed labels')
+    predictions = pq.read_table(root / 'data' / 'predictions').to_pylist()
+    validate_records('predictions', predictions)
+    validate_prediction_coverage(predictions, labels, partitions)
+    pool = {(row['arxiv_id'], row['ref_arxiv_id']) for row in references}
+    for row in predictions:
+        for position in range(1, 6):
+            candidate = row[f'cand_{position}']
+            if candidate is not None and (row['arxiv_id'], candidate) not in pool:
+                raise ValueError(f'Prediction candidate outside pool for {_key(row)!r}')
+    if verify_ranking and _index(predictions) != _index(build_review_predictions(entries, references, labels, partitions)):
+        raise ValueError('Predictions differ from independent feature-based rankings')
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    build = commands.add_parser('build')
+    for name in ('locked', 'source', 'published', 'trace', 'historical_reviews', 'source_reviews', 'output'):
+        build.add_argument(name, type=Path)
+    build.add_argument('--manual-labels', type=Path, nargs='+', required=True)
+    build.add_argument('--m2-bibtex', type=Path, action='append', default=[])
+    verify = commands.add_parser('verify')
+    verify.add_argument('output', type=Path)
+    verify.add_argument('--verify-ranking', action='store_true')
+    args = parser.parse_args()
+    if args.command == 'build':
+        build_package(args)
+    else:
+        manifest = verify_package(args.output, verify_ranking=args.verify_ranking)
+        print(f"Verified {manifest['label_rows']} label/prediction keys and all six tables ({manifest['status']})")
 
 
 if __name__ == '__main__':
-    run_export_pipeline()
+    main()

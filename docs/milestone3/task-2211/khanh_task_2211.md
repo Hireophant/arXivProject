@@ -2,7 +2,23 @@
 
 Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và chốt nhãn automatic. Nguyên tự rà pool automatic để phát hiện và xử lý lỗi dữ liệu M1/M2, rồi bàn giao bản đã kiểm cho Khánh chạy lại nhãn. Khánh vẫn gửi danh sách lỗi M3 để hai bên đối chiếu theo key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
 
+## Bàn giao v3 để kiểm chứng ngày 25/11/2026
+
+Giữ v3 ở `REVIEW_REQUIRED`. Đã chạy lại **7.188 ca** trên đúng snapshot và split đã khóa. Nhóm `cited_id_outside_pool` còn 2.984 `PENDING`. Nhóm fallback có 2 `MATCH` có bằng chứng nguồn và 4.202 `PENDING`. Toàn bộ nhãn automatic có 24.562 `PENDING`. Phần xác minh M1/M2 tiếp tục trong cùng luồng review. Ledger `disputed_case_review.jsonl` có từng key, lý do cũ, DOI nếu có, số ứng viên, title và authors của năm ứng viên gần nhất, cùng quyết định mới. Bảng references M1 cung cấp arXiv ID, title và authors. DOI chỉ được coi là bằng chứng định danh khi có đối chiếu nguồn, ví dụ phiếu `Casassus`. [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl) · [Adjudicator](../../../scripts/adjudicate_v3.py)
+
+`data/predictions` có đúng **90.400 key** của `combined_labels.jsonl`, đã bỏ 673 dòng ngoài tập nhãn của export cũ, kể cả các key có bản ghi `PENDING` với ground truth rỗng. Top-5 dùng baseline feature ID, title và authors từ pool. Runner ghép ground truth sau khi xếp hạng. Artifact dùng để review và chưa qua đánh giá model chính thức. [Runner](../../../scripts/run_m3_export_v3.py) · [Kiểm thử hồi quy](../../../tests/test_m3_export_v3_validation.py)
+
+Gói bàn giao chứa locked selection, inventory, manifest nguồn, combined labels, sáu bảng Parquet, ledger review và ba phần cập nhật BibTeX M2. Mỗi shard có số dòng và SHA-256. Các shard nguồn ngoài BibTeX giữ nguyên byte. Shard BibTeX cập nhật giữ nguyên key và số dòng. Manifest lưu hash các tệp được kiểm, còn SHA-256 của bản ZIP nằm trong tệp `.sha256` đi kèm. [Manifest staging](../../../data-M3/handoff/khanh-20261121/staging_manifest.json)
+
+Sau khi giải nén, chạy từ gốc repo với môi trường Python của dự án. `--verify-ranking` tính lại top-5 từ BibTeX và references trong gói và đối chiếu từng prediction.
+
+```powershell
+python -m scripts.run_m3_export_v3 verify "data-M3/runs/v3-review-handoff" --verify-ranking
+```
+
 ## Audit train v3 ngày 24/11/2026
+
+Các phân công ở mục này ghi theo mốc 24/11. Kết quả hiện tại nằm ở mục bàn giao 25/11.
 
 Đã chạy lại **1.990 bài automatic train, 89.597 citation** trên tập đã khóa bằng cleaner và runner chung. Lần chạy kiểm SHA-256 đầu vào, độ phủ và `MATCH` trong pool, đối chiếu **1.507 key** từ v2.2 và **104 ca audit** cũ. Gói review giữ `PENDING` ở ca thiếu bằng chứng, ID xung đột hoặc ca `MATCH` của v3 bị runner đổi sang `NO_MATCH`. Kết quả đề xuất có **34.616 `MATCH`, 30.490 `NO_MATCH` và 24.491 `PENDING`**. Trong 36 ca xung đột ID và audit cũ, 5 ca có `MATCH` sau khi đối chiếu nguồn, 31 ca vẫn `PENDING`. Mẫu mù lấy 10 ca mỗi nhóm rule theo seed 42. [Runner audit](../../../scripts/review_m3_v3_train.py) · [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl)
 

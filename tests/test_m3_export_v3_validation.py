@@ -1,150 +1,110 @@
-"""Test suite for Milestone 3 v3 adjudication, export gate and acceptance."""
+"""Regression cases for v3 adjudication and prediction provenance."""
 import json
 from pathlib import Path
-import unittest
-from zipfile import ZipFile
+import os
 
-import pyarrow.parquet as pq
+import pytest
 
-from src.matching.contracts import validate_records
-from src.matching.export import verify_submission_dataset
-from src.matching.inputs import compute_content_sha256
-from src.matching.labelling import validate_labels
-from src.matching.splitting import load_selection
+from scripts.adjudicate_v3 import adjudicate_publication
+from scripts.run_m3_export_v3 import build_review_predictions, validate_prediction_coverage, verify_package
 
 
-class M3ExportV3ValidationTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.repo = Path(__file__).resolve().parents[1]
-        cls.locked_dir = cls.repo / 'data-M3/handoff/khang-20261120/locked'
-        cls.corpus_dir = cls.repo / 'data-M3/workspace/m3-khanh-handoff-20261119/corpus'
-        cls.inventory_file = cls.repo / 'data-M3/workspace/m3-khanh-handoff-20261119/common_inventory.csv'
-        cls.staging_dir = cls.repo / 'data-M3/runs/staging_hf'
-        cls.handoff_dir = cls.repo / 'data-M3/handoff/khanh-20261121'
-        cls.export_dir = cls.repo / 'data-M3/runs/m3-export-v3'
-
-    def test_staging_manifest_status_ready(self):
-        manifest_path = self.staging_dir / 'staging_manifest.json'
-        self.assertTrue(manifest_path.is_file())
-        manifest = json.loads(manifest_path.read_text('utf-8'))
-
-        acceptance = manifest.get('acceptance', {})
-        self.assertEqual(acceptance.get('status'), 'READY')
-        self.assertTrue(acceptance.get('final_acceptance'))
-        self.assertEqual(acceptance.get('blockers'), [])
-        self.assertTrue(acceptance.get('schema_valid'))
-        self.assertTrue(acceptance.get('foreign_keys_valid'))
-        self.assertTrue(acceptance.get('predictions_coverage_valid'))
-        self.assertTrue(acceptance.get('corpus_scope_complete'))
-        self.assertTrue(acceptance.get('quota_valid'))
-
-        self.assertEqual(manifest['snapshot_id'], '30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1')
-        self.assertEqual(manifest['selection_hash'], 'e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a')
-        self.assertEqual(manifest['inventory_sha256'], '95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075')
-
-    def test_verify_submission_dataset_passes_directly(self):
-        acceptance = verify_submission_dataset(
-            self.staging_dir / 'data',
-            selection=load_selection(self.locked_dir)[0],
-            manual_entries=load_selection(self.locked_dir)[1],
-            labels_path=self.export_dir / 'labels.jsonl',
-            allow_pilot=False,
-            expected_corpus_scope=20000,
-            inventory_manifest=json.loads((self.staging_dir / 'staging_manifest.json').read_text('utf-8')),
-            inventory_path=self.inventory_file,
-            allow_missing_source_tables=False,
-            source_manifest=json.loads((self.corpus_dir / 'manifest.json').read_text('utf-8')),
-            source_snapshot_dir=self.corpus_dir,
-        )
-        self.assertEqual(acceptance['status'], 'READY')
-        self.assertTrue(acceptance['final_acceptance'])
-        self.assertEqual(acceptance['blockers'], [])
-
-    def test_automatic_v3_manifest_and_zero_pending(self):
-        v3_manifest_path = self.handoff_dir / 'automatic-v3-final-manifest.json'
-        self.assertTrue(v3_manifest_path.is_file())
-        m = json.loads(v3_manifest_path.read_text('utf-8'))
-        self.assertEqual(m['rule_version'], 'khanh-cascade-m3-v3')
-        self.assertEqual(m['version_name'], 'v3')
-        self.assertEqual(m['pending_count'], 0)
-        self.assertEqual(m['heldout_pending_count'], 0)
-        self.assertEqual(m['status'], 'READY')
-        self.assertEqual(m['approval_status'], 'FROZEN')
-        self.assertEqual(sum(m['entry_counts'].values()), 90000)
-
-        # Check zip archive
-        v3_zip_path = self.handoff_dir / 'automatic-v3-final.zip'
-        self.assertTrue(v3_zip_path.is_file())
-        with ZipFile(v3_zip_path) as z:
-            labels = [json.loads(line) for line in z.read('automatic_labels.jsonl').decode('utf-8').splitlines() if line.strip()]
-        self.assertEqual(len(labels), 90000)
-        status_counts = {l['status'] for l in labels}
-        self.assertNotIn('PENDING', status_counts)
-
-    def test_specific_citation_cases(self):
-        v3_zip_path = self.handoff_dir / 'automatic-v3-final.zip'
-        with ZipFile(v3_zip_path) as z:
-            labels = [json.loads(line) for line in z.read('automatic_labels.jsonl').decode('utf-8').splitlines() if line.strip()]
-        label_map = {(l['arxiv_id'], l['citation_key']): l for l in labels}
-
-        # 1. 2606.16361 / RW25 -> MATCH 2504.20931
-        rw25 = label_map[('2606.16361', 'RW25')]
-        self.assertEqual(rw25['status'], 'MATCH')
-        self.assertEqual(rw25['groundtruth_arxiv_id'], '2504.20931')
-
-        # 2. 2602.00056 / llama3modelcard -> NO_MATCH, ai@meta author
-        llama = label_map[('2602.00056', 'llama3modelcard')]
-        self.assertEqual(llama['status'], 'NO_MATCH')
-        self.assertIsNone(llama['groundtruth_arxiv_id'])
-
-        # 3. 2606.16216 / AAP04 -> NO_MATCH (title recovered)
-        aap04 = label_map[('2606.16216', 'AAP04')]
-        self.assertEqual(aap04['status'], 'NO_MATCH')
-        self.assertIsNone(aap04['groundtruth_arxiv_id'])
-
-        # 4. 2606.16304 / ref-24 -> MATCH 2012.04221 (authors recovered)
-        ref24 = label_map[('2606.16304', 'ref-24')]
-        self.assertEqual(ref24['status'], 'MATCH')
-        self.assertEqual(ref24['groundtruth_arxiv_id'], '2012.04221')
-
-        # 5. 2606.16942 / GomezLeon2024anomalousfloquet -> NO_MATCH (authors recovered)
-        gomez = label_map[('2606.16942', 'GomezLeon2024anomalousfloquet')]
-        self.assertEqual(gomez['status'], 'NO_MATCH')
-        self.assertIsNone(gomez['groundtruth_arxiv_id'])
-
-        # 6. 2606.18112 / astranavworld -> MATCH 2512.21714
-        astra = label_map[('2606.18112', 'astranavworld')]
-        self.assertEqual(astra['status'], 'MATCH')
-        self.assertEqual(astra['groundtruth_arxiv_id'], '2512.21714')
-
-        # 7. 2602.02612 / Sou17 -> MATCH 1610.06873
-        sou = label_map[('2602.02612', 'Sou17')]
-        self.assertEqual(sou['status'], 'MATCH')
-        self.assertEqual(sou['groundtruth_arxiv_id'], '1610.06873')
-
-    def test_frozen_v1_non_pending_labels_preserved(self):
-        v1_zip_path = self.handoff_dir / 'frozen-v1/automatic-v1.zip'
-        v3_zip_path = self.handoff_dir / 'automatic-v3-final.zip'
-        with ZipFile(v1_zip_path) as z1:
-            v1_labels = [json.loads(line) for line in z1.read('automatic_labels.jsonl').decode('utf-8').splitlines() if line.strip()]
-        with ZipFile(v3_zip_path) as z3:
-            v3_labels = [json.loads(line) for line in z3.read('automatic_labels.jsonl').decode('utf-8').splitlines() if line.strip()]
-
-        v3_map = {(l['arxiv_id'], l['citation_key']): l for l in v3_labels}
-        # Check that iconic frozen labels remain untouched
-        peccei = v3_map[('2606.17176', 'Peccei:2006as')]
-        self.assertEqual(peccei['status'], 'MATCH')
-        self.assertEqual(peccei['groundtruth_arxiv_id'], 'hep-ph/0607268')
-
-        boyd = v3_map[('2606.16717', 'boyd2004convex')]
-        self.assertEqual(boyd['status'], 'NO_MATCH')
-        self.assertIsNone(boyd['groundtruth_arxiv_id'])
-
-        goodfellow = v3_map[('2606.16212', 'goodfellow2020generative')]
-        self.assertEqual(goodfellow['status'], 'NO_MATCH')
-        self.assertIsNone(goodfellow['groundtruth_arxiv_id'])
+PID = '2606.10001'
 
 
-if __name__ == '__main__':
-    unittest.main()
+def entry(key='cite', **changes):
+    return dict(arxiv_id=PID, citation_key=key, entry_type='article', title='Matching with independent features',
+                authors=['Ada Lovelace'], year=2026, doi=None, journal=None, url=None) | changes
+
+
+def reference(identifier, title, author):
+    return dict(arxiv_id=PID, ref_arxiv_id=identifier, ref_title=title, ref_authors=[author],
+                ref_submission_date='2025-02-12', ref_s2_id=None)
+
+
+def old_label(rule, key='cite'):
+    return dict(arxiv_id=PID, citation_key=key, status='NO_MATCH', groundtruth_arxiv_id=None,
+                label_source='automatic', annotator='historical-v3', reviewer=None,
+                rule_version='khanh-cascade-m3-v3', evidence=json.dumps({'rule': rule}))
+
+
+def adjudicate(row, refs, rule, reviews=None, readiness='READY'):
+    return adjudicate_publication(PID, [row], refs, {(PID, 'cite'): old_label(rule)}, reviews or {}, {}, readiness)
+
+
+def test_outside_id_does_not_exclude_plausible_in_pool_candidate():
+    row = entry(url='https://arxiv.org/abs/2502.00999', doi='10.1000/example')
+    candidate = reference('2502.00001', row['title'], row['authors'][0])
+    labels, checks = adjudicate(row, [candidate], 'cited_id_outside_pool')
+
+    assert labels[0]['status'] == 'PENDING'
+    assert labels[0]['groundtruth_arxiv_id'] is None
+    assert checks[0]['doi'] == row['doi']
+    assert checks[0]['cited_arxiv_ids'] == ['2502.00999']
+    assert checks[0]['top_candidates'][0]['ref_arxiv_id'] == '2502.00001'
+    assert checks[0]['top_candidates'][0]['title_jaccard'] == 1.0
+    assert checks[0]['top_candidates'][0]['shared_author_keys']
+
+
+@pytest.mark.parametrize('metadata_missing', [True, False])
+def test_fallback_stays_pending_even_if_no_candidate_passes_rule(metadata_missing):
+    row = entry(title=None, authors=[]) if metadata_missing else entry()
+    refs = [reference('2502.00001', 'Quantum optical methods', 'Grace Hopper')]
+    labels, checks = adjudicate(row, refs, 'unresolved_citation_no_candidate_in_pool')
+    assert labels[0]['status'] == checks[0]['status'] == 'PENDING'
+    assert checks[0]['candidate_count'] == 1
+
+
+def test_disputed_label_can_use_explicit_in_pool_review_evidence():
+    row = entry(url='https://arxiv.org/abs/2502.00999')
+    refs = [reference('2502.00001', row['title'], row['authors'][0])]
+    reviews = {(PID, 'cite'): dict(status='MATCH', groundtruth_arxiv_id='2502.00001',
+                                    evidence='Citation context and publisher DOI confirm the candidate.', reviewer='Reviewer')}
+    labels, checks = adjudicate(row, refs, 'cited_id_outside_pool', reviews)
+    assert labels[0]['groundtruth_arxiv_id'] == checks[0]['groundtruth_arxiv_id'] == '2502.00001'
+    assert labels[0]['reviewer'] == 'Reviewer'
+
+
+def test_unverified_pool_cannot_be_used_for_review():
+    with pytest.raises(ValueError, match='Unverified candidate pool'):
+        adjudicate(entry(), [], 'unresolved_citation_no_candidate_in_pool', readiness='MISSING_M1')
+
+
+def test_predictions_only_cover_labels_and_truth_cannot_change_ranking():
+    row = entry()
+    refs = [reference('2502.00001', row['title'], row['authors'][0]),
+            reference('2502.00002', 'Quantum optical methods', 'Grace Hopper')]
+    labels = [dict(old_label('audit'), status='MATCH', groundtruth_arxiv_id='2502.00002')]
+    partitions = {PID: 'train'}
+    entries = [row, entry('unlabeled')]
+    predictions = build_review_predictions(entries, refs, labels, partitions)
+
+    assert len(predictions) == 1 and predictions[0]['citation_key'] == 'cite'
+    assert predictions[0]['cand_1'] == '2502.00001'
+    assert predictions[0]['groundtruth_arxiv_id'] == '2502.00002'
+    changed = [dict(labels[0], groundtruth_arxiv_id='2502.00001')]
+    assert build_review_predictions(entries, refs, changed, partitions) == [
+        dict(predictions[0], groundtruth_arxiv_id='2502.00001')
+    ]
+
+
+@pytest.mark.parametrize('mode, counts', [('extra', '0 missing; 1 without labels'), ('replace', '1 missing; 1 without labels')])
+def test_coverage_rejects_unlabeled_predictions_even_at_equal_row_count(mode, counts):
+    labels = [old_label('audit')]
+    prediction = dict(arxiv_id=PID, citation_key='cite', partition='train', groundtruth_arxiv_id=None)
+    extra = dict(prediction, citation_key='unlabeled')
+    rows = [prediction, extra] if mode == 'extra' else [extra]
+    with pytest.raises(ValueError, match=counts):
+        validate_prediction_coverage(rows, labels, {PID: 'train'})
+
+
+def test_real_package_when_supplied():
+    path = os.environ.get('M3_V3_REVIEW_PACKAGE')
+    if not path:
+        pytest.skip('Set M3_V3_REVIEW_PACKAGE to the built review package')
+    manifest = verify_package(Path(path))
+    assert manifest['status'] == 'REVIEW_REQUIRED'
+    assert not manifest['final_acceptance']
+    assert manifest['label_rows'] == manifest['tables']['predictions']['rows'] == 90400
+    assert sum(manifest['disputed_groups']['cited_id_outside_pool'].values()) == 2984
+    assert sum(manifest['disputed_groups']['unresolved_citation_no_candidate_in_pool'].values()) == 4204

@@ -1,533 +1,436 @@
 {
-  "contract_version": "m3-contract-1.0",
-  "created_at": "2026-11-23T11:33:59.484379+00:00",
-  "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
-  "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
+  "artifacts": {
+    "automatic-v3-review-manifest.json": {
+      "bytes": 605,
+      "sha256": "4e6ea58e3b02bf3c9f869fcadd4a4b4160e3d71f60f3dc32f411bda245602d50"
+    },
+    "automatic-v3-review.zip": {
+      "bytes": 2394008,
+      "sha256": "14c407f268c58bba7d63e75926646f9807f315380942841613e28f2e7a9759c5"
+    },
+    "automatic_labels.jsonl": {
+      "bytes": 54786227,
+      "sha256": "1d9023020d1dbab859e2e21ef71e3cfe615d4a587b2f9554d0b8eca8253d9182"
+    },
+    "combined_labels.jsonl": {
+      "bytes": 54938259,
+      "sha256": "1e47a71e58265ec5e90bfac2d7100a8d16bcfeeff2eb901c4e4a21ebe6b0a0cc"
+    },
+    "common_inventory.csv": {
+      "bytes": 8151254,
+      "sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075"
+    },
+    "disputed_case_review.jsonl": {
+      "bytes": 16578863,
+      "sha256": "2554968a733b51be82b27fb0fd6293d6f6f13f05959c3d5a1f0ca2ca9aac4130"
+    },
+    "locked_selection/manual_entries.csv": {
+      "bytes": 11748,
+      "sha256": "1d11b07429c38b09ff420684226cdf8ce5c08b7ebdd5aee9e593817c6440888f"
+    },
+    "locked_selection/publications.csv": {
+      "bytes": 108935,
+      "sha256": "98577fae9c7fd285234b626173cbaedcce5898ff2267bbb9ba2df0717b70cfa7"
+    },
+    "locked_selection/selection_manifest.json": {
+      "bytes": 891,
+      "sha256": "7c10b13a0fb0b1538560b8835810cacdab4623bd9a95717264a3a021f795abd6"
+    },
+    "m2_overlays/2606-16216.jsonl": {
+      "bytes": 12413,
+      "sha256": "3fccc6da436226c368eefd101105ed35291c46693e46696ada973816ee4a53c4"
+    },
+    "m2_overlays/2606-16304.jsonl": {
+      "bytes": 15118,
+      "sha256": "cfbcb18db3fc3d9824403f041f6d29674c90fe03a238e3b14e59f9da4c6a4fe1"
+    },
+    "m2_overlays/2606-16942.jsonl": {
+      "bytes": 22047,
+      "sha256": "2b0c49556bdd6596c923c71497e424d2f918fe91bf47536b9f3ea8beca252304"
+    },
+    "review_inputs/automatic-v3-final-manifest.json": {
+      "bytes": 1272,
+      "sha256": "c95c30270c24b7dd291170f2fc3486b907958bb952dc9698013147fe62f700fd"
+    },
+    "review_inputs/automatic-v3-final.zip": {
+      "bytes": 2020888,
+      "sha256": "62bc57f630a60d544ec975c591ffc9bb4f391c33da5676d1133f23a1d3df219e"
+    },
+    "review_inputs/citation_trace.jsonl": {
+      "bytes": 3770795,
+      "sha256": "3582a57e081a8b6559dd3a0bb59d924060fe172ed94743cd2a1451948f9f891a"
+    },
+    "review_inputs/historical_reviews.jsonl": {
+      "bytes": 32515,
+      "sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370"
+    },
+    "review_inputs/source_reviews.jsonl": {
+      "bytes": 4378,
+      "sha256": "c4ca97cc849c6cccd8ce0a7eafe162e926138fd5c5c6f5edb07f28419c79ecff"
+    },
+    "source_manifest.json": {
+      "bytes": 690326,
+      "sha256": "1b815cb683682030c83c3fa90a7b9f2c8f52937d1b922490fc51a2637f0133ed"
+    }
+  },
+  "automatic_status": {
+    "MATCH": 34815,
+    "NO_MATCH": 30623,
+    "PENDING": 24562
+  },
+  "disputed_groups": {
+    "cited_id_outside_pool": {
+      "PENDING": 2984
+    },
+    "unresolved_citation_no_candidate_in_pool": {
+      "MATCH": 2,
+      "PENDING": 4202
+    }
+  },
+  "final_acceptance": false,
+  "label_rows": 90400,
+  "m2_overlay_rows": 164,
+  "prediction_scope": "combined_label_keys",
+  "published_archive": "automatic-v3-final.zip",
+  "ranking": "m3-feature-baseline",
   "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
-  "labels_sha256": "01d566932486d560d37f9e4fb42021975e947e53a9742ab60561b6574eadc99e",
-  "predictions_sha256": "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e",
+  "source_snapshot": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+  "status": "REVIEW_REQUIRED",
   "tables": {
-    "papers": {
-      "shards": 12,
-      "rows": 20000,
-      "files": [
-        {
-          "file": "Danh-acc01.parquet",
-          "rows": 1667,
-          "sha256": "253615f27ccdd9d004172b7cbe45301c25ede1e048770f606a5efea5924d118c"
-        },
-        {
-          "file": "Danh-acc02.parquet",
-          "rows": 1667,
-          "sha256": "fe8b4ad07fea3bfe149c934393a105288f682951a15b0f2531c7111cdbb3de5e"
-        },
-        {
-          "file": "Danh-acc03.parquet",
-          "rows": 1666,
-          "sha256": "e85f5460dcb6e3f667208807b15b26450d3dee3a4ad524d95d2300f35327d27b"
-        },
-        {
-          "file": "Khang-acc01.parquet",
-          "rows": 1667,
-          "sha256": "6532e68de7226ac49ddb7c2e40b8896dda473d96c833991b5c4c8648ec586172"
-        },
-        {
-          "file": "Khang-acc02.parquet",
-          "rows": 1667,
-          "sha256": "df52fb3cfed91df397f31b8ae73e674154df9d4eb82473b157df2a84a53e3bcc"
-        },
-        {
-          "file": "Khang-acc03.parquet",
-          "rows": 1666,
-          "sha256": "8a6a7454400c6b30876c3e181997707c3688e83ae9e9a28820949d6b51f1f499"
-        },
-        {
-          "file": "Khanh-acc01.parquet",
-          "rows": 1667,
-          "sha256": "094ae56880bc22f3a77415d29f2d2259fccbf2c2ff2afbf22f0fcd41f6a7a7e9"
-        },
-        {
-          "file": "Khanh-acc02.parquet",
-          "rows": 1667,
-          "sha256": "02f1726918f18b03ac89f1bd63e1461d27c69547cebf6e73e1161e39e62c543b"
-        },
-        {
-          "file": "Khanh-acc03.parquet",
-          "rows": 1666,
-          "sha256": "2652f69f9d24a4dd024f31ffa2dfc898179bd2b342afe2ff6ae5b55a03f11b7b"
-        },
-        {
-          "file": "Nguyen-acc01.parquet",
-          "rows": 1667,
-          "sha256": "442fe420f5454c2040814100cc0578356c2d945212229949f4c9d0d78f07ee4e"
-        },
-        {
-          "file": "Nguyen-acc02.parquet",
-          "rows": 1667,
-          "sha256": "9a3a497c8c8fdbad790057172bdafc79aa5c104e72d8ac192d6da98dafe9b469"
-        },
-        {
-          "file": "Nguyen-acc03.parquet",
-          "rows": 1666,
-          "sha256": "2fec1f5f357c13a4856873cf9cfc86ffc1e73b50ad288e91699896f64e3b7949"
-        }
-      ]
-    },
-    "references": {
-      "shards": 12,
-      "rows": 366253,
-      "files": [
-        {
-          "file": "Danh-acc01.parquet",
-          "rows": 28330,
-          "sha256": "63ddaf9ed9b8c0616df87d8b4bdd171279a74cca9ede76d3eccdfe72e52e307e"
-        },
-        {
-          "file": "Danh-acc02.parquet",
-          "rows": 27732,
-          "sha256": "3a12801234225f7e9bcffaa607cee7d9f7ea5117febb43abf0cd861608e4ab43"
-        },
-        {
-          "file": "Danh-acc03.parquet",
-          "rows": 29778,
-          "sha256": "3fd32020c215bb5ae282a0f7a099860faf919e859055d0d32a629beec20a21c9"
-        },
-        {
-          "file": "Khang-acc01.parquet",
-          "rows": 27621,
-          "sha256": "f96ea5c7f5e4dd80a857481ff1a3c49f13e223e87211519aa44c586502842c6f"
-        },
-        {
-          "file": "Khang-acc02.parquet",
-          "rows": 26075,
-          "sha256": "442174ed030e59cabf7d7ef7541ad2a9c93e1ec6746d4b754de6e717262e2a5a"
-        },
-        {
-          "file": "Khang-acc03.parquet",
-          "rows": 25696,
-          "sha256": "d76942543b8f2f6fc477f95a15735ec33a97ca6c8337727c164466ff0671621f"
-        },
-        {
-          "file": "Khanh-acc01.parquet",
-          "rows": 34060,
-          "sha256": "e1a0d0d35c36bbe7a9c9bd2153170c027426bdfe7aa80ca6ebf5e447ced970d0"
-        },
-        {
-          "file": "Khanh-acc02.parquet",
-          "rows": 31938,
-          "sha256": "ecb2eb7e60c3e69a44b5bd41ca80a05a6fd1147b0ffbaad1729ced91a9518161"
-        },
-        {
-          "file": "Khanh-acc03.parquet",
-          "rows": 30894,
-          "sha256": "df0088296d3b4db2ca3e7a0bf7004647a96efc1bd2c91928c952e42eac2c1c51"
-        },
-        {
-          "file": "Nguyen-acc01.parquet",
-          "rows": 33507,
-          "sha256": "704992e1bd607e16850c4e2e1ea893f4c5ae576fbbbf2fe4d3621fa6941198a6"
-        },
-        {
-          "file": "Nguyen-acc02.parquet",
-          "rows": 36627,
-          "sha256": "f230d8069dc5d99799731dd855ff3ab4a6fa007377e30578868099aba079b8c3"
-        },
-        {
-          "file": "Nguyen-acc03.parquet",
-          "rows": 33995,
-          "sha256": "6c552a4b6b1bc7839726c3aa4331bea99a1f0a4cc12c5efea23bd37841e5a203"
-        }
-      ]
-    },
-    "elements": {
-      "shards": 12,
-      "rows": 8900012,
-      "files": [
-        {
-          "file": "Danh-acc01.parquet",
-          "rows": 742362,
-          "sha256": "3e7249f0773fe09a7cd87164b5d80c74e3a9fe2065af9e7a9c66452d0a89f5ec"
-        },
-        {
-          "file": "Danh-acc02.parquet",
-          "rows": 718081,
-          "sha256": "e01633a5e04a8dc33992e6297db6f0aafca810736d772df1d33791bd48521a8e"
-        },
-        {
-          "file": "Danh-acc03.parquet",
-          "rows": 724143,
-          "sha256": "2301481f3a8152c39b55a3e1adc82c4a44d27be18c4f1659067e73df08f7a327"
-        },
-        {
-          "file": "Khang-acc01.parquet",
-          "rows": 790821,
-          "sha256": "6a9458befd6e5c9e1ea11700a5ce7f0b6c6f7553db3517935e2815f0889a2973"
-        },
-        {
-          "file": "Khang-acc02.parquet",
-          "rows": 788303,
-          "sha256": "837c8993dc220cd089f0c81adcb03818e6f363daa5692c21439e2abc29fa1612"
-        },
-        {
-          "file": "Khang-acc03.parquet",
-          "rows": 814670,
-          "sha256": "f1f4d4eaeb42884c1004aa6cb3e9fa8acef9ad846cbfde2b0e63d17b57477d67"
-        },
-        {
-          "file": "Khanh-acc01.parquet",
-          "rows": 732268,
-          "sha256": "cc055f415e70de811ace39121a3fc83cccf720e0690cddf708eea0e34941bb8c"
-        },
-        {
-          "file": "Khanh-acc02.parquet",
-          "rows": 698953,
-          "sha256": "59d6d9152af7d29cb692b2c75c724345ba01932a50ee7870ebee0c87c3c0ed01"
-        },
-        {
-          "file": "Khanh-acc03.parquet",
-          "rows": 668695,
-          "sha256": "30f0b9757b0a1c4a3e3f8746eb5c1b472ea39f5de27dffae2e1f3ec6ba5a6bd9"
-        },
-        {
-          "file": "Nguyen-acc01.parquet",
-          "rows": 737244,
-          "sha256": "e57da3c702943c72dfe0ed66502708cbb0f904142cddf33a4f32afce90177e5f"
-        },
-        {
-          "file": "Nguyen-acc02.parquet",
-          "rows": 738609,
-          "sha256": "c35950b6c97c1c4dbfd9e87943ecbbc6a65504fb239d252ea6f7724be72390b9"
-        },
-        {
-          "file": "Nguyen-acc03.parquet",
-          "rows": 745863,
-          "sha256": "c8e7877951c65fdd57e5ff3566d432348e4dc79ff7d6ea5480ceba027d69cf73"
-        }
-      ]
-    },
-    "hierarchy": {
-      "shards": 12,
-      "rows": 11531959,
-      "files": [
-        {
-          "file": "Danh-acc01.parquet",
-          "rows": 923144,
-          "sha256": "90038ae051f44f7d3a3f772592635b4a39f5091badedfac3d1ef947056ad1ce8"
-        },
-        {
-          "file": "Danh-acc02.parquet",
-          "rows": 902465,
-          "sha256": "5b6cc7be5ba0df708f817ce20047c7b08cc711bf2fbaa962328c81289cc3e7b9"
-        },
-        {
-          "file": "Danh-acc03.parquet",
-          "rows": 906479,
-          "sha256": "12bf1c3899c621480ad8126c9dd208c653142511732e786e0c7eebec33e2ddd5"
-        },
-        {
-          "file": "Khang-acc01.parquet",
-          "rows": 921175,
-          "sha256": "a3712611ce89bb8eafa85edbe7f5a808caffc67e158c95c89711f819a3528305"
-        },
-        {
-          "file": "Khang-acc02.parquet",
-          "rows": 912299,
-          "sha256": "fc1b0fa947e020ede2a0aac65fdfb99eeb63b45c4456677be5b775aa46be3c3e"
-        },
-        {
-          "file": "Khang-acc03.parquet",
-          "rows": 927663,
-          "sha256": "a18c1557bc9ec93f9f67a28da7b141ed78ee2cc0a94d6c767a61ded59482d62b"
-        },
-        {
-          "file": "Khanh-acc01.parquet",
-          "rows": 1030196,
-          "sha256": "f214ab7b0980685ae8696871c5d1cfbd9e8a4b5d2b0f2329139da88bf5d1e73d"
-        },
-        {
-          "file": "Khanh-acc02.parquet",
-          "rows": 948908,
-          "sha256": "4bf82d805a3ddedcd803516690bd10220119f48d54d629b2185505cd541caea5"
-        },
-        {
-          "file": "Khanh-acc03.parquet",
-          "rows": 914880,
-          "sha256": "cdb807cc9e3ba2107656927647672bb670f5e9c6ede868d17a3aa83d5ae617b3"
-        },
-        {
-          "file": "Nguyen-acc01.parquet",
-          "rows": 1034068,
-          "sha256": "727cbfb8a212ab2356c1bf8ae766ad7768b3984146873a7814912d4ff21dc74e"
-        },
-        {
-          "file": "Nguyen-acc02.parquet",
-          "rows": 1060164,
-          "sha256": "79cd8c8b0046fc2b74d03db605329a822554cf907442f33fdf414f556c0d216a"
-        },
-        {
-          "file": "Nguyen-acc03.parquet",
-          "rows": 1050518,
-          "sha256": "a12ec8dac361407bc0095b2d7d80be8769e727e1f96e13d1f9ca87ab8e65f30d"
-        }
-      ]
-    },
     "bibtex": {
-      "shards": 12,
-      "rows": 812721,
-      "files": [
-        {
-          "file": "Danh-acc01.parquet",
+      "files": {
+        "data/bibtex/Danh-acc01.parquet": {
+          "bytes": 8515190,
           "rows": 66810,
-          "sha256": "cab19638f19d67c4c69e4ac50787442ccc94adc44a6463c8d9f6bb8f515974f2"
+          "sha256": "0f15843ad97ebb33921dcc5cf3ba2faea6fca1e568404159e664ca7db5f179a5"
         },
-        {
-          "file": "Danh-acc02.parquet",
+        "data/bibtex/Danh-acc02.parquet": {
+          "bytes": 8479480,
           "rows": 63328,
           "sha256": "8d415889b8f47564ec5af89ead5a5745a5fb5ecec23ea50306e31cf55f298996"
         },
-        {
-          "file": "Danh-acc03.parquet",
+        "data/bibtex/Danh-acc03.parquet": {
+          "bytes": 8757543,
           "rows": 67696,
           "sha256": "95f09d75921e4f0950eaa932640a666fbb71c1b0b31b038cf45c7f4dc4e4e616"
         },
-        {
-          "file": "Khang-acc01.parquet",
+        "data/bibtex/Khang-acc01.parquet": {
+          "bytes": 8974140,
           "rows": 67346,
           "sha256": "c152384c8f58270c59a5f48e2a6a880177b94be42b4c6fa5d81ed0240098d1a1"
         },
-        {
-          "file": "Khang-acc02.parquet",
+        "data/bibtex/Khang-acc02.parquet": {
+          "bytes": 8054885,
           "rows": 61569,
           "sha256": "7d3779bda82bd3009abae67b1f575147cb141a15f19e28cebff9f2dc5a2c40a0"
         },
-        {
-          "file": "Khang-acc03.parquet",
+        "data/bibtex/Khang-acc03.parquet": {
+          "bytes": 7463247,
           "rows": 60327,
           "sha256": "24da51758940915450742afea38c64e207be32d8378de2d72f5a3aa80fa57060"
         },
-        {
-          "file": "Khanh-acc01.parquet",
+        "data/bibtex/Khanh-acc01.parquet": {
+          "bytes": 9347322,
           "rows": 73316,
           "sha256": "62d8ef7f4c788c34cf687d2fe8030ae711b1581917c785e6232b921b0055d025"
         },
-        {
-          "file": "Khanh-acc02.parquet",
+        "data/bibtex/Khanh-acc02.parquet": {
+          "bytes": 9501486,
           "rows": 72897,
           "sha256": "7c9e8a20ded5087324ac3e49131ed32021bd9c73f62016e3db233fc3ac7ff3d2"
         },
-        {
-          "file": "Khanh-acc03.parquet",
+        "data/bibtex/Khanh-acc03.parquet": {
+          "bytes": 8841283,
           "rows": 67931,
           "sha256": "1c58659ea981b669f4448144cb9a18ca90d4c5be9f0c107ef3b700767c7b9654"
         },
-        {
-          "file": "Nguyen-acc01.parquet",
+        "data/bibtex/Nguyen-acc01.parquet": {
+          "bytes": 8798080,
           "rows": 69163,
           "sha256": "c9954fac3e85e74107b036b73939b8dd711c057d91a0d5d156eaf139c718bc96"
         },
-        {
-          "file": "Nguyen-acc02.parquet",
+        "data/bibtex/Nguyen-acc02.parquet": {
+          "bytes": 9472353,
           "rows": 73348,
           "sha256": "e9293a69b39fb6b4b7cecf9b2758ed4e46323fe7048cecd3e598bffb636b38c6"
         },
-        {
-          "file": "Nguyen-acc03.parquet",
+        "data/bibtex/Nguyen-acc03.parquet": {
+          "bytes": 8760132,
           "rows": 68990,
           "sha256": "ff640dcb0635dff1f7642ead2b62a29d1d7b27a07fe65bf21b2fcce520469f3b"
         }
-      ]
+      },
+      "rows": 812721
+    },
+    "elements": {
+      "files": {
+        "data/elements/Danh-acc01.parquet": {
+          "bytes": 73450917,
+          "rows": 742362,
+          "sha256": "3e7249f0773fe09a7cd87164b5d80c74e3a9fe2065af9e7a9c66452d0a89f5ec"
+        },
+        "data/elements/Danh-acc02.parquet": {
+          "bytes": 72997340,
+          "rows": 718081,
+          "sha256": "e01633a5e04a8dc33992e6297db6f0aafca810736d772df1d33791bd48521a8e"
+        },
+        "data/elements/Danh-acc03.parquet": {
+          "bytes": 73640108,
+          "rows": 724143,
+          "sha256": "2301481f3a8152c39b55a3e1adc82c4a44d27be18c4f1659067e73df08f7a327"
+        },
+        "data/elements/Khang-acc01.parquet": {
+          "bytes": 79132059,
+          "rows": 790821,
+          "sha256": "6a9458befd6e5c9e1ea11700a5ce7f0b6c6f7553db3517935e2815f0889a2973"
+        },
+        "data/elements/Khang-acc02.parquet": {
+          "bytes": 76745845,
+          "rows": 788303,
+          "sha256": "837c8993dc220cd089f0c81adcb03818e6f363daa5692c21439e2abc29fa1612"
+        },
+        "data/elements/Khang-acc03.parquet": {
+          "bytes": 76476965,
+          "rows": 814670,
+          "sha256": "f1f4d4eaeb42884c1004aa6cb3e9fa8acef9ad846cbfde2b0e63d17b57477d67"
+        },
+        "data/elements/Khanh-acc01.parquet": {
+          "bytes": 73594381,
+          "rows": 732268,
+          "sha256": "cc055f415e70de811ace39121a3fc83cccf720e0690cddf708eea0e34941bb8c"
+        },
+        "data/elements/Khanh-acc02.parquet": {
+          "bytes": 70801031,
+          "rows": 698953,
+          "sha256": "59d6d9152af7d29cb692b2c75c724345ba01932a50ee7870ebee0c87c3c0ed01"
+        },
+        "data/elements/Khanh-acc03.parquet": {
+          "bytes": 67984085,
+          "rows": 668695,
+          "sha256": "30f0b9757b0a1c4a3e3f8746eb5c1b472ea39f5de27dffae2e1f3ec6ba5a6bd9"
+        },
+        "data/elements/Nguyen-acc01.parquet": {
+          "bytes": 73604953,
+          "rows": 737244,
+          "sha256": "e57da3c702943c72dfe0ed66502708cbb0f904142cddf33a4f32afce90177e5f"
+        },
+        "data/elements/Nguyen-acc02.parquet": {
+          "bytes": 74867386,
+          "rows": 738609,
+          "sha256": "c35950b6c97c1c4dbfd9e87943ecbbc6a65504fb239d252ea6f7724be72390b9"
+        },
+        "data/elements/Nguyen-acc03.parquet": {
+          "bytes": 74117987,
+          "rows": 745863,
+          "sha256": "c8e7877951c65fdd57e5ff3566d432348e4dc79ff7d6ea5480ceba027d69cf73"
+        }
+      },
+      "rows": 8900012
+    },
+    "hierarchy": {
+      "files": {
+        "data/hierarchy/Danh-acc01.parquet": {
+          "bytes": 21921834,
+          "rows": 923144,
+          "sha256": "90038ae051f44f7d3a3f772592635b4a39f5091badedfac3d1ef947056ad1ce8"
+        },
+        "data/hierarchy/Danh-acc02.parquet": {
+          "bytes": 21217507,
+          "rows": 902465,
+          "sha256": "5b6cc7be5ba0df708f817ce20047c7b08cc711bf2fbaa962328c81289cc3e7b9"
+        },
+        "data/hierarchy/Danh-acc03.parquet": {
+          "bytes": 21295502,
+          "rows": 906479,
+          "sha256": "12bf1c3899c621480ad8126c9dd208c653142511732e786e0c7eebec33e2ddd5"
+        },
+        "data/hierarchy/Khang-acc01.parquet": {
+          "bytes": 22301401,
+          "rows": 921175,
+          "sha256": "a3712611ce89bb8eafa85edbe7f5a808caffc67e158c95c89711f819a3528305"
+        },
+        "data/hierarchy/Khang-acc02.parquet": {
+          "bytes": 22321460,
+          "rows": 912299,
+          "sha256": "fc1b0fa947e020ede2a0aac65fdfb99eeb63b45c4456677be5b775aa46be3c3e"
+        },
+        "data/hierarchy/Khang-acc03.parquet": {
+          "bytes": 22474565,
+          "rows": 927663,
+          "sha256": "a18c1557bc9ec93f9f67a28da7b141ed78ee2cc0a94d6c767a61ded59482d62b"
+        },
+        "data/hierarchy/Khanh-acc01.parquet": {
+          "bytes": 23371253,
+          "rows": 1030196,
+          "sha256": "f214ab7b0980685ae8696871c5d1cfbd9e8a4b5d2b0f2329139da88bf5d1e73d"
+        },
+        "data/hierarchy/Khanh-acc02.parquet": {
+          "bytes": 21533796,
+          "rows": 948908,
+          "sha256": "4bf82d805a3ddedcd803516690bd10220119f48d54d629b2185505cd541caea5"
+        },
+        "data/hierarchy/Khanh-acc03.parquet": {
+          "bytes": 20743669,
+          "rows": 914880,
+          "sha256": "cdb807cc9e3ba2107656927647672bb670f5e9c6ede868d17a3aa83d5ae617b3"
+        },
+        "data/hierarchy/Nguyen-acc01.parquet": {
+          "bytes": 23874445,
+          "rows": 1034068,
+          "sha256": "727cbfb8a212ab2356c1bf8ae766ad7768b3984146873a7814912d4ff21dc74e"
+        },
+        "data/hierarchy/Nguyen-acc02.parquet": {
+          "bytes": 24030323,
+          "rows": 1060164,
+          "sha256": "79cd8c8b0046fc2b74d03db605329a822554cf907442f33fdf414f556c0d216a"
+        },
+        "data/hierarchy/Nguyen-acc03.parquet": {
+          "bytes": 24137626,
+          "rows": 1050518,
+          "sha256": "a12ec8dac361407bc0095b2d7d80be8769e727e1f96e13d1f9ca87ab8e65f30d"
+        }
+      },
+      "rows": 11531959
+    },
+    "papers": {
+      "files": {
+        "data/papers/Danh-acc01.parquet": {
+          "bytes": 235463,
+          "rows": 1667,
+          "sha256": "253615f27ccdd9d004172b7cbe45301c25ede1e048770f606a5efea5924d118c"
+        },
+        "data/papers/Danh-acc02.parquet": {
+          "bytes": 237243,
+          "rows": 1667,
+          "sha256": "fe8b4ad07fea3bfe149c934393a105288f682951a15b0f2531c7111cdbb3de5e"
+        },
+        "data/papers/Danh-acc03.parquet": {
+          "bytes": 225558,
+          "rows": 1666,
+          "sha256": "e85f5460dcb6e3f667208807b15b26450d3dee3a4ad524d95d2300f35327d27b"
+        },
+        "data/papers/Khang-acc01.parquet": {
+          "bytes": 271867,
+          "rows": 1667,
+          "sha256": "6532e68de7226ac49ddb7c2e40b8896dda473d96c833991b5c4c8648ec586172"
+        },
+        "data/papers/Khang-acc02.parquet": {
+          "bytes": 238507,
+          "rows": 1667,
+          "sha256": "df52fb3cfed91df397f31b8ae73e674154df9d4eb82473b157df2a84a53e3bcc"
+        },
+        "data/papers/Khang-acc03.parquet": {
+          "bytes": 212801,
+          "rows": 1666,
+          "sha256": "8a6a7454400c6b30876c3e181997707c3688e83ae9e9a28820949d6b51f1f499"
+        },
+        "data/papers/Khanh-acc01.parquet": {
+          "bytes": 246897,
+          "rows": 1667,
+          "sha256": "094ae56880bc22f3a77415d29f2d2259fccbf2c2ff2afbf22f0fcd41f6a7a7e9"
+        },
+        "data/papers/Khanh-acc02.parquet": {
+          "bytes": 245967,
+          "rows": 1667,
+          "sha256": "02f1726918f18b03ac89f1bd63e1461d27c69547cebf6e73e1161e39e62c543b"
+        },
+        "data/papers/Khanh-acc03.parquet": {
+          "bytes": 242852,
+          "rows": 1666,
+          "sha256": "2652f69f9d24a4dd024f31ffa2dfc898179bd2b342afe2ff6ae5b55a03f11b7b"
+        },
+        "data/papers/Nguyen-acc01.parquet": {
+          "bytes": 227988,
+          "rows": 1667,
+          "sha256": "442fe420f5454c2040814100cc0578356c2d945212229949f4c9d0d78f07ee4e"
+        },
+        "data/papers/Nguyen-acc02.parquet": {
+          "bytes": 232576,
+          "rows": 1667,
+          "sha256": "9a3a497c8c8fdbad790057172bdafc79aa5c104e72d8ac192d6da98dafe9b469"
+        },
+        "data/papers/Nguyen-acc03.parquet": {
+          "bytes": 251387,
+          "rows": 1666,
+          "sha256": "2fec1f5f357c13a4856873cf9cfc86ffc1e73b50ad288e91699896f64e3b7949"
+        }
+      },
+      "rows": 20000
     },
     "predictions": {
-      "shards": 1,
-      "rows": 91073,
-      "files": [
-        {
-          "file": "part-00000.parquet",
-          "rows": 91073,
-          "sha256": "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e"
+      "files": {
+        "data/predictions/part-00000.parquet": {
+          "bytes": 3152634,
+          "rows": 90400,
+          "sha256": "82115ac16f2b5de22bd163c5357433f591f3afffadae96eecd35295da86dc60f"
         }
-      ]
-    }
-  },
-  "metadata": {
-    "title": "arXiv Milestone 3 Reference Matching Dataset (v3)",
-    "description": "Production 6-table dataset from Milestone 1-3 with 0 PENDING citations.",
-    "dataset_mode": "production",
-    "license": "cc-by-4.0"
-  },
-  "provenance": {
-    "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
-    "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
-    "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
-    "labels_sha256": "01d566932486d560d37f9e4fb42021975e947e53a9742ab60561b6574eadc99e",
-    "predictions_sha256": "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e",
-    "tables": {
-      "papers": [
-        "253615f27ccdd9d004172b7cbe45301c25ede1e048770f606a5efea5924d118c",
-        "fe8b4ad07fea3bfe149c934393a105288f682951a15b0f2531c7111cdbb3de5e",
-        "e85f5460dcb6e3f667208807b15b26450d3dee3a4ad524d95d2300f35327d27b",
-        "6532e68de7226ac49ddb7c2e40b8896dda473d96c833991b5c4c8648ec586172",
-        "df52fb3cfed91df397f31b8ae73e674154df9d4eb82473b157df2a84a53e3bcc",
-        "8a6a7454400c6b30876c3e181997707c3688e83ae9e9a28820949d6b51f1f499",
-        "094ae56880bc22f3a77415d29f2d2259fccbf2c2ff2afbf22f0fcd41f6a7a7e9",
-        "02f1726918f18b03ac89f1bd63e1461d27c69547cebf6e73e1161e39e62c543b",
-        "2652f69f9d24a4dd024f31ffa2dfc898179bd2b342afe2ff6ae5b55a03f11b7b",
-        "442fe420f5454c2040814100cc0578356c2d945212229949f4c9d0d78f07ee4e",
-        "9a3a497c8c8fdbad790057172bdafc79aa5c104e72d8ac192d6da98dafe9b469",
-        "2fec1f5f357c13a4856873cf9cfc86ffc1e73b50ad288e91699896f64e3b7949"
-      ],
-      "references": [
-        "63ddaf9ed9b8c0616df87d8b4bdd171279a74cca9ede76d3eccdfe72e52e307e",
-        "3a12801234225f7e9bcffaa607cee7d9f7ea5117febb43abf0cd861608e4ab43",
-        "3fd32020c215bb5ae282a0f7a099860faf919e859055d0d32a629beec20a21c9",
-        "f96ea5c7f5e4dd80a857481ff1a3c49f13e223e87211519aa44c586502842c6f",
-        "442174ed030e59cabf7d7ef7541ad2a9c93e1ec6746d4b754de6e717262e2a5a",
-        "d76942543b8f2f6fc477f95a15735ec33a97ca6c8337727c164466ff0671621f",
-        "e1a0d0d35c36bbe7a9c9bd2153170c027426bdfe7aa80ca6ebf5e447ced970d0",
-        "ecb2eb7e60c3e69a44b5bd41ca80a05a6fd1147b0ffbaad1729ced91a9518161",
-        "df0088296d3b4db2ca3e7a0bf7004647a96efc1bd2c91928c952e42eac2c1c51",
-        "704992e1bd607e16850c4e2e1ea893f4c5ae576fbbbf2fe4d3621fa6941198a6",
-        "f230d8069dc5d99799731dd855ff3ab4a6fa007377e30578868099aba079b8c3",
-        "6c552a4b6b1bc7839726c3aa4331bea99a1f0a4cc12c5efea23bd37841e5a203"
-      ],
-      "elements": [
-        "3e7249f0773fe09a7cd87164b5d80c74e3a9fe2065af9e7a9c66452d0a89f5ec",
-        "e01633a5e04a8dc33992e6297db6f0aafca810736d772df1d33791bd48521a8e",
-        "2301481f3a8152c39b55a3e1adc82c4a44d27be18c4f1659067e73df08f7a327",
-        "6a9458befd6e5c9e1ea11700a5ce7f0b6c6f7553db3517935e2815f0889a2973",
-        "837c8993dc220cd089f0c81adcb03818e6f363daa5692c21439e2abc29fa1612",
-        "f1f4d4eaeb42884c1004aa6cb3e9fa8acef9ad846cbfde2b0e63d17b57477d67",
-        "cc055f415e70de811ace39121a3fc83cccf720e0690cddf708eea0e34941bb8c",
-        "59d6d9152af7d29cb692b2c75c724345ba01932a50ee7870ebee0c87c3c0ed01",
-        "30f0b9757b0a1c4a3e3f8746eb5c1b472ea39f5de27dffae2e1f3ec6ba5a6bd9",
-        "e57da3c702943c72dfe0ed66502708cbb0f904142cddf33a4f32afce90177e5f",
-        "c35950b6c97c1c4dbfd9e87943ecbbc6a65504fb239d252ea6f7724be72390b9",
-        "c8e7877951c65fdd57e5ff3566d432348e4dc79ff7d6ea5480ceba027d69cf73"
-      ],
-      "hierarchy": [
-        "90038ae051f44f7d3a3f772592635b4a39f5091badedfac3d1ef947056ad1ce8",
-        "5b6cc7be5ba0df708f817ce20047c7b08cc711bf2fbaa962328c81289cc3e7b9",
-        "12bf1c3899c621480ad8126c9dd208c653142511732e786e0c7eebec33e2ddd5",
-        "a3712611ce89bb8eafa85edbe7f5a808caffc67e158c95c89711f819a3528305",
-        "fc1b0fa947e020ede2a0aac65fdfb99eeb63b45c4456677be5b775aa46be3c3e",
-        "a18c1557bc9ec93f9f67a28da7b141ed78ee2cc0a94d6c767a61ded59482d62b",
-        "f214ab7b0980685ae8696871c5d1cfbd9e8a4b5d2b0f2329139da88bf5d1e73d",
-        "4bf82d805a3ddedcd803516690bd10220119f48d54d629b2185505cd541caea5",
-        "cdb807cc9e3ba2107656927647672bb670f5e9c6ede868d17a3aa83d5ae617b3",
-        "727cbfb8a212ab2356c1bf8ae766ad7768b3984146873a7814912d4ff21dc74e",
-        "79cd8c8b0046fc2b74d03db605329a822554cf907442f33fdf414f556c0d216a",
-        "a12ec8dac361407bc0095b2d7d80be8769e727e1f96e13d1f9ca87ab8e65f30d"
-      ],
-      "bibtex": [
-        "cab19638f19d67c4c69e4ac50787442ccc94adc44a6463c8d9f6bb8f515974f2",
-        "8d415889b8f47564ec5af89ead5a5745a5fb5ecec23ea50306e31cf55f298996",
-        "95f09d75921e4f0950eaa932640a666fbb71c1b0b31b038cf45c7f4dc4e4e616",
-        "c152384c8f58270c59a5f48e2a6a880177b94be42b4c6fa5d81ed0240098d1a1",
-        "7d3779bda82bd3009abae67b1f575147cb141a15f19e28cebff9f2dc5a2c40a0",
-        "24da51758940915450742afea38c64e207be32d8378de2d72f5a3aa80fa57060",
-        "62d8ef7f4c788c34cf687d2fe8030ae711b1581917c785e6232b921b0055d025",
-        "7c9e8a20ded5087324ac3e49131ed32021bd9c73f62016e3db233fc3ac7ff3d2",
-        "1c58659ea981b669f4448144cb9a18ca90d4c5be9f0c107ef3b700767c7b9654",
-        "c9954fac3e85e74107b036b73939b8dd711c057d91a0d5d156eaf139c718bc96",
-        "e9293a69b39fb6b4b7cecf9b2758ed4e46323fe7048cecd3e598bffb636b38c6",
-        "ff640dcb0635dff1f7642ead2b62a29d1d7b27a07fe65bf21b2fcce520469f3b"
-      ],
-      "predictions": [
-        "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e"
-      ]
-    }
-  },
-  "acceptance": {
-    "pilot_preview": false,
-    "schema_valid": true,
-    "foreign_keys_valid": true,
-    "predictions_coverage_valid": true,
-    "corpus_scope_complete": true,
-    "quota_valid": true,
-    "final_acceptance": true,
-    "status": "READY",
-    "blockers": [],
-    "provenance": {
-      "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
-      "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
-      "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
-      "labels_sha256": "01d566932486d560d37f9e4fb42021975e947e53a9742ab60561b6574eadc99e",
-      "predictions_sha256": "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e",
-      "tables": {
-        "papers": [
-          "253615f27ccdd9d004172b7cbe45301c25ede1e048770f606a5efea5924d118c",
-          "fe8b4ad07fea3bfe149c934393a105288f682951a15b0f2531c7111cdbb3de5e",
-          "e85f5460dcb6e3f667208807b15b26450d3dee3a4ad524d95d2300f35327d27b",
-          "6532e68de7226ac49ddb7c2e40b8896dda473d96c833991b5c4c8648ec586172",
-          "df52fb3cfed91df397f31b8ae73e674154df9d4eb82473b157df2a84a53e3bcc",
-          "8a6a7454400c6b30876c3e181997707c3688e83ae9e9a28820949d6b51f1f499",
-          "094ae56880bc22f3a77415d29f2d2259fccbf2c2ff2afbf22f0fcd41f6a7a7e9",
-          "02f1726918f18b03ac89f1bd63e1461d27c69547cebf6e73e1161e39e62c543b",
-          "2652f69f9d24a4dd024f31ffa2dfc898179bd2b342afe2ff6ae5b55a03f11b7b",
-          "442fe420f5454c2040814100cc0578356c2d945212229949f4c9d0d78f07ee4e",
-          "9a3a497c8c8fdbad790057172bdafc79aa5c104e72d8ac192d6da98dafe9b469",
-          "2fec1f5f357c13a4856873cf9cfc86ffc1e73b50ad288e91699896f64e3b7949"
-        ],
-        "references": [
-          "63ddaf9ed9b8c0616df87d8b4bdd171279a74cca9ede76d3eccdfe72e52e307e",
-          "3a12801234225f7e9bcffaa607cee7d9f7ea5117febb43abf0cd861608e4ab43",
-          "3fd32020c215bb5ae282a0f7a099860faf919e859055d0d32a629beec20a21c9",
-          "f96ea5c7f5e4dd80a857481ff1a3c49f13e223e87211519aa44c586502842c6f",
-          "442174ed030e59cabf7d7ef7541ad2a9c93e1ec6746d4b754de6e717262e2a5a",
-          "d76942543b8f2f6fc477f95a15735ec33a97ca6c8337727c164466ff0671621f",
-          "e1a0d0d35c36bbe7a9c9bd2153170c027426bdfe7aa80ca6ebf5e447ced970d0",
-          "ecb2eb7e60c3e69a44b5bd41ca80a05a6fd1147b0ffbaad1729ced91a9518161",
-          "df0088296d3b4db2ca3e7a0bf7004647a96efc1bd2c91928c952e42eac2c1c51",
-          "704992e1bd607e16850c4e2e1ea893f4c5ae576fbbbf2fe4d3621fa6941198a6",
-          "f230d8069dc5d99799731dd855ff3ab4a6fa007377e30578868099aba079b8c3",
-          "6c552a4b6b1bc7839726c3aa4331bea99a1f0a4cc12c5efea23bd37841e5a203"
-        ],
-        "elements": [
-          "3e7249f0773fe09a7cd87164b5d80c74e3a9fe2065af9e7a9c66452d0a89f5ec",
-          "e01633a5e04a8dc33992e6297db6f0aafca810736d772df1d33791bd48521a8e",
-          "2301481f3a8152c39b55a3e1adc82c4a44d27be18c4f1659067e73df08f7a327",
-          "6a9458befd6e5c9e1ea11700a5ce7f0b6c6f7553db3517935e2815f0889a2973",
-          "837c8993dc220cd089f0c81adcb03818e6f363daa5692c21439e2abc29fa1612",
-          "f1f4d4eaeb42884c1004aa6cb3e9fa8acef9ad846cbfde2b0e63d17b57477d67",
-          "cc055f415e70de811ace39121a3fc83cccf720e0690cddf708eea0e34941bb8c",
-          "59d6d9152af7d29cb692b2c75c724345ba01932a50ee7870ebee0c87c3c0ed01",
-          "30f0b9757b0a1c4a3e3f8746eb5c1b472ea39f5de27dffae2e1f3ec6ba5a6bd9",
-          "e57da3c702943c72dfe0ed66502708cbb0f904142cddf33a4f32afce90177e5f",
-          "c35950b6c97c1c4dbfd9e87943ecbbc6a65504fb239d252ea6f7724be72390b9",
-          "c8e7877951c65fdd57e5ff3566d432348e4dc79ff7d6ea5480ceba027d69cf73"
-        ],
-        "hierarchy": [
-          "90038ae051f44f7d3a3f772592635b4a39f5091badedfac3d1ef947056ad1ce8",
-          "5b6cc7be5ba0df708f817ce20047c7b08cc711bf2fbaa962328c81289cc3e7b9",
-          "12bf1c3899c621480ad8126c9dd208c653142511732e786e0c7eebec33e2ddd5",
-          "a3712611ce89bb8eafa85edbe7f5a808caffc67e158c95c89711f819a3528305",
-          "fc1b0fa947e020ede2a0aac65fdfb99eeb63b45c4456677be5b775aa46be3c3e",
-          "a18c1557bc9ec93f9f67a28da7b141ed78ee2cc0a94d6c767a61ded59482d62b",
-          "f214ab7b0980685ae8696871c5d1cfbd9e8a4b5d2b0f2329139da88bf5d1e73d",
-          "4bf82d805a3ddedcd803516690bd10220119f48d54d629b2185505cd541caea5",
-          "cdb807cc9e3ba2107656927647672bb670f5e9c6ede868d17a3aa83d5ae617b3",
-          "727cbfb8a212ab2356c1bf8ae766ad7768b3984146873a7814912d4ff21dc74e",
-          "79cd8c8b0046fc2b74d03db605329a822554cf907442f33fdf414f556c0d216a",
-          "a12ec8dac361407bc0095b2d7d80be8769e727e1f96e13d1f9ca87ab8e65f30d"
-        ],
-        "bibtex": [
-          "cab19638f19d67c4c69e4ac50787442ccc94adc44a6463c8d9f6bb8f515974f2",
-          "8d415889b8f47564ec5af89ead5a5745a5fb5ecec23ea50306e31cf55f298996",
-          "95f09d75921e4f0950eaa932640a666fbb71c1b0b31b038cf45c7f4dc4e4e616",
-          "c152384c8f58270c59a5f48e2a6a880177b94be42b4c6fa5d81ed0240098d1a1",
-          "7d3779bda82bd3009abae67b1f575147cb141a15f19e28cebff9f2dc5a2c40a0",
-          "24da51758940915450742afea38c64e207be32d8378de2d72f5a3aa80fa57060",
-          "62d8ef7f4c788c34cf687d2fe8030ae711b1581917c785e6232b921b0055d025",
-          "7c9e8a20ded5087324ac3e49131ed32021bd9c73f62016e3db233fc3ac7ff3d2",
-          "1c58659ea981b669f4448144cb9a18ca90d4c5be9f0c107ef3b700767c7b9654",
-          "c9954fac3e85e74107b036b73939b8dd711c057d91a0d5d156eaf139c718bc96",
-          "e9293a69b39fb6b4b7cecf9b2758ed4e46323fe7048cecd3e598bffb636b38c6",
-          "ff640dcb0635dff1f7642ead2b62a29d1d7b27a07fe65bf21b2fcce520469f3b"
-        ],
-        "predictions": [
-          "e4ef374e58e23dfee152c5c619f634ef64e866c958be55065e7d9676dc04f55e"
-        ]
-      }
+      },
+      "rows": 90400
+    },
+    "references": {
+      "files": {
+        "data/references/Danh-acc01.parquet": {
+          "bytes": 4605450,
+          "rows": 28330,
+          "sha256": "63ddaf9ed9b8c0616df87d8b4bdd171279a74cca9ede76d3eccdfe72e52e307e"
+        },
+        "data/references/Danh-acc02.parquet": {
+          "bytes": 4663837,
+          "rows": 27732,
+          "sha256": "3a12801234225f7e9bcffaa607cee7d9f7ea5117febb43abf0cd861608e4ab43"
+        },
+        "data/references/Danh-acc03.parquet": {
+          "bytes": 4789088,
+          "rows": 29778,
+          "sha256": "3fd32020c215bb5ae282a0f7a099860faf919e859055d0d32a629beec20a21c9"
+        },
+        "data/references/Khang-acc01.parquet": {
+          "bytes": 4454596,
+          "rows": 27621,
+          "sha256": "f96ea5c7f5e4dd80a857481ff1a3c49f13e223e87211519aa44c586502842c6f"
+        },
+        "data/references/Khang-acc02.parquet": {
+          "bytes": 4155158,
+          "rows": 26075,
+          "sha256": "442174ed030e59cabf7d7ef7541ad2a9c93e1ec6746d4b754de6e717262e2a5a"
+        },
+        "data/references/Khang-acc03.parquet": {
+          "bytes": 3975706,
+          "rows": 25696,
+          "sha256": "d76942543b8f2f6fc477f95a15735ec33a97ca6c8337727c164466ff0671621f"
+        },
+        "data/references/Khanh-acc01.parquet": {
+          "bytes": 5640281,
+          "rows": 34060,
+          "sha256": "e1a0d0d35c36bbe7a9c9bd2153170c027426bdfe7aa80ca6ebf5e447ced970d0"
+        },
+        "data/references/Khanh-acc02.parquet": {
+          "bytes": 5323905,
+          "rows": 31938,
+          "sha256": "ecb2eb7e60c3e69a44b5bd41ca80a05a6fd1147b0ffbaad1729ced91a9518161"
+        },
+        "data/references/Khanh-acc03.parquet": {
+          "bytes": 5262704,
+          "rows": 30894,
+          "sha256": "df0088296d3b4db2ca3e7a0bf7004647a96efc1bd2c91928c952e42eac2c1c51"
+        },
+        "data/references/Nguyen-acc01.parquet": {
+          "bytes": 5233968,
+          "rows": 33507,
+          "sha256": "704992e1bd607e16850c4e2e1ea893f4c5ae576fbbbf2fe4d3621fa6941198a6"
+        },
+        "data/references/Nguyen-acc02.parquet": {
+          "bytes": 5912811,
+          "rows": 36627,
+          "sha256": "f230d8069dc5d99799731dd855ff3ab4a6fa007377e30578868099aba079b8c3"
+        },
+        "data/references/Nguyen-acc03.parquet": {
+          "bytes": 5456486,
+          "rows": 33995,
+          "sha256": "6c552a4b6b1bc7839726c3aa4331bea99a1f0a4cc12c5efea23bd37841e5a203"
+        }
+      },
+      "rows": 366253
     }
   }
 }

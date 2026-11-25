@@ -39,12 +39,12 @@
   },
   "pending_count": 0,
   "heldout_pending_count": 0,
-  "approval_status": "FROZEN",
-  "status": "READY",
+  "approval_status": "REVIEW_REQUIRED",
+  "status": "REVIEW_REQUIRED",
   "files_sha256": {
     "automatic-v3-final.zip": "62bc57f630a60d544ec975c591ffc9bb4f391c33da5676d1133f23a1d3df219e",
     "automatic_labels.jsonl": "45a6b47eaaa9274e715aa252797c805227281c1c9992f9a8a08c4705f48bcc36",
-    "heldout_diagnostics.jsonl": "fed877db21c97de5a7435dff1fcb26d610c701fa76d6fc1375bb0a33075ffea7",
-    "manifest.json": "671e34ddf5840fb5c3a84554b57c452333b198d95311d6a140883c4fefd32b56"
-  }
+    "heldout_diagnostics.jsonl": "fed877db21c97de5a7435dff1fcb26d610c701fa76d6fc1375bb0a33075ffea7"
+  },
+  "scope": "historical_output_before_review"
 }
