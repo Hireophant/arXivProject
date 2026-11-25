@@ -15,7 +15,7 @@ from scripts.adjudicate_v3 import DISPUTED_RULES, adjudicate_publication, summar
 from scripts.prepare_m3_train_rule_review import write_json
 from scripts.review_m3_v3_train import _index, _key, _load_overlays, _load_published, _read_jsonl
 from src.matching.cleaning import clean_entry, clean_reference
-from src.matching.contracts import parquet_schema, validate_records
+from src.matching.contracts import normalize_arxiv_id, parquet_schema, validate_records
 from src.matching.evaluation import rank_candidates
 from src.matching.export import check_parquet_schema, export_predictions
 from src.matching.features import build_features
@@ -74,8 +74,27 @@ def _file_info(path):
     return dict(sha256=compute_content_sha256(path), bytes=path.stat().st_size)
 
 
-def _copy_source_tables(corpus, manifest, output, overlays):
+def _reference_key(row):
+    return row['arxiv_id'], row['ref_arxiv_id']
+
+
+def _correct_references(references, corrections):
+    originals = {_reference_key(row): row for row in references}
+    changes = {}
+    for row in corrections:
+        key = _reference_key(row)
+        original = originals.get(key)
+        if (key in changes or original is None or row['expected_ref_title'] != original['ref_title']
+                or normalize_arxiv_id(row['source_url']) != key[1]):
+            raise ValueError(f'Reference correction does not match archived row or source: {key!r}')
+        changes[key] = dict(original, ref_title=row['ref_title'], ref_authors=row['ref_authors'])
+    validate_records('references', list(changes.values()))
+    return changes
+
+
+def _copy_source_tables(corpus, manifest, output, overlays, reference_patches):
     updated = set()
+    updates_by_table = {'bibtex': (_key, overlays), 'references': (_reference_key, reference_patches)}
     for source in manifest['files']:
         table = source['table']
         if table not in SOURCE_TABLES:
@@ -89,21 +108,26 @@ def _copy_source_tables(corpus, manifest, output, overlays):
         if (compute_content_sha256(path) != source['sha256']
                 or parquet.metadata.num_rows != source['rows']):
             raise ValueError(f'Corpus shard differs from pinned manifest: {path}')
-        if table == 'bibtex' and overlays:
-            pids = {key[0] for key in overlays}
+        if table in updates_by_table and updates_by_table[table][1]:
+            get_key, patches = updates_by_table[table]
+            pids = {key[0] for key in patches}
             ids = parquet.read(columns=['arxiv_id']).column('arxiv_id').unique().to_pylist()
             if pids.intersection(ids):
                 rows = parquet.read().to_pylist()
-                for i, row in enumerate(rows):
-                    key = _key(row)
-                    if key in overlays:
-                        rows[i] = overlays[key]
-                        updated.add(key)
-                pq.write_table(pa.Table.from_pylist(rows, schema=parquet_schema(table)), output_path)
-                continue
+                changed = {_key_value for row in rows if (_key_value := get_key(row)) in patches}
+                if changed:
+                    if table == 'references':
+                        origin = output / 'review_inputs' / 'original_reference_shards' / path.name
+                        origin.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(path, origin)
+                    replacements = [patches.get(get_key(row), row) for row in rows]
+                    pq.write_table(pa.Table.from_pylist(replacements, schema=parquet_schema(table)), output_path)
+                    updated.update((table, key) for key in changed)
+                    continue
         shutil.copyfile(path, output_path)
-    if updated != overlays.keys():
-        raise ValueError('Staged BibTeX does not contain every M2 overlay key')
+    expected = {(table, key) for table, (_, patches) in updates_by_table.items() for key in patches}
+    if updated != expected:
+        raise ValueError('Staged tables do not contain every requested source correction')
 
 
 def _table_inventory(root):
@@ -168,12 +192,21 @@ def build_package(args):
     if published.keys() != {key for key in entries if key[0] in automatic}:
         raise ValueError('Published automatic labels differ from locked registry')
     references = _read_table(corpus, manifest, 'references', filter_pids=set(partitions))
+    corrections = []
+    if args.reference_corrections:
+        corrections = [json.loads(line) for line in args.reference_corrections.read_text('utf-8').splitlines() if line]
+    if any(partitions.get(row['arxiv_id']) != 'train' for row in corrections):
+        raise ValueError('Source corrections in a train review must refer to train publications')
+    reference_patches = _correct_references(references, corrections)
+    references = [reference_patches.get(_reference_key(row), row) for row in references]
     pools, by_pub = defaultdict(list), defaultdict(list)
     for row in references:
         pools[row['arxiv_id']].append(row)
     for key in sorted(entries):
         by_pub[key[0]].append(entries[key])
     reviews = _read_jsonl(args.historical_reviews)
+    if args.archive_reviews:
+        reviews.update(_read_jsonl(args.archive_reviews))
     reviews.update(_read_jsonl(args.source_reviews))
     trace = _read_jsonl(args.trace)
     train = {key for key in published if partitions[key[0]] == 'train'}
@@ -209,10 +242,22 @@ def build_package(args):
         shutil.copyfile(args.source_reviews, inputs / 'source_reviews.jsonl')
         shutil.copyfile(args.historical_reviews, inputs / 'historical_reviews.jsonl')
         shutil.copyfile(args.trace, inputs / 'citation_trace.jsonl')
+        if args.archive_reviews:
+            shutil.copyfile(args.archive_reviews, inputs / 'archive_reviews.jsonl')
+        if args.reference_corrections:
+            shutil.copyfile(args.reference_corrections, inputs / 'reference_corrections.jsonl')
+        for evidence in args.source_evidence:
+            target = inputs / evidence.name
+            if target.exists():
+                raise ValueError(f'Duplicate evidence artifact: {evidence.name}')
+            if evidence.is_dir():
+                shutil.copytree(evidence, target)
+            else:
+                shutil.copyfile(evidence, target)
         (root / 'm2_overlays').mkdir()
         for path in args.m2_bibtex:
             shutil.copyfile(path, root / 'm2_overlays' / f'{path.parent.name}.jsonl')
-        _copy_source_tables(corpus, manifest, root, overlays)
+        _copy_source_tables(corpus, manifest, root, overlays, reference_patches)
         _package_labels(root, labels, selection, manifest['snapshot_id'])
         _write_jsonl(root / 'combined_labels.jsonl', combined)
         _write_jsonl(root / 'disputed_case_review.jsonl', checks)
@@ -227,9 +272,11 @@ def build_package(args):
             ranking='m3-feature-baseline', prediction_scope='combined_label_keys',
             label_rows=len(combined), automatic_status=Counter(row['status'] for row in labels),
             disputed_groups=summarize_disputed(checks), m2_overlay_rows=len(overlays),
+            reference_correction_rows=len(reference_patches),
             tables=_table_inventory(root), artifacts={
                 path.relative_to(root).as_posix(): _file_info(path)
-                for path in sorted(root.rglob('*')) if path.is_file() and path.suffix != '.parquet'
+                for path in sorted(root.rglob('*')) if path.is_file()
+                and not path.relative_to(root).as_posix().startswith('data/')
             },
         ))
         verify_package(root)
@@ -284,14 +331,30 @@ def verify_package(root, *, verify_ranking=False):
     if staged_source.keys() != expected_source.keys():
         raise ValueError('Staged source shard names differ from the original corpus')
     overlay_pids = sorted({key[0] for key in overlays})
+    correction_file = root / 'review_inputs' / 'reference_corrections.jsonl'
+    corrections = [json.loads(line) for line in correction_file.read_text('utf-8').splitlines() if line] if correction_file.exists() else []
+    verified_corrections = set()
     for name, expected in expected_source.items():
         actual = staged_source[name]
         if actual['rows'] != expected['rows']:
             raise ValueError(f'Staged shard row count differs from corpus: {name}')
         if actual['sha256'] != expected['sha256']:
+            if expected['table'] == 'references' and corrections:
+                original = root / 'review_inputs' / 'original_reference_shards' / Path(name).name
+                if compute_content_sha256(original) != expected['sha256']:
+                    raise ValueError(f'Original reference shard hash mismatch: {name}')
+                original_rows = pq.read_table(original).to_pylist()
+                keys = {_reference_key(row) for row in original_rows}
+                patch = _correct_references(original_rows, [row for row in corrections if _reference_key(row) in keys])
+                if not patch or pq.read_table(root / name).to_pylist() != [patch.get(_reference_key(row), row) for row in original_rows]:
+                    raise ValueError(f'Reference shard differs beyond verified corrections: {name}')
+                verified_corrections.update(patch)
+                continue
             if (expected['table'] != 'bibtex' or not overlay_pids or not pq.read_table(
                     root / name, columns=['arxiv_id'], filters=[('arxiv_id', 'in', overlay_pids)]).num_rows):
                 raise ValueError(f'Staged content differs from corpus outside the M2 overlays: {name}')
+    if len(verified_corrections) != len(corrections) or len(corrections) != manifest.get('reference_correction_rows', 0):
+        raise ValueError('Could not verify every reference correction')
     published = _load_published(_safe_file(root / 'review_inputs', manifest['published_archive']),
                                 {row['arxiv_id'] for row in publications if row['pool'] == 'automatic'}, selection)
     disputed = {}
@@ -319,6 +382,30 @@ def verify_package(root, *, verify_ranking=False):
     return manifest
 
 
+def freeze_preflight(root):
+    manifest = verify_package(root)
+    publications, _ = load_selection(root / 'locked_selection')
+    partitions = {row['arxiv_id']: row['partition'] for row in publications if row['pool'] == 'automatic'}
+    expected = {'train': 1990, 'valid': 4, 'test': 4}
+    labels = _read_jsonl(root / 'automatic_labels.jsonl')
+    counts = {part: Counter() for part in expected}
+    blocked_publications = defaultdict(set)
+    if Counter(partitions.values()) != expected or len(labels) != 90000:
+        raise ValueError('Freeze requires the full locked automatic selection and 90,000 citation records')
+    for (pid, _), label in labels.items():
+        part = partitions[pid]
+        counts[part][label['status']] += 1
+        if label['status'] == 'PENDING':
+            blocked_publications[part].add(pid)
+    blockers = {part: dict(pending=counts[part]['PENDING'],
+                           affected_publications=len(blocked_publications[part]))
+                for part in counts if counts[part]['PENDING']}
+    return dict(status='REVIEW_REQUIRED' if blockers else 'AWAITING_APPROVAL',
+                selection_hash=manifest['selection_hash'], source_snapshot=manifest['source_snapshot'],
+                labels_sha256=manifest['artifacts']['automatic_labels.jsonl']['sha256'],
+                by_partition=counts, blockers=blockers)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -326,13 +413,20 @@ def main():
     for name in ('locked', 'source', 'published', 'trace', 'historical_reviews', 'source_reviews', 'output'):
         build.add_argument(name, type=Path)
     build.add_argument('--manual-labels', type=Path, nargs='+', required=True)
+    build.add_argument('--archive-reviews', type=Path)
+    build.add_argument('--reference-corrections', type=Path)
+    build.add_argument('--source-evidence', type=Path, action='append', default=[])
     build.add_argument('--m2-bibtex', type=Path, action='append', default=[])
     verify = commands.add_parser('verify')
     verify.add_argument('output', type=Path)
     verify.add_argument('--verify-ranking', action='store_true')
+    preflight = commands.add_parser('freeze-preflight')
+    preflight.add_argument('output', type=Path)
     args = parser.parse_args()
     if args.command == 'build':
         build_package(args)
+    elif args.command == 'freeze-preflight':
+        print(json.dumps(freeze_preflight(args.output), indent=2))
     else:
         manifest = verify_package(args.output, verify_ranking=args.verify_ranking)
         print(f"Verified {manifest['label_rows']} label/prediction keys and all six tables ({manifest['status']})")

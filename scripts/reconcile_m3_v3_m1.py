@@ -1,0 +1,506 @@
+"""Reconcile pending automatic train citations with the pinned M1 reference archives."""
+import argparse
+from collections import Counter, defaultdict
+from contextlib import ExitStack
+import csv
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+import unicodedata
+from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
+
+import pyarrow.parquet as pq
+
+from scripts.prepare_m3_train_rule_review import write_json
+from scripts.review_m3_v3_train import _index, _key, _load_overlays, _read_jsonl
+from src.matching.cleaning import _author_key, _cited_ids, _text
+from src.matching.contracts import normalize_arxiv_id
+from src.matching.features import _jaccard, _title_parts
+from src.matching.inputs import compute_content_sha256
+from src.matching.splitting import load_selection
+
+DOI = re.compile(r'10\.\d{4,9}/\S+', re.I)
+GENERIC = {'anonymous', 'unknown', 'and others', 'et al', 'collaboration'}
+
+
+def _doi(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    if raw.lower().startswith(('http://', 'https://')):
+        parsed = urlsplit(raw)
+        if parsed.hostname not in {'doi.org', 'dx.doi.org'}:
+            return None
+        raw = unquote(parsed.path.removeprefix('/'))
+    raw = re.sub(r'^doi:\s*', '', raw, flags=re.I)
+    return raw.lower() if DOI.fullmatch(raw) else None
+
+
+def _id(value):
+    if value:
+        try:
+            return normalize_arxiv_id(value)
+        except ValueError:
+            pass
+    return None
+
+
+@lru_cache(maxsize=65536)
+def _title(value):
+    clean = unicodedata.normalize('NFKD', _text(value or ''))
+    return ' '.join(re.findall(r'[^\W_]+', ''.join(c for c in clean if not unicodedata.combining(c)).casefold()))
+
+
+def _authors(values):
+    return _author_keys(tuple(values or ()))
+
+
+@lru_cache(maxsize=65536)
+def _author_keys(values):
+    keys = set()
+    for raw in values:
+        name = _title(raw)
+        if not name or name in GENERIC or 'collaboration' in name.split():
+            continue
+        try:
+            keys.add(_author_key(_text(raw)).rsplit(' ', 1)[0])
+        except ValueError:
+            continue
+    return {_title(key) for key in keys if key}
+
+
+def _record(row, pid, archive_sha):
+    external = row.get('external_ids') or {}
+    doi = _doi(external.get('DOI'))
+    identifiers = {_id(row.get('arxiv_id')), _id(external.get('ArXiv'))}
+    if doi and doi.startswith('10.48550/arxiv.'):
+        identifiers.add(_id(doi.removeprefix('10.48550/arxiv.')))
+    identifiers.discard(None)
+    return dict(source_publication=pid, archive_sha256=archive_sha, arxiv_ids=sorted(identifiers), doi=doi,
+                s2_id=row.get('semantic_scholar_id'), title=row.get('title'), authors=row.get('authors') or [],
+                year=row.get('year'))
+
+
+@lru_cache(maxsize=65536)
+def _name_initials(values):
+    names = set()
+    for raw in values:
+        try:
+            family, initials = _author_key(_text(raw)).rsplit(' ', 1)
+        except ValueError:
+            return frozenset()
+        family, initials = _title(family), _title(initials)
+        if not family or not initials or family in GENERIC:
+            return frozenset()
+        names.add((family, initials[0]))
+    return frozenset(names)
+
+
+def _different_work(work, candidate):
+    """Exclude a candidate only when its independently identified work is distinct on both fields."""
+    title, other = _title(work['title']), _title(candidate['title'])
+    left, right = _authors(work['authors']), _authors(candidate['authors'])
+    if len(title.split()) < 4 or len(other.split()) < 3 or not left or not right:
+        return False
+    tokens, grams = _title_parts(title)
+    other_tokens, other_grams = _title_parts(other)
+    if (_jaccard(tokens, other_tokens) >= .30 or _jaccard(grams, other_grams) >= .30
+            or title in other or other in title):
+        return False
+    if not left & right:
+        return True
+    work_names = _name_initials(tuple(work['authors']))
+    candidate_names = _name_initials(tuple(candidate['authors']))
+    if work_names and candidate_names and not work_names.intersection(candidate_names):
+        return True
+    years = work.get('year'), candidate.get('year')
+    return bool(work['s2_id'] and candidate['s2_id'] and work['doi'] and candidate['doi']
+                and candidate['arxiv_ids'] and work['doi'] != candidate['doi']
+                and not set(work['arxiv_ids']).intersection(candidate['arxiv_ids'])
+                and all(type(year) is int for year in years) and abs(years[0] - years[1]) >= 5)
+
+
+def _find_work(entry, own_records, by_doi, by_title, by_arxiv):
+    title = _title(entry['title'])
+    author_keys = _authors(entry['authors'])
+    doi_values = {_doi(entry['doi']), _doi(entry['url'])} - {None}
+    if len(doi_values) > 1:
+        return None, 'conflicting_citation_dois'
+    cited = set(_cited_ids(entry))
+    doi = next(iter(doi_values), None)
+    if doi:
+        possibilities = by_doi.get(doi, ())
+        method = 'exact_doi'
+    elif cited:
+        possibilities = [r for r in own_records if cited.intersection(r['arxiv_ids'])]
+        method = 'arxiv_id_with_corroboration'
+        if not possibilities and len(cited) == 1:
+            possibilities = by_arxiv.get(next(iter(cited)), ())
+            method = 'corroborated_corpus_arxiv_id'
+    else:
+        possibilities = [r for r in own_records if _title(r['title']) == title]
+        method = 'exact_archived_title_and_author'
+        if not possibilities and title:
+            possibilities = by_title.get(title, ())
+            method = 'exact_corpus_title_and_author'
+    # The same Semantic Scholar record can appear in multiple verified citing publications.
+    records = defaultdict(list)
+    for record in possibilities:
+        if record['s2_id']:
+            records[record['s2_id']].append(record)
+    if not records:
+        return None, 'source_identity_missing'
+    if len(records) != 1:
+        return None, 'source_identity_ambiguous'
+    matching = next(iter(records.values()))
+    work = min(matching, key=lambda r: (r not in own_records, r['source_publication']))
+    recorded_ids = {identifier for record in matching for identifier in record['arxiv_ids']}
+    if len(recorded_ids) > 1:
+        return None, 'source_identity_ambiguous'
+    work = dict(work, arxiv_ids=sorted(recorded_ids))
+    archived_title = _title(work['title'])
+    archived_authors = _authors(work['authors'])
+    if not archived_title or not archived_authors or len(work['arxiv_ids']) > 1:
+        return None, 'incomplete_archived_work'
+    if cited and cited != set(work['arxiv_ids']):
+        return None, 'citation_arxiv_id_conflicts_with_archive'
+    same_title = title == archived_title and len(title.split()) >= 4
+    corroborated = same_title and bool(author_keys & archived_authors)
+    if method != 'exact_doi' and not corroborated:
+        return None, 'citation_text_does_not_corroborate_archive'
+    if method == 'exact_doi':
+        tokens, grams = _title_parts(title)
+        other_tokens, other_grams = _title_parts(archived_title)
+        if (len(tokens) >= 4 and not same_title and _jaccard(tokens, other_tokens) < .5
+                and _jaccard(grams, other_grams) < .5):
+            return None, 'citation_title_conflicts_with_doi_record'
+        if author_keys and not (author_keys & archived_authors):
+            return None, 'citation_authors_conflict_with_doi_record'
+    return work, method
+
+
+def _work_from_registry(entry, official_arxiv, official_dois):
+    cited = set(_cited_ids(entry))
+    doi_values = {_doi(entry['doi']), _doi(entry['url'])} - {None}
+    if len(cited) > 1 or len(doi_values) > 1:
+        return None, None
+    arxiv = official_arxiv.get(next(iter(cited), None))
+    external = official_dois.get(next(iter(doi_values), None))
+    title, names = _title(entry['title']), _authors(entry['authors'])
+    if external:
+        ids = set(external['arxiv_ids'])
+        if len(ids) > 1 or (cited and not (cited == ids or arxiv and _doi(arxiv['doi']) in doi_values)):
+            return None, None
+        official_title = _title(external['title'])
+        if (len(official_title.split()) < 4 or not _authors(external['authors'])
+                or (title and title != official_title)
+                or (names and not names.intersection(_authors(external['authors'])))):
+            return None, None
+        return dict(external, arxiv_ids=sorted(ids | cited)), 'publisher_doi_with_verified_pool_comparison'
+    if (arxiv and title == _title(arxiv['title']) and len(title.split()) >= 4
+            and names.intersection(_authors(arxiv['authors']))
+            and not (doi_values and _doi(arxiv['doi']) not in doi_values)):
+        return arxiv, 'official_arxiv_with_citation_title_and_authors'
+    return None, None
+
+
+def _work_from_tex(entry, confirmation, archive_sha):
+    if (not confirmation or confirmation['reason'] != 'source_confirmed'
+            or confirmation['archive_sha256'] != archive_sha or entry['year'] is None):
+        return None
+    title, people = _title(entry['title']), _authors(entry['authors'])
+    if len(title.split()) < 5 or not people:
+        return None
+    versions = confirmation['versions']
+    if not versions or any(_title(row['title']) != title or _authors(row['authors']) != people
+                           or _doi(row['doi']) != _doi(entry['doi']) for row in versions):
+        return None
+    return dict(title=entry['title'], authors=entry['authors'], s2_id=None,
+                arxiv_ids=_cited_ids(entry), doi=_doi(entry['doi']),
+                archive_sha256=archive_sha, source_publication=entry['arxiv_id'],
+                year=entry['year'], occurrences=[dict(version=row['version'], root=row['root']) for row in versions])
+
+
+def adjudicate(entry, pool, own_records, by_doi, by_title=None, *, by_arxiv=None,
+               tex_confirmation=None, archive_sha=None, official_arxiv=None, official_dois=None,
+               blocked_candidate=None):
+    work, method = _find_work(entry, own_records, by_doi, by_title or {}, by_arxiv or {})
+    if not work:
+        certified, official_method = _work_from_registry(entry, official_arxiv or {}, official_dois or {})
+        if certified:
+            work, method = certified, official_method
+    if not work and method == 'source_identity_missing':
+        work = _work_from_tex(entry, tex_confirmation, archive_sha)
+        if work:
+            method = 'confirmed_tex_citation_and_verified_pool_exclusion'
+    if not work:
+        return None, method
+    pool_by_id = {r['ref_arxiv_id']: r for r in pool}
+    in_pool = sorted(set(work['arxiv_ids']).intersection(pool_by_id))
+    archived_by_id = defaultdict(list)
+    if not in_pool:
+        for record in own_records:
+            for identifier in record['arxiv_ids']:
+                archived_by_id[identifier].append(record)
+    alias_links = []
+    if not work['arxiv_ids'] and work['s2_id']:
+        for identifier, candidate in pool_by_id.items():
+            records = archived_by_id[identifier]
+            if (len(records) == 1 and records[0]['s2_id'] == work['s2_id'] == candidate['ref_s2_id']
+                    and _title(records[0]['title']) == _title(candidate['ref_title']) == _title(work['title'])
+                    and _authors(records[0]['authors']).intersection(_authors(work['authors']))):
+                alias_links.append(identifier)
+        in_pool = sorted(alias_links)
+    if len(in_pool) > 1:
+        return None, 'multiple_registered_ids_in_pool'
+    if in_pool:
+        candidate = pool_by_id[in_pool[0]]
+        candidate_identity = candidate['ref_s2_id'] == work['s2_id'] if work['s2_id'] else (
+            bool(work.get('source_url') and _authors(candidate.get('ref_authors')) & _authors(work['authors'])))
+        if not candidate_identity or _title(candidate['ref_title']) != _title(work['title']):
+            return None, 'archived_identity_and_candidate_metadata_conflict'
+        result = dict(status='MATCH', groundtruth_arxiv_id=in_pool[0])
+    else:
+        for identifier, candidate in pool_by_id.items():
+            records = archived_by_id[identifier]
+            if (len(records) != 1 or records[0]['s2_id'] != candidate['ref_s2_id']
+                    or _title(records[0]['title']) != _title(candidate['ref_title'])):
+                if blocked_candidate is not None:
+                    blocked_candidate.update(identified_work=work, staged_candidate=candidate, archive_records=records)
+                return None, 'candidate_archive_metadata_missing_or_conflicting'
+            rival = records[0]
+            if (rival['s2_id'] == work['s2_id'] or (work['doi'] and rival['doi'] == work['doi'])
+                    or not _different_work(work, rival)):
+                if blocked_candidate is not None:
+                    tokens, grams = _title_parts(_title(work['title']))
+                    other_tokens, other_grams = _title_parts(_title(rival['title']))
+                    blocked_candidate.update(
+                        identified_work=work, candidate=rival, ref_arxiv_id=identifier,
+                        title_token_overlap=_jaccard(tokens, other_tokens), title_trigram_overlap=_jaccard(grams, other_grams),
+                        shared_author_surnames=sorted(_authors(work['authors']).intersection(_authors(rival['authors']))),
+                    )
+                return None, 'alternative_in_pool_not_excluded'
+        result = dict(status='NO_MATCH', groundtruth_arxiv_id=None)
+    result.update(arxiv_id=entry['arxiv_id'], citation_key=entry['citation_key'],
+                  reviewer='OpenAI Codex (M1 archive reconciliation)',
+                  evidence=json.dumps(dict(method=method, identified_work=work, candidate_ids=sorted(pool_by_id),
+                                           archive_links=alias_links,
+                                           criteria='Match by locked arXiv, S2 and title, or exclude each work by title with either distinct authors or separate archived arXiv IDs, DOIs and publication years'),
+                                      ensure_ascii=False, sort_keys=True))
+    return result, method
+
+
+def _archive_path(accounts):
+    accounts = accounts.resolve()
+    if os.name == 'nt':
+        # Archive filenames include the full snapshot digest, exceeding MAX_PATH on Windows.
+        root = str(accounts)
+        if root.startswith(chr(92) * 2):
+            accounts = Path('//?/UNC/' + root[2:])
+        else:
+            accounts = Path('//?/' + root)
+    return accounts
+
+
+def _expand_source_index(archives, exclude, entries, by_doi):
+    wanted_dois = {_doi(row[field]) for row in entries for field in ('doi', 'url')} - {None}
+    wanted_titles = {_title(row['title']) for row in entries if row['title'] and row['authors']
+                     and not any(_doi(row[field]) for field in ('doi', 'url')) and not _cited_ids(row)}
+    wanted_titles = {title for title in wanted_titles if len(title.split()) >= 4}
+    wanted_ids = {identifier for row in entries for identifier in _cited_ids(row)}
+    by_title, by_arxiv = defaultdict(list), defaultdict(list)
+    scanned = 0
+    for archive, digest in archives.values():
+        if archive is None:
+            continue
+        for member in archive.namelist():
+            if not member.endswith('/reference_result.json'):
+                continue
+            pid = _id(member.split('/', 1)[0])
+            if pid is None or pid in exclude:
+                continue
+            raw = json.loads(archive.read(member))
+            if (raw['arxiv_id'] != pid or raw['status'] != 'success' or not raw['pagination_complete']
+                    or len(raw['all_references']) != raw['total_references']):
+                continue
+            scanned += 1
+            for row in raw['all_references']:
+                doi = _doi((row.get('external_ids') or {}).get('DOI'))
+                title = _title(row.get('title')) if wanted_titles else ''
+                external_arxiv = (row.get('external_ids') or {}).get('ArXiv')
+                identifier = _id(external_arxiv or row.get('arxiv_id'))
+                if doi in wanted_dois or title in wanted_titles or identifier in wanted_ids:
+                    record = _record(row, pid, digest)
+                    if doi in wanted_dois:
+                        by_doi[doi].append(record)
+                    if title in wanted_titles:
+                        by_title[title].append(record)
+                    if identifier in wanted_ids:
+                        by_arxiv[identifier].append(record)
+    return by_title, by_arxiv, scanned
+
+
+def _registered_metadata(path):
+    if not path:
+        return {}
+    manifest = json.loads((path.parent / 'manifest.json').read_bytes())
+    if compute_content_sha256(path) != manifest['metadata_sha256']:
+        raise ValueError(f'Metadata hash mismatch for {path}')
+    return json.loads(path.read_bytes())
+
+
+def run(package, accounts, output, *, scan_corpus=False, m2_overlays=(), manual_audit=False,
+        tex_confirmations=None, arxiv_metadata=None, doi_metadata=None):
+    if output.exists():
+        raise FileExistsError(output)
+    accounts = _archive_path(accounts)
+    manifest = json.loads((package / 'staging_manifest.json').read_bytes())
+    inventory_path = package / 'common_inventory.csv'
+    if compute_content_sha256(inventory_path) != manifest['artifacts']['common_inventory.csv']['sha256']:
+        raise ValueError('Inventory hash differs from review package')
+    label_file = 'combined_labels.jsonl' if manual_audit else 'automatic_labels.jsonl'
+    if compute_content_sha256(package / label_file) != manifest['artifacts'][label_file]['sha256']:
+        raise ValueError(f'Review input hash differs for {label_file}')
+    pubs, _ = load_selection(package / 'locked_selection')
+    heldout = {row['arxiv_id'] for row in pubs if row['partition'] != 'train'}
+    pool = 'manual' if manual_audit else 'automatic'
+    train = {row['arxiv_id'] for row in pubs if row['partition'] == 'train' and row['pool'] == pool}
+    statuses = {'MATCH', 'NO_MATCH'} if manual_audit else {'PENDING'}
+    pending = {key: row for key, row in _read_jsonl(package / label_file).items()
+               if key[0] in train and row['status'] in statuses}
+    targets = {pid for pid, _ in pending}
+    with inventory_path.open(encoding='utf-8-sig', newline='') as stream:
+        inventory = {row['arxiv_id']: row for row in csv.DictReader(stream) if row['arxiv_id'] in targets}
+    filters = [('arxiv_id', 'in', sorted(targets))]
+    for table in ('bibtex', 'references'):
+        for name, expected in manifest['tables'][table]['files'].items():
+            if compute_content_sha256(package / name) != expected['sha256']:
+                raise ValueError(f'Review shard hash differs for {name}')
+    all_entries = _index(pq.read_table(package / 'data' / 'bibtex', filters=filters).to_pylist())
+    overlays = _load_overlays(m2_overlays, all_entries)
+    all_entries.update(overlays)
+    entries = {key: row for key, row in all_entries.items() if key in pending}
+    if entries.keys() != pending.keys():
+        raise ValueError('Pending labels differ from citation registry')
+    pools = defaultdict(list)
+    for ref in pq.read_table(package / 'data' / 'references', filters=filters).to_pylist():
+        pools[ref['arxiv_id']].append(ref)
+
+    records_by_pub, by_doi = {}, defaultdict(list)
+    archives = {}
+    blocked = {}
+    with ExitStack() as stack:
+        for pid in sorted(targets):
+            item = inventory[pid]
+            owner, account, snapshot = item['owner'], item['account'], item['m1_snapshot_id']
+            group = owner, account, snapshot
+            if group not in archives:
+                candidates = sorted((accounts / owner / account / 'archives' / snapshot).glob('*.zip'))
+                verified = [p for p in candidates if compute_content_sha256(p) == item['m1_sha256']]
+                archives[group] = (stack.enter_context(ZipFile(verified[0])) if len(verified) == 1 else None,
+                                   item['m1_sha256'])
+            archive, archive_sha = archives[group]
+            if archive is None or archive_sha != item['m1_sha256']:
+                blocked[pid] = 'missing_verified_m1_archive'
+                continue
+            member = f"{pid.replace('.', '-')}/reference_result.json"
+            try:
+                raw = json.loads(archive.read(member))
+            except KeyError:
+                blocked[pid] = 'missing_reference_result'
+                continue
+            if (raw['arxiv_id'] != pid or raw['status'] != 'success' or not raw['pagination_complete']
+                    or len(raw['all_references']) != raw['total_references']
+                    or len(pools[pid]) != int(item['arxiv_reference_candidates'])):
+                blocked[pid] = 'incomplete_archived_reference_result'
+                continue
+            rows = [_record(record, pid, archive_sha) for record in raw['all_references']]
+            records_by_pub[pid] = rows
+            for row in rows:
+                if row['doi']:
+                    by_doi[row['doi']].append(row)
+
+        by_title, by_arxiv, scanned = (_expand_source_index(archives, targets | heldout, entries.values(), by_doi)
+                                       if scan_corpus else ({}, {}, 0))
+
+    confirmations = {}
+    if tex_confirmations:
+        source_manifest = json.loads((tex_confirmations.parent / 'manifest.json').read_bytes())
+        if compute_content_sha256(tex_confirmations) != source_manifest['files_sha256'][tex_confirmations.name]:
+            raise ValueError('TeX confirmation ledger differs from its manifest')
+        confirmations = _read_jsonl(tex_confirmations)
+        if confirmations.keys() - pending.keys():
+            raise ValueError('TeX confirmation keys are outside the selected train citations')
+    official_arxiv = _registered_metadata(arxiv_metadata)
+    official_dois = _registered_metadata(doi_metadata)
+    counts, unresolved, agreement = Counter(), Counter(), Counter()
+    disagreements = []
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as directory:
+        stage = Path(directory) / 'reconciliation'
+        stage.mkdir()
+        with (stage / 'm1_source_reviews.jsonl').open('w', encoding='utf-8', newline='\n') as decisions, (
+            stage / 'remaining.jsonl'
+        ).open('w', encoding='utf-8', newline='\n') as queue:
+            for key, entry in sorted(entries.items()):
+                pid = key[0]
+                candidate_evidence = {}
+                if pid in blocked:
+                    decision, route = None, blocked[pid]
+                else:
+                    decision, route = adjudicate(
+                        entry, pools[pid], records_by_pub[pid], by_doi, by_title,
+                        by_arxiv=by_arxiv, tex_confirmation=confirmations.get(key), archive_sha=inventory[pid]['m1_sha256'],
+                        official_arxiv=official_arxiv, official_dois=official_dois, blocked_candidate=candidate_evidence,
+                    )
+                if decision:
+                    counts[f"{decision['status']} / {route}"] += 1
+                    decisions.write(json.dumps(decision, ensure_ascii=False) + '\n')
+                    if manual_audit:
+                        expected = pending[key]
+                        fields = ('status', 'groundtruth_arxiv_id')
+                        agrees = all(decision[field] == expected[field] for field in fields)
+                        agreement['agreements' if agrees else 'disagreements'] += 1
+                        if not agrees:
+                            disagreements.append(dict(arxiv_id=pid, citation_key=key[1],
+                                                      expected=expected, proposed=decision))
+                else:
+                    unresolved[route] += 1
+                    queue.write(json.dumps(dict(arxiv_id=pid, citation_key=key[1], owner=inventory[pid]['owner'],
+                                                account=inventory[pid]['account'], reason=route,
+                                                title=entry['title'], authors=entry['authors'], doi=entry['doi'],
+                                                url=entry['url'], candidate_evidence=candidate_evidence or None),
+                                           ensure_ascii=False) + '\n')
+        if manual_audit:
+            write_json(stage / 'manual_train_disagreements.json', disagreements)
+        write_json(stage / 'manifest.json', dict(scope=f'{pool} train', status='REVIEW_REQUIRED',
+                   manual_agreement=agreement,
+                   selection_hash=manifest['selection_hash'], source_snapshot=manifest['source_snapshot'],
+                   pending_input=len(pending), decisions=counts, remaining=unresolved, archive_count=len(archives),
+                   verified_archives=sum(archive is not None for archive, _ in archives.values()),
+                   verified_publications=len(records_by_pub), additional_publications_indexed=scanned,
+                   m2_overlay_rows=len(overlays), tex_confirmation_rows=len(confirmations),
+                   official_arxiv_records=len(official_arxiv), official_doi_records=len(official_dois),
+                   files_sha256={path.name: compute_content_sha256(path) for path in stage.iterdir()}))
+        stage.rename(output)
+    print(f'Reconciled {sum(counts.values())} of {len(pending)} {pool} train keys; {sum(unresolved.values())} remain')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('package', 'accounts', 'output'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--scan-corpus', action='store_true')
+    parser.add_argument('--manual-audit', action='store_true')
+    parser.add_argument('--tex-confirmations', type=Path)
+    parser.add_argument('--arxiv-metadata', type=Path)
+    parser.add_argument('--doi-metadata', type=Path)
+    parser.add_argument('--m2-overlays', type=Path, nargs='*', default=[])
+    args = parser.parse_args()
+    run(args.package, args.accounts, args.output, scan_corpus=args.scan_corpus,
+        m2_overlays=args.m2_overlays, manual_audit=args.manual_audit, tex_confirmations=args.tex_confirmations,
+        arxiv_metadata=args.arxiv_metadata, doi_metadata=args.doi_metadata)

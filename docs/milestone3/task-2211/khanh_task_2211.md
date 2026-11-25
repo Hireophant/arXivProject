@@ -2,6 +2,14 @@
 
 Khánh phụ trách chính lỗi M3, gồm cleaning, matcher, runner, audit và chốt nhãn automatic. Nguyên tự rà pool automatic để phát hiện và xử lý lỗi dữ liệu M1/M2, rồi bàn giao bản đã kiểm cho Khánh chạy lại nhãn. Khánh vẫn gửi danh sách lỗi M3 để hai bên đối chiếu theo key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
 
+## Đối chiếu archive M1 và nguồn TeX
+
+Đã xác minh SHA-256 của đủ 12 archive M1 và khôi phục ít nhất một trường ở 484 citation từ TeX gốc. Gói `v3-reconciled-review-handoff` đã qua kiểm chứng sáu bảng và hạ số ca `PENDING` từ 24.562 xuống 18.632. Công cụ thử quy tắc trên tập train và loại các bài valid/test khỏi chỉ mục metadata bổ sung. Trên 240 nhãn tay train đã khóa, lần kiểm gần nhất có 165 ca đủ bằng chứng và cả 165 đều khớp nhãn tay.
+
+Đã đối chiếu `Behnke:2013xla` và `Galli:2011fq` với nguồn chính thức. Hai ứng viên `1306.6329` và `1107.5454` giữ ID trong pool và được sửa title, authors theo arXiv. Cả hai citation có `NO_MATCH` sau khi kiểm những ứng viên còn lại trong pool đã khóa. [Phiếu nhãn theo nguồn](khanh_v3_source_reviews.jsonl) · [Bản sửa metadata M1](khanh_v3_m1_reference_corrections.jsonl) · [Báo cáo ILC](https://linearcollider.org/from-design-to-reality/downloads.html) · [Bài d=4](https://arxiv.org/abs/1105.3311) · [Bài d=5](https://arxiv.org/abs/1107.5454)
+
+Runner lưu nguồn định danh và ứng viên chưa loại được theo từng key. `freeze-preflight` kiểm chứng gói và báo số ca `PENDING` mỗi split. Gói giữ `REVIEW_REQUIRED` khi bất kỳ split nào còn `PENDING`. [Đối chiếu M1](../../../scripts/reconcile_m3_v3_m1.py) · [Phục hồi BibTeX từ TeX](../../../scripts/recover_m3_v3_m2_bibtex.py) · [Runner đóng gói](../../../scripts/run_m3_export_v3.py)
+
 ## Bàn giao v3 để kiểm chứng ngày 25/11/2026
 
 Giữ v3 ở `REVIEW_REQUIRED`. Đã chạy lại **7.188 ca** trên đúng snapshot và split đã khóa. Nhóm `cited_id_outside_pool` còn 2.984 `PENDING`. Nhóm fallback có 2 `MATCH` có bằng chứng nguồn và 4.202 `PENDING`. Toàn bộ nhãn automatic có 24.562 `PENDING`. Phần xác minh M1/M2 tiếp tục trong cùng luồng review. Ledger `disputed_case_review.jsonl` có từng key, lý do cũ, DOI nếu có, số ứng viên, title và authors của năm ứng viên gần nhất, cùng quyết định mới. Bảng references M1 cung cấp arXiv ID, title và authors. DOI chỉ được coi là bằng chứng định danh khi có đối chiếu nguồn, ví dụ phiếu `Casassus`. [Phiếu đối chiếu nguồn](khanh_v3_source_reviews.jsonl) · [Adjudicator](../../../scripts/adjudicate_v3.py)

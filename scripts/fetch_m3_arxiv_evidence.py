@@ -1,0 +1,84 @@
+"""Fetch official arXiv metadata for explicit identifiers on the pending train queue."""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import time
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from xml.etree import ElementTree
+
+import pyarrow.parquet as pq
+
+from scripts.prepare_m3_train_rule_review import write_json
+from scripts.review_m3_v3_train import _key, _read_jsonl
+from src.matching.cleaning import _cited_ids
+from src.matching.contracts import normalize_arxiv_id
+
+NS = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
+
+
+def read_feed(content, source_url):
+    rows = {}
+    for entry in ElementTree.fromstring(content).findall('atom:entry', NS):
+        raw_id = entry.findtext('atom:id', namespaces=NS) or ''
+        if '/abs/' not in raw_id:
+            continue
+        identifier = normalize_arxiv_id(raw_id.split('/abs/', 1)[1])
+        title = ' '.join((entry.findtext('atom:title', namespaces=NS) or '').split())
+        date = entry.findtext('atom:published', namespaces=NS) or ''
+        authors = [row.text for row in entry.findall('atom:author/atom:name', NS) if row.text]
+        if title and authors:
+            rows[identifier] = dict(arxiv_ids=[identifier], title=title, authors=authors, s2_id=None,
+                                    year=int(date[:4]) if date[:4].isdigit() else None,
+                                    doi=entry.findtext('arxiv:doi', namespaces=NS),
+                                    source_url=f'https://arxiv.org/abs/{identifier}', api_query=source_url,
+                                    response_sha256=sha256(content).hexdigest())
+    return rows
+
+
+def run(package, remaining, directory):
+    directory.mkdir(exist_ok=True, parents=True)
+    queue = _read_jsonl(remaining)
+    target_ids = sorted({pid for pid, _ in queue})
+    entries = pq.read_table(package / 'data/bibtex', filters=[('arxiv_id', 'in', target_ids)]).to_pylist()
+    ids = {'1306.6327', '1306.6329', '1105.3311', '1107.5454'}
+    for entry in entries:
+        row = queue.get(_key(entry))
+        if row and row['reason'].startswith(('source_identity_', 'citation_arxiv_id_conflicts')):
+            cited = _cited_ids(entry)
+            if len(cited) == 1:
+                ids.add(cited[0])
+    ids = sorted(ids)
+    records = {}
+    fetched = []
+    for start in range(0, len(ids), 50):
+        batch = ids[start:start + 50]
+        query = urlencode({'id_list': ','.join(batch), 'max_results': len(batch)})
+        url = f'https://export.arxiv.org/api/query?{query}'
+        path = directory / f'{sha256(url.encode()).hexdigest()}.xml'
+        if not path.exists():
+            # arXiv legacy API allows a single connection and one request per three seconds.
+            time.sleep(3.2)
+            with urlopen(Request(url, headers={'User-Agent': 'arXivProject-M3-citation-audit/3'}), timeout=25) as response:
+                body = response.read()
+            batch_records = read_feed(body, url)
+            if set(batch_records) - set(batch):
+                raise ValueError('API returned IDs outside the batch')
+            path.write_bytes(body)
+        else:
+            body = path.read_bytes()
+            batch_records = read_feed(body, url)
+        records.update(batch_records)
+        fetched.append(dict(path=path.name, url=url, sha256=sha256(body).hexdigest(), records=len(batch_records)))
+    write_json(directory / 'arxiv_metadata.json', records)
+    write_json(directory / 'manifest.json', dict(requested=len(ids), retrieved=len(records), responses=fetched,
+                                                 metadata_sha256=sha256((directory / 'arxiv_metadata.json').read_bytes()).hexdigest()))
+    print(f'Retrieved official arXiv metadata for {len(records)}/{len(ids)} public IDs', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('package', 'remaining', 'directory'):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    run(args.package, args.remaining, args.directory)
