@@ -309,9 +309,10 @@ Notebook report snapshots contain `permanent_failures.csv`, `papers.csv`, `versi
 ### M3 shared development inputs
 
 To replay the full locked M3 model run on Google Colab, use
-[`milestone3_colab.ipynb`](src/notebooks/milestone3_colab.ipynb). Put the source
-bundle in `MyDrive/arXivProject`. The notebook looks for the original corpus ZIP
-on Drive or downloads it from Git LFS with the `GITHUB_TOKEN` Colab secret.
+[`milestone3.ipynb`](src/notebooks/milestone3.ipynb). Add a read-only
+`GITHUB_TOKEN` in Colab Secrets and enable notebook access. The notebook clones
+`master` and looks for the original corpus ZIP in `MyDrive/arXivProject` before
+downloading it via Git LFS.
 It trains on the historical 2,018-publication selection, stages the dataset,
 and saves results under `MyDrive/arXivProject/Milestone3`. The newer frozen
 labels require their matching release artifacts.

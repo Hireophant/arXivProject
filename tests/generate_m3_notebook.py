@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from textwrap import indent
 
 nb_cells = [
     {
@@ -7,16 +8,9 @@ nb_cells = [
         'id': 'm3-intro-01',
         'metadata': {},
         'source': [
-            '# Project Milestone 3 — End-to-End Reference Matching Pipeline\n',
+            '## Pilot cục bộ\n',
             '\n',
-            '**arXivProject — Integrated Pipeline (Milestone 3)**\n',
-            '\n',
-            'This notebook integrates all four components of Milestone 3 according to `m3-contract-1.0` and the group division of work:\n',
-            '- **Input Ingestion & Splitting (Danh):** Production snapshot loading, M1 readiness verification, anti-leakage splitting, and selection quota validation.\n',
-            '- **Data Cleaning & Labelling (Khánh):** Non-mutating text cleaning, citation extraction, rule-based cascade (`suggest_label`), and label audit/validation.\n',
-            '- **Feature Engineering (Nguyên):** Pairwise text similarity, author Jaccard, arXiv signal, 3-gram character Jaccard, and author coverage (`build_features`).\n',
-            '- **Modeling & Evaluation (Khang):** Logistic Regression, XGBoost, LambdaMART pair scoring, top-5 ranking, and MRR@5 calculation.\n',
-            '- **Export & Staging (Danh):** Parquet export of the 9-column `predictions` table, dataset card generation, and 6-table dataset staging for Hugging Face submission.\n'
+            'Các bước bên dưới chạy khi `RUN_LOCKED_CORPUS = False`.'
         ]
     },
     {
@@ -545,21 +539,17 @@ nb_cells = [
     }
 ]
 
-notebook = {
-    'cells': nb_cells,
-    'metadata': {
-        'language_info': {
-            'name': 'python',
-            'version': '3.11'
-        }
-    },
-    'nbformat': 4,
-    'nbformat_minor': 5
-}
-
 nb_path = Path('src/notebooks/milestone3.ipynb')
-nb_path.parent.mkdir(parents=True, exist_ok=True)
-with nb_path.open('w', encoding='utf-8', newline='\n') as f:
-    json.dump(notebook, f, indent=1)
+notebook = json.loads(nb_path.read_text(encoding='utf-8'))
+tag = 'm3-local-pilot'
+notebook['cells'] = [cell for cell in notebook['cells']
+                     if tag not in cell['metadata'].get('tags', [])]
+for cell in nb_cells:
+    cell['metadata'].setdefault('tags', []).append(tag)
+    if cell['cell_type'] == 'code':
+        code = 'if not RUN_LOCKED_CORPUS:\n' + indent(''.join(cell['source']).rstrip(), '    ')
+        cell['source'] = code.splitlines(keepends=True)
+notebook['cells'].extend(nb_cells)
+nb_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
-print('Successfully generated clean src/notebooks/milestone3.ipynb!')
+print('Regenerated the local pilot cells in src/notebooks/milestone3.ipynb.')
