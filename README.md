@@ -317,6 +317,7 @@ It trains one shared model on the historical locked split of 2,018 publications
 and saves results under `MyDrive/arXivProject/Milestone3`. Each run exports
 four six-table datasets under `datasets/{Danh,Khang,Khanh,Nguyen}` using the
 assigned ranges in the verified inventory (5,000 publications per member).
+The export combines each member's three accounts into one Parquet file per table.
 Only publications in the locked matching selection have predictions.
 The newer frozen labels require their matching release artifacts.
 

@@ -123,7 +123,7 @@ def stage_release(
 def split_release_by_owner(
     staged: Path, inventory_path: Path, prediction_run_manifest: Path, output_dir: Path,
 ) -> Path:
-    """Partition the verified release by the inventory owner of each citing paper."""
+    """Export one Parquet file per table and owner across all assigned accounts."""
     release = json.loads((staged / 'staging_manifest.json').read_text(encoding='utf-8'))
     if not release['acceptance']['final_acceptance'] or release['acceptance']['status'] != 'READY':
         raise ValueError('Verify the group release before splitting it')
@@ -176,33 +176,30 @@ def split_release_by_owner(
                                for entry in release['tables'][table]['files']}
             if not shards or {shard.name for shard in shards} != expected_shards.keys():
                 raise ValueError(f'{table}: staged shards differ from the verified release')
-            for shard in shards:
-                if compute_content_sha256(shard) != expected_shards[shard.name]:
-                    raise ValueError(f'{table}: changed staged shard {shard.name}')
-                with pq.ParquetFile(shard) as source, ExitStack() as writers:
-                    by_owner = {}
-                    for batch in source.iter_batches(batch_size=4096, use_threads=False):
-                        indices = defaultdict(list)
-                        for index, pid in enumerate(batch.column('arxiv_id').to_pylist()):
-                            if pid not in owner_by_paper:
-                                raise ValueError(f'{table}: no assigned owner for {pid}')
-                            if table == 'papers':
-                                if pid in seen_papers:
-                                    raise ValueError(f'Duplicate paper in the staged release: {pid}')
-                                seen_papers.add(pid)
-                            indices[owner_by_paper[pid]].append(index)
-                        for owner, rows in indices.items():
-                            if owner not in by_owner:
-                                by_owner[owner] = writers.enter_context(
-                                    pq.ParquetWriter(folders[owner] / shard.name, schema)
-                                )
-                            by_owner[owner].write_batch(batch.take(pa.array(rows, type=pa.int32())))
-                            counts[owner][table] += len(rows)
+            with ExitStack() as writers:
+                by_owner = {
+                    owner: writers.enter_context(pq.ParquetWriter(folder / 'part-00000.parquet', schema))
+                    for owner, folder in folders.items()
+                }
+                for shard in shards:
+                    if compute_content_sha256(shard) != expected_shards[shard.name]:
+                        raise ValueError(f'{table}: changed staged shard {shard.name}')
+                    with pq.ParquetFile(shard) as source:
+                        for batch in source.iter_batches(batch_size=4096, use_threads=False):
+                            indices = defaultdict(list)
+                            for index, pid in enumerate(batch.column('arxiv_id').to_pylist()):
+                                if pid not in owner_by_paper:
+                                    raise ValueError(f'{table}: no assigned owner for {pid}')
+                                if table == 'papers':
+                                    if pid in seen_papers:
+                                        raise ValueError(f'Duplicate paper in the staged release: {pid}')
+                                    seen_papers.add(pid)
+                                indices[owner_by_paper[pid]].append(index)
+                            for owner, rows in indices.items():
+                                by_owner[owner].write_batch(batch.take(pa.array(rows, type=pa.int32())))
+                                counts[owner][table] += len(rows)
             if sum(counts[owner][table] for owner in owners) != release['tables'][table]['rows']:
                 raise ValueError(f'{table}: exported row count differs from the verified release')
-            for owner, folder in folders.items():
-                if counts[owner][table] == 0:
-                    pq.write_table(schema.empty_table(), folder / 'part-00000.parquet')
             print(f'Split {table}: {release["tables"][table]["rows"]:,} rows', flush=True)
 
         if seen_papers != owner_by_paper.keys():
