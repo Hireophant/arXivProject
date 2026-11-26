@@ -232,6 +232,22 @@ class ExportTests(unittest.TestCase):
                     allow_pilot=True, expected_corpus_scope=1,
                 )
 
+            full_selection = verify_submission_dataset(
+                data_dir, selection=selection, labels=good_label,
+                allow_pilot=True, expected_corpus_scope=1, predict_all_selected_entries=True,
+            )
+            self.assertTrue(full_selection['predictions_coverage_valid'])
+            pq.write_table(
+                pa.Table.from_pylist([pred_row, dict(extra_pred, groundtruth_arxiv_id='2101.00027')],
+                                     schema=parquet_schema('predictions')),
+                data_dir / 'predictions' / 'part-00000.parquet',
+            )
+            with self.assertRaisesRegex(ValueError, 'must have null ground truth'):
+                verify_submission_dataset(
+                    data_dir, selection=selection, labels=good_label, allow_pilot=True,
+                    expected_corpus_scope=1, predict_all_selected_entries=True,
+                )
+
             pq.write_table(pa.Table.from_pylist([pred_row], schema=parquet_schema('predictions')),
                            data_dir / 'predictions' / 'part-00000.parquet')
             selected_only = verify_submission_dataset(

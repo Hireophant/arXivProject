@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from contextlib import ExitStack
 import csv
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -69,6 +70,7 @@ def stage_release(
     predictions_path: Path,
     prediction_run_manifest: Path,
     staging_dir: Path,
+    predict_all_selected_entries: bool = False,
 ) -> Path:
     source_dir = Path(source_dir)
     selection_dir = Path(selection_dir)
@@ -111,6 +113,7 @@ def stage_release(
         expected_corpus_scope=20000,
         inventory_manifest=inventory_manifest,
         inventory_path=inventory_path,
+        predict_all_selected_entries=predict_all_selected_entries,
         allow_missing_source_tables=False,
         metadata={'title': 'arXiv Milestone 3 Reference Matching Dataset',
                   'dataset_mode': 'production', 'license': 'cc-by-4.0'},
@@ -178,7 +181,7 @@ def split_release_by_owner(
                     raise ValueError(f'{table}: changed staged shard {shard.name}')
                 with pq.ParquetFile(shard) as source, ExitStack() as writers:
                     by_owner = {}
-                    for batch in source.iter_batches(batch_size=32_768):
+                    for batch in source.iter_batches(batch_size=4096, use_threads=False):
                         indices = defaultdict(list)
                         for index, pid in enumerate(batch.column('arxiv_id').to_pylist()):
                             if pid not in owner_by_paper:
@@ -236,14 +239,18 @@ def split_release_by_owner(
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format='%(message)s')
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('source-dir', 'selection-dir', 'labels-path', 'inventory-path',
                  'predictions-path', 'prediction-run-manifest', 'staging-dir'):
         parser.add_argument(f'--{name}', required=True, type=Path)
     parser.add_argument('--owner-output-dir', type=Path,
                         help='Also stage four datasets using the locked inventory ranges')
+    parser.add_argument('--predict-all-selected-entries', action='store_true',
+                        help='Require predictions for every BibTeX entry of the locked selection')
     args = vars(parser.parse_args())
     owner_output = args.pop('owner_output_dir')
+    print('Validating and staging the six group tables', flush=True)
     staged = stage_release(**args)
     acceptance = json.loads((staged / 'staging_manifest.json').read_text(encoding='utf-8'))['acceptance']
     if acceptance['status'] != 'READY' or not acceptance['final_acceptance']:

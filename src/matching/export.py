@@ -3,13 +3,16 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from contextlib import closing
 import csv
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import tempfile
 import time
 from typing import Any
@@ -24,7 +27,9 @@ from .contracts import (
 )
 from .splitting import _selection_hash, load_selection, validate_selection
 from .labelling import validate_labels
-from .inputs import _safe_file, _snapshot
+from .inputs import _safe_file, _snapshot, compute_content_sha256
+
+LOGGER = logging.getLogger(__name__)
 
 PREDICTION_COLUMNS = (
     'arxiv_id', 'citation_key', 'partition', 'groundtruth_arxiv_id',
@@ -44,7 +49,7 @@ SUPPORTED_SOURCE_PACK_FORMATS = ('m3-contract-1.0', 'm2-published-tables-2.0')
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return compute_content_sha256(path)
 
 
 def _rows_sha256(rows: Sequence[dict]) -> str:
@@ -375,6 +380,8 @@ def verify_submission_dataset(
     source_manifest: dict | None = None,
     inventory_path: Path | None = None,
     source_snapshot_dir: Path | None = None,
+    check_source_readiness: bool = False,
+    predict_all_selected_entries: bool = False,
 ) -> dict:
     """Verify 6-table submission dataset integrity across all shards.
 
@@ -422,85 +429,113 @@ def verify_submission_dataset(
     else:
         active_labels = None
 
-    table_rows: dict[str, list[dict]] = {}
-    table_hashes: dict[str, list[str]] = {}
-    table_shards: dict[str, dict[str, tuple[int, str]]] = {}
+    table_rows = {}
+    table_hashes = {}
+    table_shards = {}
+    paper_ids = set()
+    reference_publications = set()
+    retained_publications = None
+    if selection is not None:
+        retained_publications = {normalize_arxiv_id(row['arxiv_id']) for row in selection}
+        retained_publications.update(row['arxiv_id'] for row in active_labels or ())
+    readiness = source_manifest['m1_readiness'] if check_source_readiness else None
+    if readiness is not None:
+        if any(status not in ('READY', 'READY_EMPTY', 'MISSING_M1') for status in readiness.values()):
+            raise ValueError('Invalid m1_readiness status')
+        if any(normalize_arxiv_id(pid) != pid for pid in readiness):
+            raise ValueError('Readiness requires canonical publication IDs')
 
-    for table_name in tables_to_check:
-        t_dir = data_dir / table_name
-        shards = sorted(t_dir.glob('*.parquet')) if t_dir.is_dir() else []
-        if not shards:
-            if not allow_missing_source_tables:
+    # The document tables can contain millions of elements and long TeX strings.
+    # Keep their primary keys on local disk, and release each batch after validation.
+    with tempfile.TemporaryDirectory(prefix='.m3-keys-', dir=data_dir.parent) as tmp, \
+            closing(sqlite3.connect(Path(tmp) / 'keys.sqlite')) as keys:
+        keys.executescript("""
+            PRAGMA journal_mode = OFF;
+            CREATE TABLE elements (id TEXT PRIMARY KEY) WITHOUT ROWID;
+            CREATE TABLE hierarchy (
+                paper TEXT, version TEXT, element TEXT, parent TEXT,
+                PRIMARY KEY (paper, version, element, parent)
+            ) WITHOUT ROWID;
+            CREATE TEMP TABLE batch_element_ids (id TEXT PRIMARY KEY) WITHOUT ROWID;
+        """)
+        has_elements = False
+        for table_name in tables_to_check:
+            LOGGER.info('Checking staged table %s', table_name)
+            shards = sorted((data_dir / table_name).glob('*.parquet'))
+            if not shards and not allow_missing_source_tables:
                 raise FileNotFoundError(f'Missing parquet shards for table: {table_name}')
-            table_rows[table_name] = []
+            document_table = table_name in ('elements', 'hierarchy')
+            rows = []
+            seen_keys = set()
+            pk_cols = TABLE_PRIMARY_KEYS[table_name]
             table_hashes[table_name] = []
             table_shards[table_name] = {}
-            continue
+            for shard in shards:
+                shard_hash = _sha256(shard)
+                with pq.ParquetFile(shard) as parquet:
+                    table_hashes[table_name].append(shard_hash)
+                    table_shards[table_name][shard.name] = (parquet.metadata.num_rows, shard_hash)
+                    check_parquet_schema(parquet.schema_arrow, parquet_schema(table_name), table_name, shard.name)
+                    for batch in parquet.iter_batches(batch_size=4096, use_threads=False):
+                        batch_rows = batch.to_pylist()
+                        validate_records(table_name, batch_rows)
+                        for row in batch_rows:
+                            pid = row['arxiv_id']
+                            if readiness is not None and table_name != 'predictions' and pid not in readiness:
+                                raise ValueError(f'{table_name}: publication missing from readiness registry')
+                            if paper_ids and table_name not in ('papers', 'predictions') and pid not in paper_ids:
+                                raise ValueError(f'Foreign key violation: {table_name} publication {pid} not found in papers table')
+                        if table_name == 'elements':
+                            try:
+                                keys.executemany('INSERT INTO elements VALUES (?)',
+                                                 ((row['element_id'],) for row in batch_rows))
+                            except sqlite3.IntegrityError as exc:
+                                raise ValueError('Duplicate primary key across shards in table elements') from exc
+                            has_elements |= bool(batch_rows)
+                        elif table_name == 'hierarchy' and has_elements:
+                            keys.execute('DELETE FROM batch_element_ids')
+                            keys.executemany('INSERT OR IGNORE INTO batch_element_ids VALUES (?)',
+                                             ((row['element_id'],) for row in batch_rows))
+                            missing = keys.execute("""
+                                SELECT batch.id FROM batch_element_ids AS batch
+                                LEFT JOIN elements USING (id) WHERE elements.id IS NULL LIMIT 1
+                            """).fetchone()
+                            if missing:
+                                raise ValueError(f'Foreign key violation: hierarchy element_id {missing[0]} not found in elements table')
+                        if table_name == 'hierarchy':
+                            try:
+                                keys.executemany('INSERT INTO hierarchy VALUES (?, ?, ?, ?)', (
+                                    (r['arxiv_id'], str(r['version']), r['element_id'], r['parent_id'])
+                                    for r in batch_rows
+                                ))
+                            except sqlite3.IntegrityError as exc:
+                                raise ValueError('Duplicate primary key across shards in table hierarchy') from exc
+                        elif not document_table:
+                            for row in batch_rows:
+                                pk = tuple(row[k] for k in pk_cols)
+                                if pk in seen_keys:
+                                    raise ValueError(f'Duplicate primary key across shards in table {table_name}: {pk}')
+                                seen_keys.add(pk)
+                            if table_name == 'references':
+                                reference_publications.update(row['arxiv_id'] for row in batch_rows)
+                            if retained_publications is not None and table_name in ('references', 'bibtex'):
+                                rows.extend(row for row in batch_rows if row['arxiv_id'] in retained_publications)
+                            else:
+                                rows.extend(batch_rows)
+            if table_name == 'papers':
+                paper_ids = {row['arxiv_id'] for row in rows}
+            if not document_table:
+                table_rows[table_name] = rows
+        keys.commit()
 
-        expected_schema = parquet_schema(table_name)
-        seen_keys = set()
-        pk_cols = TABLE_PRIMARY_KEYS[table_name]
-        rows: list[dict] = []
-        hashes: list[str] = []
-        shard_info: dict[str, tuple[int, str]] = {}
-
-        for s in shards:
-            tbl = pq.read_table(s)
-            shard_hash = _sha256(s)
-            hashes.append(shard_hash)
-            shard_info[s.name] = (tbl.num_rows, shard_hash)
-            check_parquet_schema(tbl.schema, expected_schema, table_name, s.name)
-            s_rows = tbl.to_pylist()
-            validate_records(table_name, s_rows)
-            for r in s_rows:
-                pk = tuple(r[k] for k in pk_cols)
-                if pk in seen_keys:
-                    raise ValueError(f'Duplicate primary key across shards in table {table_name}: {pk}')
-                seen_keys.add(pk)
-            rows.extend(s_rows)
-
-        table_rows[table_name] = rows
-        table_hashes[table_name] = hashes
-        table_shards[table_name] = shard_info
-
-    # Cross-table Foreign Key and relation maps
-    paper_ids = {r['arxiv_id'] for r in table_rows.get('papers', [])}
-    ref_pairs = {(r['arxiv_id'], r['ref_arxiv_id']) for r in table_rows.get('references', [])}
-    refs_by_pub = defaultdict(set)
-    for r in table_rows.get('references', []):
-        refs_by_pub[r['arxiv_id']].add(r['ref_arxiv_id'])
+    ref_pairs = {(r['arxiv_id'], r['ref_arxiv_id']) for r in table_rows['references']}
+    if readiness is not None:
+        for publication, status in readiness.items():
+            if (publication in reference_publications) != (status == 'READY'):
+                raise ValueError(f'{publication}: {status} disagrees with the reference candidate count')
     bibtex_entries_by_pub = defaultdict(set)
-    for r in table_rows.get('bibtex', []):
+    for r in table_rows['bibtex']:
         bibtex_entries_by_pub[r['arxiv_id']].add(r['citation_key'])
-    elem_ids = {r['element_id'] for r in table_rows.get('elements', [])}
-
-    # 1. References FK
-    for r in table_rows.get('references', []):
-        pid = r['arxiv_id']
-        if paper_ids and pid not in paper_ids:
-            raise ValueError(f'Foreign key violation: reference publication {pid} not found in papers table')
-
-    # 2. Elements FK
-    for r in table_rows.get('elements', []):
-        pid = r['arxiv_id']
-        if paper_ids and pid not in paper_ids:
-            raise ValueError(f'Foreign key violation: element publication {pid} not found in papers table')
-
-    # 3. Hierarchy FK
-    for r in table_rows.get('hierarchy', []):
-        pid = r['arxiv_id']
-        if paper_ids and pid not in paper_ids:
-            raise ValueError(f'Foreign key violation: hierarchy publication {pid} not found in papers table')
-        if elem_ids and r['element_id'] not in elem_ids:
-            raise ValueError(
-                f'Foreign key violation: hierarchy element_id {r["element_id"]} not found in elements table'
-            )
-
-    # 4. BibTeX FK
-    for r in table_rows.get('bibtex', []):
-        pid = r['arxiv_id']
-        if paper_ids and pid not in paper_ids:
-            raise ValueError(f'Foreign key violation: bibtex publication {pid} not found in papers table')
 
     # 5. Predictions FK and candidate pool
     pred_rows = table_rows.get('predictions', [])
@@ -522,7 +557,7 @@ def verify_submission_dataset(
                 raise ValueError(f'Foreign key violation: candidate {c} not found in references for {pid}')
 
         # Verified empty publication: paper with 0 references in references table must have top 5 all null
-        if pid in paper_ids and not refs_by_pub[pid] and cands:
+        if pid in paper_ids and pid not in reference_publications and cands:
             raise ValueError(
                 f'Candidate pool violation: publication {pid} has 0 references, but prediction has candidates {cands}'
             )
@@ -563,7 +598,7 @@ def verify_submission_dataset(
         for pid, sel_part in selected_pubs.items():
             if paper_ids and pid not in paper_ids:
                 raise ValueError(f'Selected publication {pid} not found in papers table')
-            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None
+            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None and not predict_all_selected_entries
                              else bibtex_entries_by_pub.get(pid, set()))
             actual_rows = pred_by_pub.get(pid, [])
             actual_keys = {r['citation_key'] for r in actual_rows}
@@ -574,7 +609,7 @@ def verify_submission_dataset(
             if actual_keys != expected_keys:
                 missing = expected_keys - actual_keys
                 extra = actual_keys - expected_keys
-                if extra and active_labels is not None:
+                if extra and active_labels is not None and not predict_all_selected_entries:
                     raise ValueError(
                         f'Prediction coverage violation: prediction {(pid, sorted(extra)[0])} missing label'
                     )
@@ -593,19 +628,22 @@ def verify_submission_dataset(
                     )
                 label = label_by_key.get((pid, r['citation_key']))
                 if active_labels is not None and label is None:
-                    raise ValueError(f'Prediction coverage violation: prediction {(pid, r["citation_key"])} missing label')
+                    if not predict_all_selected_entries:
+                        raise ValueError(f'Prediction coverage violation: prediction {(pid, r["citation_key"])} missing label')
+                    if r['groundtruth_arxiv_id'] is not None:
+                        raise ValueError(f'Unlabelled prediction {(pid, r["citation_key"])} must have null ground truth')
                 if label is not None and r['groundtruth_arxiv_id'] != label['groundtruth_arxiv_id']:
                     raise ValueError(f'Prediction ground truth differs from label for {(pid, r["citation_key"])}')
     else:
         # No explicit selection provided: each publication in predictions must have complete entries
         for pid, actual_rows in pred_by_pub.items():
-            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None
+            expected_keys = (label_keys_by_pub.get(pid, set()) if active_labels is not None and not predict_all_selected_entries
                              else bibtex_entries_by_pub.get(pid, set()))
             actual_keys = {r['citation_key'] for r in actual_rows}
             if actual_keys != expected_keys:
                 missing = expected_keys - actual_keys
                 extra = actual_keys - expected_keys
-                if extra and active_labels is not None:
+                if extra and active_labels is not None and not predict_all_selected_entries:
                     raise ValueError(
                         f'Prediction coverage violation: prediction {(pid, sorted(extra)[0])} missing label'
                     )
@@ -701,7 +739,7 @@ def verify_submission_dataset(
                         tbl = f.get('table') or (f.get('path', '').split('/')[1] if f.get('path', '').startswith('tables/') else f.get('path', '').split('/')[0])
                         if tbl:
                             source_files_by_table[tbl].append(f)
-                for tbl_name, t_rows in table_rows.items():
+                for tbl_name, shards in table_shards.items():
                     if tbl_name == 'predictions':
                         continue
                     if tbl_name not in source_files_by_table and not allow_missing_source_tables:
@@ -709,9 +747,10 @@ def verify_submission_dataset(
                     elif tbl_name in source_files_by_table:
                         flist = source_files_by_table[tbl_name]
                         exp_rows = sum(f.get('rows', 0) for f in flist if isinstance(f.get('rows'), int))
-                        if exp_rows != len(t_rows):
+                        staged_rows = sum(count for count, _ in shards.values())
+                        if exp_rows != staged_rows:
                             blockers.append(
-                                f'PROVENANCE_PENDING: staged table {tbl_name} row count ({len(t_rows)}) '
+                                f'PROVENANCE_PENDING: staged table {tbl_name} row count ({staged_rows}) '
                                 f'differs from source manifest ({exp_rows})'
                             )
                         expected_shards = {}
@@ -748,7 +787,8 @@ def verify_submission_dataset(
                                     import pyarrow as pa
                                     source_rows = [json.loads(line) for line in source_file.read_text('utf-8').splitlines() if line.strip()]
                                     converted = pa.Table.from_pylist(source_rows, schema=parquet_schema(tbl_name)).to_pylist()
-                                    if len(source_rows) != jsonl_files[0].get('rows') or converted != t_rows:
+                                    staged_data = pq.read_table(data_dir / tbl_name / 'part-00000.parquet').to_pylist()
+                                    if len(source_rows) != jsonl_files[0].get('rows') or converted != staged_data:
                                         blockers.append(f'PROVENANCE_PENDING: staged {tbl_name} rows differ from source JSONL shard')
                         elif set(expected_shards) != set(actual_shards):
                             blockers.append(f'PROVENANCE_PENDING: staged {tbl_name} shard paths differ from source manifest')
@@ -814,6 +854,7 @@ def stage_submission_dataset(
     labels_sha256: str | None = None,
     selection_sha256: str | None = None,
     inventory_path: Path | None = None,
+    predict_all_selected_entries: bool = False,
 ) -> Path:
     """Stage the final 6-table Hugging Face dataset (papers, references, elements, hierarchy, bibtex, predictions)."""
     staging_dir = Path(staging_dir)
@@ -829,6 +870,8 @@ def stage_submission_dataset(
 
     is_pilot = bool(allow_pilot if allow_pilot is not None else allow_missing_source_tables)
 
+    check_source_readiness = False
+
     # Validate source manifest and shards early in production mode
     if not is_pilot:
         if source_manifest is not None or inventory_manifest is not None:
@@ -841,14 +884,30 @@ def stage_submission_dataset(
 
         if source_manifest is not None:
             from .inputs import load_input_manifest
-            try:
-                load_input_manifest(source_dir)
-            except Exception as exc:
-                raise ValueError(f'Invalid source pack according to standard loader: {exc}') from exc
-
             files = source_manifest.get('files')
             if not isinstance(files, list) or not files:
                 raise ValueError('Source manifest missing required files inventory')
+
+            # The staged Parquet verifier scans these exact bytes, including record
+            # schemas, keys and readiness. Avoid the eager exchange-pack loader.
+            source_tables = set(TABLE_PRIMARY_KEYS) - {'predictions'}
+            check_source_readiness = (
+                source_manifest.get('pack_format') == 'm3-parquet-pack-1.0'
+                and {f['table'] for f in files} == source_tables
+                and all(Path(f['path']).parent == Path('tables') / f['table']
+                        and f['path'].endswith('.parquet') for f in files)
+            )
+            if check_source_readiness:
+                listed_paths = {f['path'] for f in files}
+                actual_paths = {path.relative_to(source_dir).as_posix()
+                                for path in (source_dir / 'tables').rglob('*') if path.is_file()}
+                if len(listed_paths) != len(files) or listed_paths != actual_paths:
+                    raise ValueError('Table inventory differs from manifest')
+            else:
+                try:
+                    load_input_manifest(source_dir)
+                except Exception as exc:
+                    raise ValueError(f'Invalid source pack according to standard loader: {exc}') from exc
 
             source_files_by_table = {
                 (f.get('table') or (f.get('path', '').split('/')[1] if f.get('path', '').startswith('tables/') else f.get('path', '').split('/')[0])): f
@@ -865,13 +924,13 @@ def stage_submission_dataset(
                     shard_file = _safe_file(source_dir, shard_rel)
                     if not shard_file.is_file():
                         raise FileNotFoundError(f'Missing source shard file: {shard_rel}')
-                    computed_sha = hashlib.sha256(shard_file.read_bytes()).hexdigest()
+                    computed_sha = _sha256(shard_file)
                     if f_info.get('sha256') and computed_sha != f_info['sha256']:
                         raise ValueError(
                             f'Source shard checksum mismatch for {shard_rel}: expected {f_info["sha256"]}, got {computed_sha}'
                         )
                     if shard_file.suffix == '.parquet':
-                        r_count = pq.read_table(shard_file).num_rows
+                        r_count = pq.read_metadata(shard_file).num_rows
                         if f_info.get('rows') is not None and r_count != f_info['rows']:
                             raise ValueError(
                                 f'Source shard row count mismatch for {shard_rel}: expected {f_info["rows"]}, got {r_count}'
@@ -964,13 +1023,12 @@ def stage_submission_dataset(
             total_rows = 0
             shard_manifest = []
             for s in staged_shards:
-                tbl = pq.read_table(s)
-                total_rows += tbl.num_rows
-                s_bytes = s.read_bytes()
+                count = pq.read_metadata(s).num_rows
+                total_rows += count
                 shard_manifest.append({
                     'file': s.name,
-                    'rows': tbl.num_rows,
-                    'sha256': hashlib.sha256(s_bytes).hexdigest(),
+                    'rows': count,
+                    'sha256': _sha256(s),
                 })
             manifest_tables[table_name] = {
                 'shards': len(staged_shards),
@@ -1002,13 +1060,12 @@ def stage_submission_dataset(
         pred_total_rows = 0
         pred_shard_manifest = []
         for s in pred_staged_shards:
-            tbl = pq.read_table(s)
-            pred_total_rows += tbl.num_rows
-            s_bytes = s.read_bytes()
+            count = pq.read_metadata(s).num_rows
+            pred_total_rows += count
             pred_shard_manifest.append({
                 'file': s.name,
-                'rows': tbl.num_rows,
-                'sha256': hashlib.sha256(s_bytes).hexdigest(),
+                'rows': count,
+                'sha256': _sha256(s),
             })
         manifest_tables['predictions'] = {
             'shards': len(pred_staged_shards),
@@ -1044,6 +1101,8 @@ def stage_submission_dataset(
             source_manifest=source_manifest,
             inventory_path=inventory_path,
             source_snapshot_dir=source_dir,
+            check_source_readiness=check_source_readiness,
+            predict_all_selected_entries=predict_all_selected_entries,
         )
 
         # Create staging manifest and README dataset card
