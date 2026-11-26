@@ -313,9 +313,12 @@ To replay the full locked M3 model run on Google Colab, use
 `GITHUB_TOKEN` in Colab Secrets and enable notebook access. The notebook clones
 `master` and looks for the original corpus ZIP in `MyDrive/arXivProject` before
 downloading it via Git LFS.
-It trains on the historical 2,018-publication selection, stages the dataset,
-and saves results under `MyDrive/arXivProject/Milestone3`. The newer frozen
-labels require their matching release artifacts.
+It trains one shared model on the historical locked split of 2,018 publications
+and saves results under `MyDrive/arXivProject/Milestone3`. Each run exports
+four six-table datasets under `datasets/{Danh,Khang,Khanh,Nguyen}` using the
+assigned ranges in the verified inventory (5,000 publications per member).
+Only publications in the locked matching selection have predictions.
+The newer frozen labels require their matching release artifacts.
 
 The [M3 input guide](docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md) describes the
 shared record contracts, immutable JSONL packs and per-owner starting data.

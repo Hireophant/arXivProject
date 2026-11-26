@@ -5,12 +5,18 @@ rank candidates, or upload to Hugging Face.
 """
 
 import argparse
+from collections import Counter, defaultdict
+from contextlib import ExitStack
+import csv
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.matching.export import stage_submission_dataset
+from src.matching.contracts import normalize_arxiv_id, parquet_schema
+from src.matching.export import TABLE_PRIMARY_KEYS, create_dataset_card, stage_submission_dataset
 from src.matching.inputs import compute_content_sha256
 from src.matching.splitting import _selection_hash, load_selection
 
@@ -111,17 +117,142 @@ def stage_release(
     )
 
 
+def split_release_by_owner(
+    staged: Path, inventory_path: Path, prediction_run_manifest: Path, output_dir: Path,
+) -> Path:
+    """Partition the verified release by the inventory owner of each citing paper."""
+    release = json.loads((staged / 'staging_manifest.json').read_text(encoding='utf-8'))
+    if not release['acceptance']['final_acceptance'] or release['acceptance']['status'] != 'READY':
+        raise ValueError('Verify the group release before splitting it')
+    inventory_hash = compute_content_sha256(inventory_path)
+    if inventory_hash != release['inventory_sha256']:
+        raise ValueError('Owner inventory differs from the verified release')
+    run = json.loads(prediction_run_manifest.read_text(encoding='utf-8'))
+    if any(run['inputs'][key] != release[field] for key, field in (
+        ('input_snapshot_id', 'snapshot_id'), ('selection_hash', 'selection_hash'),
+        ('labels_hash', 'labels_sha256'),
+    )):
+        raise ValueError('Model run inputs differ from the verified release')
+    if release['predictions_sha256'] != verify_prediction_handoff(
+        prediction_run_manifest.parent / 'predictions/predictions.parquet', prediction_run_manifest,
+        snapshot_id=release['snapshot_id'], selection_hash=release['selection_hash'],
+        labels_sha256=release['labels_sha256'],
+    ):
+        raise ValueError('Staged predictions differ from the shared model run')
+
+    owners = ('Danh', 'Khang', 'Khanh', 'Nguyen')
+    owner_by_paper = {}
+    account_counts = Counter()
+    with inventory_path.open(encoding='utf-8-sig', newline='') as stream:
+        for row in csv.DictReader(stream):
+            pid = normalize_arxiv_id(row['arxiv_id'])
+            owner, account = row['owner'], row['account']
+            if row['assigned'] != '1' or owner not in owners or pid in owner_by_paper:
+                raise ValueError(f'Invalid or duplicate owner assignment for {pid}')
+            owner_by_paper[pid] = owner
+            account_counts[owner, account] += 1
+    expected_accounts = {(owner, f'acc{i:02}'): count for owner in owners
+                         for i, count in enumerate((1667, 1667, 1666), 1)}
+    if account_counts != expected_accounts:
+        raise ValueError('Inventory must cover all three assigned ranges for each of the four owners')
+
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    if output_dir.exists():
+        raise FileExistsError(output_dir)
+    with TemporaryDirectory(prefix='.m3-owner-', dir=output_dir.parent) as temp:
+        pending = Path(temp) / 'datasets'
+        counts = {owner: dict.fromkeys(TABLE_PRIMARY_KEYS, 0) for owner in owners}
+        seen_papers = set()
+        for table in TABLE_PRIMARY_KEYS:
+            schema = parquet_schema(table)
+            folders = {owner: pending / owner / 'data' / table for owner in owners}
+            for folder in folders.values():
+                folder.mkdir(parents=True)
+            shards = sorted((staged / 'data' / table).glob('*.parquet'))
+            expected_shards = {entry['file']: entry['sha256']
+                               for entry in release['tables'][table]['files']}
+            if not shards or {shard.name for shard in shards} != expected_shards.keys():
+                raise ValueError(f'{table}: staged shards differ from the verified release')
+            for shard in shards:
+                if compute_content_sha256(shard) != expected_shards[shard.name]:
+                    raise ValueError(f'{table}: changed staged shard {shard.name}')
+                with pq.ParquetFile(shard) as source, ExitStack() as writers:
+                    by_owner = {}
+                    for batch in source.iter_batches(batch_size=32_768):
+                        indices = defaultdict(list)
+                        for index, pid in enumerate(batch.column('arxiv_id').to_pylist()):
+                            if pid not in owner_by_paper:
+                                raise ValueError(f'{table}: no assigned owner for {pid}')
+                            if table == 'papers':
+                                if pid in seen_papers:
+                                    raise ValueError(f'Duplicate paper in the staged release: {pid}')
+                                seen_papers.add(pid)
+                            indices[owner_by_paper[pid]].append(index)
+                        for owner, rows in indices.items():
+                            if owner not in by_owner:
+                                by_owner[owner] = writers.enter_context(
+                                    pq.ParquetWriter(folders[owner] / shard.name, schema)
+                                )
+                            by_owner[owner].write_batch(batch.take(pa.array(rows, type=pa.int32())))
+                            counts[owner][table] += len(rows)
+            if sum(counts[owner][table] for owner in owners) != release['tables'][table]['rows']:
+                raise ValueError(f'{table}: exported row count differs from the verified release')
+            for owner, folder in folders.items():
+                if counts[owner][table] == 0:
+                    pq.write_table(schema.empty_table(), folder / 'part-00000.parquet')
+            print(f'Split {table}: {release["tables"][table]["rows"]:,} rows', flush=True)
+
+        if seen_papers != owner_by_paper.keys():
+            raise ValueError('The staged papers do not cover the four assigned ranges')
+        shared = {
+            'winner': run['winner'],
+            'model_sha256': run['model_sha256'],
+            'run_manifest_sha256': compute_content_sha256(prediction_run_manifest),
+            'inventory_sha256': inventory_hash,
+            'selection_hash': release['selection_hash'],
+            'snapshot_id': release['snapshot_id'],
+            'group_predictions_sha256': release['predictions_sha256'],
+            'scope': run['scope'],
+        }
+        for owner in owners:
+            folder = pending / owner
+            create_dataset_card(folder, metadata={
+                'title': f'arXiv Milestone 3 Reference Matching Dataset — {owner}',
+                'description': (
+                    f'The 5,000 publications assigned to {owner} across acc01–acc03. '
+                    'Predictions use the shared group model for publications in the locked matching '
+                    f'selection. Shared model: `{run["winner"]}`.'
+                ),
+            })
+            (folder / 'owner-manifest.json').write_text(
+                json.dumps({**shared, 'owner': owner, 'table_rows': counts[owner]}, indent=2) + '\n',
+                encoding='utf-8',
+            )
+        (pending / 'split-manifest.json').write_text(
+            json.dumps({**shared, 'owners': counts}, indent=2) + '\n', encoding='utf-8',
+        )
+        pending.rename(output_dir)
+    return output_dir
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('source-dir', 'selection-dir', 'labels-path', 'inventory-path',
                  'predictions-path', 'prediction-run-manifest', 'staging-dir'):
         parser.add_argument(f'--{name}', required=True, type=Path)
-    args = parser.parse_args()
-    staged = stage_release(**vars(args))
+    parser.add_argument('--owner-output-dir', type=Path,
+                        help='Also stage four datasets using the locked inventory ranges')
+    args = vars(parser.parse_args())
+    owner_output = args.pop('owner_output_dir')
+    staged = stage_release(**args)
     acceptance = json.loads((staged / 'staging_manifest.json').read_text(encoding='utf-8'))['acceptance']
     if acceptance['status'] != 'READY' or not acceptance['final_acceptance']:
         raise RuntimeError(f"Submission is not READY: {acceptance['blockers']}")
-    print(staged)
+    if owner_output is not None:
+        print(split_release_by_owner(staged, args['inventory_path'],
+                                     args['prediction_run_manifest'], owner_output))
+    else:
+        print(staged)
 
 
 if __name__ == '__main__':
