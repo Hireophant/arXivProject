@@ -48,7 +48,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL):
+def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL, *, replay=False):
     manifest = read_json(corpus / 'manifest.json')
     selection = read_json(locked / 'selection_manifest.json')
     freeze = read_json(release / 'automatic-v3-final-manifest.json')
@@ -57,8 +57,9 @@ def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL):
     require(manifest['synthetic'] is False and _snapshot(manifest) == snapshot
             and snapshot == freeze['snapshot_id'] == selection['metadata']['snapshot_id'],
             'Real corpus snapshot mismatch')
+    historical = read_json(ROOT / 'data-M3/handoff/khang-model/run_manifest.json')['inputs'] if replay else None
     require(freeze['selection_hash'] == selection['selection_hash'] and
-            freeze['status'] == 'READY' and freeze['approval_status'] == 'FROZEN',
+            (replay or (freeze['status'] == 'READY' and freeze['approval_status'] == 'FROZEN')),
             'Selection or automatic rule freeze mismatch')
     inventory_hash = digest(corpus.parent / 'common_inventory.csv')
     require(inventory_hash == manifest['inventory_sha256'] == selection['metadata']['inventory_sha256'],
@@ -108,6 +109,12 @@ def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL):
                   automatic_labels_sha256=freeze['files_sha256']['automatic_labels.jsonl'],
                   automatic_archive_sha256=freeze['files_sha256'][bundle.name],
                   rule_freeze_sha256=hashlib.sha256(json.dumps(freeze, sort_keys=True).encode()).hexdigest())
+    if historical is not None:
+        # The old release manifest was relabelled after the published run.
+        # All data hashes must still match that specific run.
+        require(all(historical.get(key) == value for key, value in hashes.items()
+                    if key != 'rule_freeze_sha256'), 'Inputs differ from the published replay')
+        hashes['historical_replay'] = True
     return entries, refs, labels, parts, hashes, combined
 
 

@@ -308,6 +308,14 @@ Notebook report snapshots contain `permanent_failures.csv`, `papers.csv`, `versi
 
 ### M3 shared development inputs
 
+To replay the full locked M3 model run on Google Colab, use
+[`milestone3_colab.ipynb`](src/notebooks/milestone3_colab.ipynb). Put the source
+bundle in `MyDrive/arXivProject`. The notebook looks for the original corpus ZIP
+on Drive or downloads it from Git LFS with the `GITHUB_TOKEN` Colab secret.
+It trains on the historical 2,018-publication selection, stages the dataset,
+and saves results under `MyDrive/arXivProject/Milestone3`. The newer frozen
+labels require their matching release artifacts.
+
 The [M3 input guide](docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md) describes the
 shared record contracts, immutable JSONL packs and per-owner starting data.
 `src/matching/contracts.py` defines the row types and explicit Parquet schemas;

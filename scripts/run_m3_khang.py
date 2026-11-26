@@ -226,7 +226,8 @@ def final(cache, dest, inputs):
     counts = dict(Counter(r['partition'] for r in rows))
     run = dict(inputs=inputs, winner=frozen['winner']['name'], model_sha256=frozen['winner']['sha256'],
                frozen_sha256=digest(dest / 'frozen.json'), validation_sha256=frozen['selection_sha256'],
-               test=test, scope='Provisional real-corpus evaluation; held-out evaluated after model freeze.',
+               test=test, scope=('Historical real-corpus replay' if inputs.get('historical_replay')
+                                 else 'Provisional real-corpus evaluation; held-out evaluated after model freeze.'),
                completed_at=datetime.now(timezone.utc).isoformat(), predictions_by_split=counts,
                files=[dict(path=relpath, table='predictions', rows=len(rows), sha256=digest(path))])
     manifest = dest / 'run_manifest.json'
@@ -241,12 +242,20 @@ def main():
     parser.add_argument('stage', choices=['prepare', 'select', 'final'])
     parser.add_argument('--corpus', required=True, type=Path)
     parser.add_argument('--cache', type=Path, default=DEFAULT_CACHE)
-    parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--locked', type=Path, default=LOCKED)
     parser.add_argument('--release', type=Path, default=RELEASE)
     parser.add_argument('--manual', type=Path, default=MANUAL)
+    parser.add_argument('--replay-historical', action='store_true',
+                        help='Use only the exact inputs hashed in the historical model handoff')
     args = parser.parse_args()
-    paths = dict(locked=args.locked, release=args.release, manual=args.manual)
+    if args.output is None:
+        args.output = ROOT / 'data-M3/runs/khang-replay' if args.replay_historical else DEFAULT_OUTPUT
+    if args.replay_historical:
+        require(not args.output.resolve().is_relative_to(DEFAULT_OUTPUT.resolve()),
+                'Use a separate output directory for the historical replay')
+    paths = dict(locked=args.locked, release=args.release, manual=args.manual,
+                 replay=args.replay_historical)
     receipt = args.cache / 'prepared.json'
     if args.stage == 'prepare':
         receipt.unlink(missing_ok=True)
