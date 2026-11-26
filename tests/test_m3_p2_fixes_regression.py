@@ -255,3 +255,54 @@ def test_release_source_hash_rejects_tampering(tmp_path):
     source.write_bytes(b"print('tampered')\n")
     with pytest.raises(ValueError, match="Frozen source mismatch"):
         verify_source(source, digest)
+
+
+def test_v3_prepare_freeze_and_release_rejects_unapproved_and_tampered(tmp_path, monkeypatch):
+    from scripts import release_m3_frozen_labels as release_mod
+
+    pkg = tmp_path / 'pkg'
+    (pkg / 'review_inputs').mkdir(parents=True)
+    (pkg / 'automatic_labels.jsonl').write_text('{"arxiv_id": "2601.00001"}\n', encoding='utf-8')
+    (pkg / 'combined_labels.jsonl').write_text('{"arxiv_id": "2601.00001"}\n', encoding='utf-8')
+    (pkg / 'review_inputs' / 'historical_reviews.jsonl').write_text('', encoding='utf-8')
+    (pkg / 'staging_manifest.json').write_text(json.dumps({
+        'status': 'AWAITING_APPROVAL',
+        'final_arbitration_policy': {'enabled': True},
+        'heldout_protocol': {'strict_blind': True},
+    }), encoding='utf-8')
+
+    monkeypatch.setattr(release_mod, 'freeze_preflight', lambda p: {
+        'status': 'AWAITING_APPROVAL',
+        'selection_hash': 'sel-hash',
+        'source_snapshot': 'snap-id',
+        'labels_sha256': compute_content_sha256(pkg / 'automatic_labels.jsonl'),
+        'blockers': {},
+    })
+
+    freeze_out = tmp_path / 'rule_freeze_v3.json'
+    release_mod.prepare_v3_freeze(pkg, freeze_out)
+    freeze_data = json.loads(freeze_out.read_bytes())
+    assert freeze_data['status'] == 'AWAITING_APPROVAL'
+    assert freeze_data['approved_on'] is None
+    assert freeze_data['khang_approval_source'] is None
+    assert freeze_data['khanh_approval_commit'] is None
+    assert set(freeze_data['code_sha256']) == set(release_mod.V3_CORE_FILES)
+    assert set(freeze_data['v3_scripts_sha256']) == set(release_mod.V3_SCRIPT_FILES)
+
+    out_dir = tmp_path / 'frozen-v3'
+    with pytest.raises(ValueError, match='jointly approved freeze'):
+        release_mod.release_v3(pkg, freeze_out, out_dir)
+    assert not out_dir.exists()
+
+    # Stamp approval fields, then tamper one source hash
+    freeze_data.update({
+        'status': 'FROZEN',
+        'approved_on': '2026-11-25',
+        'khang_approval_source': 'test-approval',
+        'khanh_approval_commit': 'deadbeef',
+    })
+    freeze_data['v3_scripts_sha256']['adjudicate_v3.py'] = '0' * 64
+    freeze_out.write_text(json.dumps(freeze_data), encoding='utf-8')
+    with pytest.raises(ValueError, match='Frozen source mismatch'):
+        release_mod.release_v3(pkg, freeze_out, out_dir)
+    assert not out_dir.exists()

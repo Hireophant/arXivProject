@@ -1,0 +1,77 @@
+{
+  "approval_scope": "Freeze M3 v3 PENDING=0 automatic labels after train-only M1/M2 reconciliation, generalizable adjudication, and deterministic conservative NO_MATCH final arbitration.",
+  "approved_on": "2026-11-25",
+  "audit_reviews_sha256": "708cb623a8fd97ce2c62565dc19f23948c40d890697c6d16c004fe9983513370",
+  "automatic_labels_sha256": "d6da5461d48132c4ac2229d768598bb383cef6745ccf7fb88187814005159c3a",
+  "code_sha256": {
+    "cleaning.py": "45be3175a58beff0113a53a7a2141ed15bcdfd0bf127eb732eb3e92a7f778852",
+    "contracts.py": "cce171d3626a08dc6eae3f55b1bac752aaf4f1090a7f7ea6e09a5c43f10bd9c4",
+    "labelling.py": "677dccdd0cd7a493095643922178919c08a7d110d3804661cdf508cd61b3e473",
+    "pipeline.py": "6179c318e2127352752a3ca15c659912466b29c5fe9b74fc4a320d19b0c3bc52",
+    "splitting.py": "b64058c41af77d6442fabff5e446e5f8896f63ddced28abcd1572cc2bcdac6f5"
+  },
+  "combined_labels_sha256": "e34d990258df361d2e1b8e658e03673a90a1152d6e3004188a18f6fbaf3cddf9",
+  "config_sha256": "007ee885f51fd37d12319138945b3ec436f72105a673b134331b91a7a71e5f02",
+  "final_arbitration_policy": {
+    "enabled": true,
+    "final_arbitrated_counts_by_partition": {
+      "test": 4,
+      "train": 1737,
+      "valid": 0
+    },
+    "groundtruth_arxiv_id": null,
+    "policy": "Maximize deterministic local M1/M2/TeX/cached-metadata reconciliation on train and generalizable local matching/pool-exclusion first; finalize any remaining evidence-lacking or unexcluded conflicting cases conservatively to NO_MATCH with prior evidence preserved and reviewer=null (never guess an unverified MATCH).",
+    "resolved_from_pending_by_partition": {
+      "test": {
+        "MATCH:fuzzy_title_and_author": 1,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 4,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 44
+      },
+      "train": {
+        "MATCH:compact_exact_and_author": 52,
+        "MATCH:exact_title_empty_authors": 15,
+        "MATCH:extended_arxiv_id": 1,
+        "MATCH:fuzzy_title_and_author": 92,
+        "NO_MATCH:final_arbitration_no_candidate_passed": 1183,
+        "NO_MATCH:final_arbitration_unresolved_no_match": 554,
+        "NO_MATCH:local_pool_exclusion_disjoint_authors": 104,
+        "NO_MATCH:local_pool_exclusion_low_similarity": 3049
+      },
+      "valid": {
+        "NO_MATCH:local_pool_exclusion_low_similarity": 22
+      }
+    },
+    "reviewer": null,
+    "rule_version": "khanh-cascade-m3-v3-review",
+    "unresolved_default_status": "NO_MATCH"
+  },
+  "heldout_protocol": {
+    "heldout_resolution_basis": "Generalizable matcher and final arbitration policy validated on train over locked corpus bibtex/references tables only.",
+    "manual_heldout_inspected": false,
+    "per_paper_heldout_tuning": false,
+    "strict_blind": true,
+    "train_only_review_artifacts": [
+      "archive_reviews",
+      "source_reviews",
+      "historical_reviews",
+      "citation_trace",
+      "reference_corrections",
+      "m2_overlays"
+    ]
+  },
+  "khang_approval_source": "user_confirmed_freeze:2026-11-25T17:58:22Z",
+  "khanh_approval_commit": "974c5abbef978ec7b4c1560010626b2937858c67",
+  "package_staging_manifest_sha256": "ce1e138b284294c9315d0447c8ffaae19d2ad7b70301b3657be80ee9981defee",
+  "rule_version": "khanh-cascade-m3-v3-review",
+  "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+  "snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+  "status": "FROZEN",
+  "v3_scripts_sha256": {
+    "adjudicate_v3.py": "d6a60e5ee307363823a913f8c35cae9b92cf7699c478d66c64ea27df45dcb1dd",
+    "reconcile_m3_v3_m1.py": "a28bb06f5f685f0e62bf41cf1650364dc182c093988cdfd805c4bed9aa0629b4",
+    "recover_m3_v3_m2_bibtex.py": "4514c172595818e091ef4dc73f0d4b915b158c32fded97218c0f8adbf7e274d3",
+    "release_m3_frozen_labels.py": "eb1cf82c4c860953639d20da99838d67f7687d6166d99f208ab9916e1b949e04",
+    "review_m3_v3_train.py": "6f412f0e40df217d6f83363b44fbfde3213d443cc7864cccaf6f8027663f2bd2",
+    "run_m3_export_v3.py": "6e49c4db0d47b8df08babaa6b20e4e0006582e21858190e5d4952eaa95feca04"
+  }
+}
