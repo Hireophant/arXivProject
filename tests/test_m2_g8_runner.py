@@ -4,13 +4,61 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from threading import Event
+from unittest.mock import patch
 
-from src.m2 import normalize
+from src.m2 import normalize, run_m2
 from src.m2.models import Node
 from src.m2.run_m2 import PARSER_SCHEMA_VERSION, _normalize_tree, archive_output, _write_paper_stats_jsonl, process_paper
 
 
 class RunnerIntegrationTests(unittest.TestCase):
+    def test_benchmark_samples_ram_during_parquet_export(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            version = root / "raw" / "2603.00001" / "v1"
+            version.mkdir(parents=True)
+            (version.parent / "metadata.json").write_text(
+                json.dumps({"arxiv_id": "2603.00001", "versions": [{"version": "v1", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+            (version / "main.tex").write_text(
+                r"\documentclass{article}\begin{document}A sentence.\end{document}",
+                encoding="utf-8",
+            )
+            output = root / "processed"
+            args = run_m2.build_argument_parser().parse_args([
+                "--input", str(root / "raw"), "--output", str(output),
+                "--workers", "1", "--parquet",
+            ])
+            exporting, export_sampled = Event(), Event()
+
+            def sample_ram(_sampler):
+                if exporting.is_set():
+                    export_sampled.set()
+                    return 256.0
+                return 64.0
+
+            def export_tables(*_args, **_kwargs):
+                exporting.set()
+                try:
+                    self.assertTrue(export_sampled.wait(timeout=2))
+                finally:
+                    exporting.clear()
+                return output / "tables"
+
+            with patch.object(run_m2.MemorySampler, "_sample_once", sample_ram), patch.object(
+                run_m2, "export_parquet_tables", side_effect=export_tables
+            ):
+                self.assertEqual(run_m2.run(args), 0)
+
+            benchmark = output / "benchmark"
+            receipt = json.loads((benchmark / "benchmark_receipt.json").read_text(encoding="utf-8"))
+            self.assertEqual(receipt["boundaries"]["parse_phase"]["peak_ram_mb"], 64.0)
+            self.assertEqual(receipt["boundaries"]["ram_sampling_scope"], "parse_and_export")
+            self.assertEqual(receipt["metrics"]["peak_ram_mb"], 256.0)
+            self.assertIn(",256.000", (benchmark / "resource_samples.csv").read_text(encoding="utf-8"))
+
     def test_end_to_end_paper_outputs_and_diagnostics(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

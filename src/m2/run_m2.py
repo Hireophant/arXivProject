@@ -1688,38 +1688,40 @@ def run(args: argparse.Namespace) -> int:
                         }
                         errors.append(record)
                         print(f"[{index}/{len(futures)}] {paper.name}: ERROR {error}", file=sys.stderr)
+        parse_wall_time = time.perf_counter() - started
+        parse_sample_count = len(memory.samples_mb) if args.parquet else None
+        freshly_processed = [row for row in results if row["status"] == "ok"]
+        not_reprocessed = reprocess_set - {str(row["arxiv_id"]).replace(".", "-") for row in freshly_processed}
+        if not_reprocessed:
+            errors.append({"paper": ", ".join(sorted(not_reprocessed)),
+                           "error": "Requested papers were not reprocessed", "traceback": ""})
+        completed = [row for row in results if row["status"] in {"ok", "skipped"}]
+        skipped = [row for row in results if row["status"] == "skipped"]
+        paper_stats_records = _write_paper_stats_jsonl(
+            output_root, [str(row["arxiv_id"]) for row in completed]
+        )
+
+        benchmark_dir = output_root / "benchmark"
+        benchmark_dir.mkdir(parents=True, exist_ok=True)
+
+        export_wall_time = 0.0
+        export_mode = getattr(args, "export_mode", "handoff")
+        if args.parquet:
+            export_started = time.perf_counter()
+            try:
+                parquet_dest = export_parquet_tables(
+                    output_root, input_root=input_root, export_mode=export_mode, run_id=run_id
+                )
+                print(f"Parquet tables exported ({export_mode} mode) to: {parquet_dest}")
+            except Exception as p_err:
+                print(f"Parquet export failed: {p_err}", file=sys.stderr)
+                errors.append({"paper": "corpus_parquet_export", "error": str(p_err), "traceback": traceback.format_exc()})
+            export_wall_time = time.perf_counter() - export_started
     finally:
         memory.stop()
 
-    parse_wall_time = time.perf_counter() - started
-    freshly_processed = [row for row in results if row["status"] == "ok"]
-    not_reprocessed = reprocess_set - {str(row["arxiv_id"]).replace(".", "-") for row in freshly_processed}
-    if not_reprocessed:
-        errors.append({"paper": ", ".join(sorted(not_reprocessed)),
-                       "error": "Requested papers were not reprocessed", "traceback": ""})
-    completed = [row for row in results if row["status"] in {"ok", "skipped"}]
-    skipped = [row for row in results if row["status"] == "skipped"]
-    paper_stats_records = _write_paper_stats_jsonl(
-        output_root, [str(row["arxiv_id"]) for row in completed]
-    )
-
-    benchmark_dir = output_root / "benchmark"
-    benchmark_dir.mkdir(parents=True, exist_ok=True)
     memory.save_csv(benchmark_dir / f"resource_samples_{run_id}.csv")
-
-    export_wall_time = 0.0
-    export_mode = getattr(args, "export_mode", "handoff")
-    if args.parquet:
-        export_started = time.perf_counter()
-        try:
-            parquet_dest = export_parquet_tables(
-                output_root, input_root=input_root, export_mode=export_mode, run_id=run_id
-            )
-            print(f"Parquet tables exported ({export_mode} mode) to: {parquet_dest}")
-        except Exception as p_err:
-            print(f"Parquet export failed: {p_err}", file=sys.stderr)
-            errors.append({"paper": "corpus_parquet_export", "error": str(p_err), "traceback": traceback.format_exc()})
-        export_wall_time = time.perf_counter() - export_started
+    parse_ram_samples = memory.samples_mb[:parse_sample_count]
 
     total_wall_time = parse_wall_time + export_wall_time
     parse_wall_time_s = round(parse_wall_time, 3)
@@ -1865,9 +1867,9 @@ def run(args: argparse.Namespace) -> int:
                 "wall_seconds_per_publication": wall_seconds_per_pub,
                 "worker_task_avg_seconds": worker_task_avg,
                 "throughput_publications_per_second": throughput_pubs_per_sec,
-                "peak_ram_mb": memory.peak_mb,
-                "avg_ram_mb": memory.average_mb,
-                "ram_samples_count": len(memory.samples),
+                "peak_ram_mb": round(max(parse_ram_samples), 3) if parse_ram_samples else None,
+                "avg_ram_mb": round(sum(parse_ram_samples) / len(parse_ram_samples), 3) if parse_ram_samples else None,
+                "ram_samples_count": len(parse_ram_samples),
             },
             "export_phase": {
                 "enabled": bool(args.parquet),
@@ -1875,6 +1877,7 @@ def run(args: argparse.Namespace) -> int:
                 "wall_time_s": export_wall_time_s,
             },
             "total_wall_time_s": total_wall_time_s,
+            "ram_sampling_scope": "parse_and_export" if args.parquet else "parse",
         },
         "config": {
             "workers": workers,
