@@ -13,7 +13,7 @@ import numpy as np
 
 from scripts.m3_manual_packets import MEMBERS, check
 from src.matching.cleaning import clean_entry, clean_reference
-from src.matching.contracts import FEATURE_COLUMNS
+from src.matching.contracts import FEATURE_COLUMNS, FEATURE_COLUMNS_V2
 from src.matching.features import build_features
 from src.matching.inputs import (
     _read_table, _snapshot, compute_content_sha256 as digest, read_annotation_csv,
@@ -118,7 +118,10 @@ def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL, *, replay
     return entries, refs, labels, parts, hashes, combined
 
 
-def prepare(corpus, dest, cache, **paths):
+def prepare(corpus, dest, cache, *, feature_version='v1', **paths):
+    if feature_version not in ('v1', 'v2'):
+        raise ValueError(f'Unsupported feature_version: {feature_version!r}')
+    columns = FEATURE_COLUMNS_V2 if feature_version == 'v2' else FEATURE_COLUMNS
     entries, refs, labels, parts, hashes, combined = read_inputs(corpus, **paths)
     cache.mkdir(parents=True, exist_ok=True)
     dest.mkdir(parents=True, exist_ok=True)
@@ -140,14 +143,14 @@ def prepare(corpus, dest, cache, **paths):
             clean_bib = [clean_entry(r, version='v2') for r in bib]
             clean_refs = [clean_reference(r, version='v2') for r in candidates]
             # build_features sorts entries and candidates exactly as the registry above.
-            features = build_features(clean_bib, clean_refs)
+            features = build_features(clean_bib, clean_refs, feature_version=feature_version)
             require(len(features) == len(keys) * len(ids), 'Pair coverage mismatch: ' + pid)
             if features:
-                blocks.append(np.asarray([[r[c] for c in FEATURE_COLUMNS] for r in features],
+                blocks.append(np.asarray([[r[c] for c in columns] for r in features],
                                          dtype=np.float32))
             if len(registry) % 250 == 0:
                 print('Prepared', len(registry), 'papers', flush=True)
-        matrix = np.concatenate(blocks) if blocks else np.empty((0, len(FEATURE_COLUMNS)), np.float32)
+        matrix = np.concatenate(blocks) if blocks else np.empty((0, len(columns)), np.float32)
         np.save(cache / (part + '.npy'), matrix)
     write_json(cache / 'registry.json', registry)
     return hashes

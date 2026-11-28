@@ -16,11 +16,21 @@ import random
 import re
 import tempfile
 
-from .cleaning import _first_author_surname, _text
+from .cleaning import (
+    _author_fallback_tokens,
+    _compact_from_folded,
+    _first_author_surname,
+    _first_author_surname_folded,
+    _fold_text,
+    _parse_ref_year_int,
+    _parse_year_int,
+    _text,
+)
 from .contracts import (
     CleanEntry, CleanReference, EntryRow, LabelRow, MatcherConfig,
     ReferenceRow, validate_records,
 )
+from .features import normalized_levenshtein
 
 
 def _validate_table(table: str, rows: Sequence[dict], key_columns: tuple[str, ...]) -> None:
@@ -82,6 +92,24 @@ def _title_jaccard(left: str, right: str) -> float:
 def _parts(title: str) -> set[str]:
     # Keep explicit part designators distinct, even in long near-identical titles.
     return set(re.findall(r'\bpart\s+([ivxlcdm]+|\d+)\b', title.lower()))
+
+
+def _compatible_titles_v3(left: str, right: str) -> bool:
+    for pat in (
+        r'\bpart\s+([ivxlcdm]+|\d+)\b',
+        r'\bvol(?:ume)?\.?\s*(\d+|[ivxlcdm]+)\b',
+        r'\bd\s*=\s*(\d+)\b',
+    ):
+        lp, rp = set(re.findall(pat, left)), set(re.findall(pat, right))
+        if lp and rp and lp != rp:
+            return False
+    for marker in (
+        'reply to', 'comment on', 'erratum', 'corrigendum',
+        'addendum', 'supplemental material', 'supplementary',
+    ):
+        if (marker in left) != (marker in right):
+            return False
+    return True
 
 
 def _validate_clean(table: str, rows: Sequence[dict]) -> None:
@@ -175,6 +203,166 @@ def suggest_label(
             return label('PENDING', 'cited_id_disagrees_with_text', cited_arxiv_ids=cited, plausible=plausible)
         if len(plausible) > 1:
             return label('PENDING', 'ambiguous_candidates', plausible=plausible, unresolved=unresolved)
+        if unresolved:
+            return label('PENDING', 'incomplete_or_conflicting_candidate_evidence',
+                         plausible=plausible, unresolved=unresolved)
+        if plausible:
+            match = plausible[0]
+            return label('MATCH', match['rule'], match['ref_arxiv_id'], match_evidence=match)
+        return label('NO_MATCH', 'no_candidate_passed', cited_arxiv_ids=cited)
+
+    # v3 policy: NFKD folding + compact Levenshtein + author fallback + soft year + margin
+    if config.rule_version in ('khanh-cascade-m3-v3', 'khanh-cascade-v3'):
+        cited = entry['cited_arxiv_ids']
+        if len(cited) > 1:
+            return label('PENDING', 'conflicting_cited_ids', cited_arxiv_ids=cited)
+
+        e_fold = entry['title_folded'] if 'title_folded' in entry else _fold_text(entry['title_clean'])
+        e_comp = _compact_from_folded(e_fold)
+        e_fb = set(
+            entry['author_fallback_tokens']
+            if 'author_fallback_tokens' in entry
+            else _author_fallback_tokens(entry.get('authors'), entry['author_keys'])[1]
+        )
+        e_year = entry['year_int'] if 'year_int' in entry else _parse_year_int(entry.get('year'))
+        e_first_sur = _first_author_surname_folded(entry.get('authors'), version='v2')
+
+        def _cand_fold(row: CleanReference) -> str:
+            return row['title_folded'] if 'title_folded' in row else _fold_text(row['title_clean'])
+
+        def _cand_fb(row: CleanReference) -> set[str]:
+            if 'author_fallback_tokens' in row:
+                return set(row['author_fallback_tokens'])
+            return set(_author_fallback_tokens(row.get('ref_authors'), row['author_keys'])[1])
+
+        def _has_author_overlap(cand: CleanReference, r_fb: set[str]) -> tuple[list[str], list[str], bool]:
+            common_keys = sorted(set(entry['author_keys']) & set(cand['author_keys']))
+            common_fb = sorted(e_fb & r_fb)
+            if common_keys or common_fb:
+                return common_keys, common_fb, True
+            if e_fb and r_fb and len(e_fb) <= 25 and len(r_fb) <= 25:
+                for a in e_fb:
+                    if len(a) < 5:
+                        continue
+                    for b in r_fb:
+                        if len(b) >= 5 and normalized_levenshtein(a, b) >= 0.88:
+                            return common_keys, common_fb, True
+            return common_keys, common_fb, False
+
+        if cited and len(cited) == 1:
+            cited_id = cited[0]
+            cited_cand = next((row for row in candidates if row['ref_arxiv_id'] == cited_id), None)
+            if cited_cand is not None:
+                disagrees = False
+                if not entry['title_missing'] and not cited_cand['title_missing']:
+                    r_fold = _cand_fold(cited_cand)
+                    r_comp = _compact_from_folded(r_fold)
+                    r_fb = _cand_fb(cited_cand)
+                    id_jac = max(_title_jaccard(e_fold, r_fold), _title_jaccard(e_comp, r_comp))
+                    id_lev = max(normalized_levenshtein(e_fold, r_fold), normalized_levenshtein(e_comp, r_comp))
+                    _, _, id_has_auth = _has_author_overlap(cited_cand, r_fb)
+                    if max(id_jac, id_lev) < 0.25 and not id_has_auth:
+                        for c in candidates:
+                            if c['ref_arxiv_id'] != cited_id and not c['title_missing']:
+                                cf = _cand_fold(c)
+                                cc = _compact_from_folded(cf)
+                                c_jac = max(_title_jaccard(e_fold, cf), _title_jaccard(e_comp, cc))
+                                c_lev = max(normalized_levenshtein(e_fold, cf), normalized_levenshtein(e_comp, cc))
+                                if 0.5 * c_jac + 0.5 * c_lev >= config.title_threshold:
+                                    disagrees = True
+                                    break
+                if disagrees:
+                    return label('PENDING', 'cited_id_disagrees_with_text', cited_arxiv_ids=cited)
+                return label('MATCH', 'arxiv_id', cited_id)
+
+        if not candidates:
+            return label('NO_MATCH', 'verified_empty_pool')
+        if entry['title_missing'] or (entry['authors_missing'] and not e_fb):
+            return label('PENDING', 'entry_missing_metadata')
+
+        plausible, unresolved, ranked_scores = [], [], []
+        for candidate in candidates:
+            identifier = candidate['ref_arxiv_id']
+            r_fold = _cand_fold(candidate)
+            r_comp = _compact_from_folded(r_fold)
+            r_fb = _cand_fb(candidate)
+            if candidate['title_missing'] or (candidate['authors_missing'] and not r_fb):
+                if not candidate['title_missing'] and e_fold:
+                    jac = max(_title_jaccard(e_fold, r_fold), _title_jaccard(e_comp, r_comp))
+                    lev = max(normalized_levenshtein(e_fold, r_fold), normalized_levenshtein(e_comp, r_comp))
+                    if jac < 0.2 and lev < 0.35 and (not cited or cited[0] != identifier):
+                        continue
+                    if 0.5 * jac + 0.5 * lev >= config.title_threshold:
+                        unresolved.append(dict(ref_arxiv_id=identifier, reason='candidate_missing_metadata', title_jaccard=jac))
+                        continue
+                unresolved.append(dict(ref_arxiv_id=identifier, reason='candidate_missing_metadata'))
+                continue
+
+            jac = max(_title_jaccard(e_fold, r_fold), _title_jaccard(e_comp, r_comp))
+            lev = max(normalized_levenshtein(e_fold, r_fold), normalized_levenshtein(e_comp, r_comp))
+            title_sim = 0.5 * jac + 0.5 * lev
+            min_words = min(len(e_fold.split()), len(r_fold.split()))
+
+            common_keys, common_fb, has_author = _has_author_overlap(candidate, r_fb)
+            disjoint_author = bool((entry['author_keys'] or e_fb) and (candidate['author_keys'] or r_fb) and not has_author)
+
+            r_year = (
+                candidate['ref_year_int']
+                if 'ref_year_int' in candidate
+                else _parse_ref_year_int(candidate.get('ref_submission_date'))
+            )
+            year_adj = (0.01 if abs(e_year - r_year) <= 1 else -0.025) if (e_year is not None and r_year is not None) else 0.0
+            author_adj = -0.09 if disjoint_author else 0.0
+            combined_score = title_sim + year_adj + author_adj
+            ranked_scores.append((combined_score, title_sim, identifier))
+
+            if min_words < 3 and not has_author:
+                continue
+
+            r_first_sur = _first_author_surname_folded(candidate.get('ref_authors'), version='v2')
+            exact_title = (e_fold == r_fold or (bool(e_comp) and e_comp == r_comp))
+            exact = exact_title and (
+                (e_first_sur is not None and e_first_sur == r_first_sur)
+                or (has_author and not (e_first_sur and r_first_sur and e_first_sur != r_first_sur))
+            )
+            fuzzy = (
+                title_sim >= config.title_threshold
+                and combined_score >= (config.title_threshold - 0.03)
+                and has_author
+            )
+            if not (exact or fuzzy):
+                continue
+            if not _compatible_titles_v3(e_fold, r_fold):
+                unresolved.append(dict(ref_arxiv_id=identifier, reason='conflicting_parts', title_jaccard=jac, title_sim=title_sim))
+                continue
+            plausible.append(dict(
+                ref_arxiv_id=identifier,
+                rule='exact' if exact else 'fuzzy',
+                title_jaccard=jac,
+                title_levenshtein=lev,
+                title_sim=title_sim,
+                combined_score=combined_score,
+                common_author_keys=common_keys,
+                common_author_fallback=common_fb,
+            ))
+
+        if cited and plausible:
+            return label('PENDING', 'cited_id_disagrees_with_text', cited_arxiv_ids=cited, plausible=plausible)
+        if len(plausible) > 1:
+            return label('PENDING', 'ambiguous_candidates', plausible=plausible, unresolved=unresolved)
+        if len(plausible) == 1 and len(ranked_scores) >= 2:
+            ranked_scores.sort(key=lambda item: (-item[0], -item[1], item[2]))
+            best_id = plausible[0]['ref_arxiv_id']
+            best_score = plausible[0]['combined_score']
+            second_score = next((s for s, _, cid in ranked_scores if cid != best_id), None)
+            if second_score is not None and (best_score - second_score) < 0.035:
+                return label(
+                    'PENDING',
+                    'ambiguous_margin',
+                    margin=round(best_score - second_score, 6),
+                    plausible=plausible,
+                    unresolved=unresolved,
+                )
         if unresolved:
             return label('PENDING', 'incomplete_or_conflicting_candidate_evidence',
                          plausible=plausible, unresolved=unresolved)

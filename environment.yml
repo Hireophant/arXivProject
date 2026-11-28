@@ -17,6 +17,7 @@ dependencies:
   - bibtexparser>=1.4,<2
   # Milestone 3 dependencies
   - scikit-learn>=1.7.2
-  - xgboost>=3.0.0
+  - rapidfuzz>=3.9,<4  # Optional fast Levenshtein; pure-Python fallback used if absent.
+  - xgboost>=3.0.0  # Optional for xgboost_classifier / lambdamart candidates; sklearn learners run without it.
   - joblib>=1.5.0
   - pytest>=8.0.0

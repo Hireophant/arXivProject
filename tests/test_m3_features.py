@@ -3,8 +3,13 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from src.matching.contracts import FEATURE_COLUMNS, validate_records
-from src.matching.features import build_features
+from src.matching.cleaning import clean_entry, clean_reference
+from src.matching.contracts import FEATURE_COLUMNS, FEATURE_COLUMNS_V2, validate_records
+from src.matching.features import (
+    _pure_python_normalized_levenshtein,
+    build_features,
+    normalized_levenshtein,
+)
 from src.matching.inputs import read_pack_table
 
 
@@ -89,6 +94,86 @@ class FeatureTests(unittest.TestCase):
         self.assertFalse(any(r['arxiv_id'] in ('2606.10002', '2606.10003') for r in rows))
         self.assertEqual((entries, references), original)
         validate_records('features', rows)
+
+    def test_feature_columns_v2_backward_compatible_on_f1_clean_and_ranges(self):
+        self.assertEqual(FEATURE_COLUMNS_V2[:len(FEATURE_COLUMNS)], FEATURE_COLUMNS)
+        self.assertEqual(len(FEATURE_COLUMNS_V2), 23)
+        rows = build_features(self.entries, self.references, feature_version='v2')
+        self.assertEqual(len(rows), 23)
+        self.assertEqual(list(rows[0]), ['arxiv_id', 'citation_key', 'ref_arxiv_id', *FEATURE_COLUMNS_V2])
+        validate_records('features', rows)
+        validate_records('features_v2', rows)
+
+        bad_extra = {**rows[0], 'label': 1}
+        with self.assertRaisesRegex(ValueError, 'columns'):
+            validate_records('features', [bad_extra])
+        bad_range = {**rows[0], 'year_abs_diff': -2.0}
+        with self.assertRaisesRegex(ValueError, 'invalid range'):
+            validate_records('features_v2', [bad_range])
+
+    def test_pure_python_levenshtein_year_compact_and_buyukcolaka_v2_signals(self):
+        self.assertEqual(_pure_python_normalized_levenshtein('abc', 'abc'), 1.0)
+        self.assertEqual(_pure_python_normalized_levenshtein('', 'abc'), 0.0)
+        self.assertAlmostEqual(_pure_python_normalized_levenshtein('buyukcolaka', 'buyukcolak'), 10 / 11)
+        self.assertAlmostEqual(normalized_levenshtein('bi2te3', 'bi2te3'), 1.0)
+
+        buyuk_entry = clean_entry({
+            'arxiv_id': '2606.18172',
+            'citation_key': 'Buyukcolaka',
+            'entry_type': 'misc',
+            'title': None,
+            'authors': ['Y. Büyükçolaka', 'On Well-VE-Dominated Graphs. Preprint. Arxiv. 2512.12231'],
+            'year': 2025,
+            'doi': None,
+            'journal': None,
+            'url': None,
+        })
+        buyuk_ref = clean_reference({
+            'arxiv_id': '2606.18172',
+            'ref_arxiv_id': '2512.12231',
+            'ref_title': 'Well-VE-Dominated Graphs',
+            'ref_authors': ['Yasemin Büyükçolak'],
+            'ref_submission_date': '2025-12-13',
+            'ref_s2_id': None,
+        })
+        other_ref = clean_reference({
+            'arxiv_id': '2606.18172',
+            'ref_arxiv_id': '2001.00001',
+            'ref_title': 'Unrelated Graph Paper',
+            'ref_authors': ['John Doe'],
+            'ref_submission_date': '2020-01-01',
+            'ref_s2_id': None,
+        })
+        v2_rows = build_features([buyuk_entry], [buyuk_ref, other_ref], feature_version='v2')
+        by_ref = {r['ref_arxiv_id']: r for r in v2_rows}
+        match_row = by_ref['2512.12231']
+        other_row = by_ref['2001.00001']
+        self.assertEqual(match_row['arxiv_id_signal'], 1.0)
+        self.assertEqual(match_row['year_abs_diff'], 0.0)
+        self.assertEqual(match_row['year_close_flag'], 1)
+        self.assertEqual(match_row['year_missing'], 0)
+        self.assertGreater(match_row['author_surname_levenshtein'], 0.9)
+        self.assertEqual(other_row['arxiv_id_signal'], -1.0)
+        self.assertEqual(other_row['year_abs_diff'], 5.0)
+        self.assertEqual(other_row['year_close_flag'], 0)
+        self.assertEqual(other_row['author_disjoint_flag'], 1)
+
+        # Compact formula title similarity & short-title no-author flag
+        f_entry = clean_entry({
+            'arxiv_id': '2602.00251', 'citation_key': 'fu', 'entry_type': 'article',
+            'title': 'Bi_2Te_3', 'authors': ['Other Person'], 'year': None,
+            'doi': None, 'journal': None, 'url': None,
+        })
+        f_ref = clean_reference({
+            'arxiv_id': '2602.00251', 'ref_arxiv_id': '0908.1418',
+            'ref_title': 'Bi2Te3.', 'ref_authors': ['L. Fu'],
+            'ref_submission_date': None, 'ref_s2_id': None,
+        })
+        f_row, = build_features([f_entry], [f_ref], feature_version='v2')
+        self.assertEqual(f_row['title_compact_levenshtein'], 1.0)
+        self.assertEqual(f_row['title_short_no_author_flag'], 1)
+        self.assertEqual(f_row['year_abs_diff'], -1.0)
+        self.assertEqual(f_row['year_missing'], 1)
 
 
 if __name__ == '__main__':

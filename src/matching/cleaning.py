@@ -53,6 +53,26 @@ _CITED = re.compile(
     r'|(?<![\w./])arxiv:\s*|(?<![\w/])10\.48550/arxiv\.)'
     r'([^\s{}<>\[\]()";,]+)', re.IGNORECASE,
 )
+_CITED_V2 = re.compile(
+    r'(?:https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf|html)/'
+    r'|(?:https?://(?:dx\.)?doi\.org/)?10\.48550/arxiv\.'
+    r'|(?<![\w./])arxiv:\s*'
+    r'|(?<![\w./])arxiv\.\s*(?=\d{4}[.-]\d{4,5}|[a-z][a-z0-9.-]*/\d{7}))'
+    r'([^\s{}<>\[\]()";,]+)', re.IGNORECASE,
+)
+_CITED_IN_AUTHORS = re.compile(
+    r'(?:(?<![\w./])arxiv:\s*|(?<![\w./])arxiv\.\s*(?=\d{4}[.-]\d{4,5}|[a-z][a-z0-9.-]*/\d{7}))'
+    r'([^\s{}<>\[\]()";,]+)', re.IGNORECASE,
+)
+_ASCII_REPLACEMENTS = str.maketrans({
+    'ø': 'o', 'ł': 'l', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd',
+})
+_INIT_TOKEN_RE = re.compile(r'^(?:[A-Za-z]\.|[A-Za-z]|[A-Z]{2,3}|(?:[A-Za-z]\.){2,3})$')
+_ORG_PREFIXES = (
+    'openai', 'qwen', 'gemma', 'llama', 'deepseek', 'mistral',
+    'claude', 'gemini', 'anthropic', 'google', 'meta', 'nvidia', 'microsoft',
+)
+_GENERIC_AUTHORS = {'anonymous', 'multiple authors', 'unknown', 'et al', 'others', 'collaboration'}
 
 
 def _latex_text(value: str, version: str = 'v2') -> str:
@@ -319,6 +339,157 @@ def _authors(
     return sorted(keys), incomplete
 
 
+def _fold_text(text: str) -> str:
+    normalized = unicodedata.normalize('NFKD', text.lower().translate(_ASCII_REPLACEMENTS))
+    stripped = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    return ' '.join(stripped.split())
+
+
+def ascii_fold(value: str | None, version: str = 'v2') -> str:
+    """Fold Unicode accents/special Latin characters to ASCII on normalized text."""
+    if not value:
+        return ''
+    return _fold_text(_text(value, version=version))
+
+
+def compact_title(value: str | None, version: str = 'v2') -> str:
+    """Fold title and join internal formula separators like Bi_2Te_3 -> bi2te3."""
+    folded = ascii_fold(value, version=version)
+    folded = re.sub(r'(?<=[a-z0-9])[_-]+(?=[a-z0-9])', '', folded)
+    return ' '.join(re.findall(r'[a-z0-9]+', folded))
+
+
+def _compact_from_folded(folded: str) -> str:
+    joined = re.sub(r'(?<=[a-z0-9])[_-]+(?=[a-z0-9])', '', folded)
+    return ' '.join(re.findall(r'[a-z0-9]+', joined))
+
+
+def _parse_year_int(value: object) -> int | None:
+    if type(value) is int and 1900 <= value <= 2100:
+        return value
+    return None
+
+
+def _parse_ref_year_int(ref_submission_date: str | None) -> int | None:
+    if isinstance(ref_submission_date, str) and len(ref_submission_date) >= 4 and ref_submission_date[:4].isdigit():
+        year = int(ref_submission_date[:4])
+        if 1900 <= year <= 2100:
+            return year
+    return None
+
+
+def _norm_surname_variants(value: str) -> list[str]:
+    folded = _fold_text(value)
+    words = [w for w in folded.replace('-', ' ').replace("'", '').replace('’', '').split() if w]
+    variants: list[str] = []
+    if words:
+        joined_all = ''.join(re.findall(r'[a-z]+', ''.join(words)))
+        if joined_all:
+            variants.append(joined_all)
+        while len(words) > 1 and words[0] in _PARTICLES:
+            words = words[1:]
+        stripped = ''.join(re.findall(r'[a-z]+', ''.join(words)))
+        if stripped and stripped not in variants:
+            variants.append(stripped)
+    return variants
+
+
+def _author_fallback_tokens(
+    authors: list[str] | None,
+    author_keys: list[str] | None = None,
+    version: str = 'v2',
+) -> tuple[list[str], list[str]]:
+    """Return (authors_folded, author_fallback_tokens) deterministically without modifying author_keys."""
+    authors_folded = sorted({_fold_text(k) for k in (author_keys or ()) if _fold_text(k)})
+    fallback: set[str] = set()
+    for key in author_keys or ():
+        folded_key = _fold_text(key)
+        if not folded_key:
+            continue
+        if folded_key in _ORGANIZATIONS:
+            fallback.add(folded_key)
+        elif ' ' in folded_key:
+            sur = folded_key.rsplit(' ', 1)[0]
+            fallback.update(_norm_surname_variants(sur))
+    if not authors:
+        return authors_folded, sorted(fallback)
+
+    expanded: list[str] = []
+    for raw in authors:
+        if not isinstance(raw, str) or '\ufffd' in raw:
+            continue
+        if _CITED_IN_AUTHORS.search(raw):
+            continue
+        cleaned = _INCOMPLETE.sub('', _text(raw, version=version)).strip(' ,;')
+        if not cleaned or _fold_text(cleaned) in _GENERIC_AUTHORS:
+            continue
+        if re.search(r'\band\b', cleaned):
+            for part in re.split(r',?\s+\band\b\s+', cleaned):
+                part = part.strip(' ,;')
+                if not part:
+                    continue
+                if ',' in part and all(len(seg.strip().split()) >= 2 for seg in part.split(',')):
+                    expanded.extend(seg.strip() for seg in part.split(',') if seg.strip())
+                else:
+                    expanded.append(part)
+        else:
+            expanded.append(cleaned)
+
+    for item in expanded:
+        if '\ufffd' in item:
+            continue
+        low = _fold_text(item)
+        if not low or low in _GENERIC_AUTHORS or 'collaboration' in low.split():
+            continue
+        if low in _ORGANIZATIONS:
+            fallback.add(low)
+            continue
+        matched_org = next((org for org in _ORG_PREFIXES if low.startswith(org + ' ')), None)
+        if matched_org:
+            fallback.add(matched_org)
+        try:
+            key = _author_key(item, version=version)
+            folded_key = _fold_text(key)
+            if folded_key in _ORGANIZATIONS:
+                fallback.add(folded_key)
+            elif ' ' in folded_key:
+                fallback.update(_norm_surname_variants(folded_key.rsplit(' ', 1)[0]))
+            continue
+        except ValueError:
+            pass
+
+        raw_clean = re.sub(r'\[.*?\]|\(.*?\)', '', unicodedata.normalize('NFKD', item.translate(_ASCII_REPLACEMENTS)))
+        raw_clean = ''.join(c for c in raw_clean if not unicodedata.combining(c)).strip()
+        if ',' in raw_clean:
+            parts = [p.strip() for p in raw_clean.split(',') if p.strip()]
+            if len(parts) >= 2:
+                fallback.update(_norm_surname_variants(parts[0]))
+                continue
+        tokens = [
+            t for t in raw_clean.replace("'", '').replace('’', '').split()
+            if t.rstrip('.').lower() not in _SUFFIXES
+        ]
+        if len(tokens) == 1:
+            if re.fullmatch(r'[A-Za-z-]+', tokens[0]):
+                for variant in _norm_surname_variants(tokens[0]):
+                    if len(variant) >= 2:
+                        fallback.add(variant)
+        elif 2 <= len(tokens) <= 6:
+            if _INIT_TOKEN_RE.fullmatch(tokens[-1]):
+                idx = len(tokens) - 1
+                while idx > 1 and _INIT_TOKEN_RE.fullmatch(tokens[idx - 1]):
+                    idx -= 1
+                sur_part = ' '.join(tokens[:idx])
+            else:
+                p_idx = len(tokens) - 1
+                while p_idx > 0 and tokens[p_idx - 1].lower() in _PARTICLES:
+                    p_idx -= 1
+                sur_part = ' '.join(tokens[p_idx:])
+            fallback.update(_norm_surname_variants(sur_part))
+
+    return authors_folded, sorted(t for t in fallback if t.strip())
+
+
 def _first_author_surname(authors: list[str] | None, version: str = 'v2') -> str | None:
     """Reuse the cleaner's name policy while preserving the raw author order.
 
@@ -347,30 +518,60 @@ def _first_author_surname(authors: list[str] | None, version: str = 'v2') -> str
         return None
 
 
+def _first_author_surname_folded(authors: list[str] | None, version: str = 'v2') -> str | None:
+    sur = _first_author_surname(authors, version=version)
+    return _fold_text(sur) if sur else None
+
+
 def _cited_ids(row: EntryRow, diagnostics: list[dict] | None = None, version: str = 'v2') -> list[str]:
     identifiers = set()
-    for field in ('url', 'journal', 'doi'):
-        for match in _CITED.finditer(row.get(field) or ''):
-            value = match.group(1).rstrip('.:')
-            value = re.split(r'[?#]', value, maxsplit=1)[0]
-            if value.endswith('.pdf'):
-                value = value[:-4]
-            try:
-                identifiers.add(normalize_arxiv_id(value))
-            except ValueError as exc:
-                if version == 'v1':
+    if version == 'v1':
+        for field in ('url', 'journal', 'doi'):
+            for match in _CITED.finditer(row.get(field) or ''):
+                value = match.group(1).rstrip('.:')
+                value = re.split(r'[?#]', value, maxsplit=1)[0]
+                if value.endswith('.pdf'):
+                    value = value[:-4]
+                try:
+                    identifiers.add(normalize_arxiv_id(value))
+                except ValueError as exc:
                     raise ValueError(f'{field}: invalid cited arXiv ID {value!r}') from exc
-                if diagnostics is not None:
-                    diagnostics.append({
-                        'arxiv_id': row.get('arxiv_id'),
-                        'key_or_ref': row.get('citation_key'),
-                        'record_type': 'bibtex',
-                        'field': field,
-                        'raw_value': value,
-                        'error_reason': f'{field}: invalid cited arXiv ID {value!r}',
-                        'policy_version': 'khanh-author-per-name-v2',
-                        'review_status': 'RECORDED_DIAGNOSTIC',
-                    })
+        return sorted(identifiers)
+
+    def _record_or_add(field: str, raw_val: str) -> None:
+        value = raw_val.rstrip('.:')
+        value = re.split(r'[?#]', value, maxsplit=1)[0]
+        if value.lower().endswith(('.pdf', '.html')):
+            value = value.rsplit('.', 1)[0]
+        try:
+            identifiers.add(normalize_arxiv_id(value))
+        except ValueError:
+            if diagnostics is not None:
+                diagnostics.append({
+                    'arxiv_id': row.get('arxiv_id'),
+                    'key_or_ref': row.get('citation_key'),
+                    'record_type': 'bibtex',
+                    'field': field,
+                    'raw_value': value,
+                    'error_reason': f'{field}: invalid cited arXiv ID {value!r}',
+                    'policy_version': 'khanh-author-per-name-v2',
+                    'review_status': 'RECORDED_DIAGNOSTIC',
+                })
+
+    for field in ('url', 'journal', 'doi', 'title'):
+        for match in _CITED_V2.finditer(row.get(field) or ''):
+            _record_or_add(field, match.group(1))
+
+    if row.get('eprint'):
+        prefix = row.get('archiveprefix')
+        if prefix is None or (isinstance(prefix, str) and prefix.strip().lower() in ('', 'arxiv')):
+            _record_or_add('eprint', str(row['eprint']).strip())
+
+    for author in row.get('authors') or ():
+        if isinstance(author, str):
+            for match in _CITED_IN_AUTHORS.finditer(author):
+                _record_or_add('authors', match.group(1))
+
     return sorted(identifiers)
 
 
@@ -397,8 +598,9 @@ def _clean(
             'arxiv_id': result['arxiv_id'],
             'key_or_ref': result['ref_arxiv_id' if reference else 'citation_key'],
         }
+        raw_authors = result['ref_authors' if reference else 'authors']
         keys, incomplete = _authors(
-            result['ref_authors' if reference else 'authors'],
+            raw_authors,
             diagnostics=diagnostics,
             record_info=record_info,
             version=version,
@@ -411,6 +613,15 @@ def _clean(
         )
         if not reference:
             result['cited_arxiv_ids'] = _cited_ids(result, diagnostics=diagnostics, version=version)
+        if version != 'v1':
+            authors_folded, fallback_tokens = _author_fallback_tokens(raw_authors, keys, version=version)
+            result['title_folded'] = _fold_text(result['title_clean'])
+            result['authors_folded'] = authors_folded
+            result['author_fallback_tokens'] = fallback_tokens
+            if reference:
+                result['ref_year_int'] = _parse_ref_year_int(result.get('ref_submission_date'))
+            else:
+                result['year_int'] = _parse_year_int(result.get('year'))
         validate_records('clean_references' if reference else 'clean_entries', [result])
         return result
     except (KeyError, TypeError, ValueError) as exc:

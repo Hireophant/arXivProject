@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 from .contracts import (
     CONTRACT_VERSION,
     FEATURE_COLUMNS,
+    FEATURE_COLUMNS_V2,
     FeatureRow,
     ModelBundle,
     ModelConfig,
@@ -22,7 +23,20 @@ _MODEL_DEFAULTS = {
                            'tree_method': 'hist', 'device': 'cpu', 'n_jobs': 1},
     'lambdamart': {'n_estimators': 50, 'max_depth': 3, 'learning_rate': 0.1,
                    'tree_method': 'hist', 'device': 'cpu', 'n_jobs': 1},
+    'extra_trees': {'n_estimators': 72, 'max_depth': 14, 'min_samples_leaf': 4,
+                    'max_features': 1.0, 'n_jobs': 1},
+    'hist_gradient': {'max_iter': 140, 'learning_rate': 0.08, 'max_leaf_nodes': 15,
+                      'early_stopping': False},
+    'categorical_nb': {'alpha': 1.0},
 }
+
+
+def _discretize_for_categorical_nb(matrix):
+    import numpy as np
+
+    arr = np.asarray(matrix, dtype=float)
+    clipped = np.clip(arr, -1.0, 2.0)
+    return np.where(clipped < 0.0, 0, np.minimum(21, np.rint(clipped * 10.0).astype(int) + 1))
 
 
 def _key(row: FeatureRow) -> tuple[str, str, str]:
@@ -55,8 +69,8 @@ def _resolve_config(config: ModelConfig) -> ModelConfig:
     if config.kind not in _MODEL_DEFAULTS:
         raise ValueError(f'Unsupported model kind: {config.kind!r}')
     columns = tuple(config.feature_columns)
-    if not columns or len(set(columns)) != len(columns) or not set(columns) <= set(FEATURE_COLUMNS):
-        raise ValueError('feature_columns must be a nonempty, unique subset of FEATURE_COLUMNS')
+    if not columns or len(set(columns)) != len(columns) or not set(columns) <= set(FEATURE_COLUMNS_V2):
+        raise ValueError('feature_columns must be a nonempty, unique subset of FEATURE_COLUMNS or FEATURE_COLUMNS_V2')
     if config.class_weight not in (None, 'balanced'):
         raise ValueError('class_weight must be None or balanced')
     if config.kind == 'lambdamart' and config.class_weight is not None:
@@ -96,20 +110,55 @@ def fit_model(train: Sequence[TrainingRow], config: ModelConfig) -> ModelBundle:
 
     if config.kind == 'logistic_regression':
         from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
 
-        estimator = LogisticRegression(random_state=config.random_state,
-                                       class_weight=config.class_weight, **parameters)
+        estimator = Pipeline([
+            ('scaler', StandardScaler()),
+            ('clf', LogisticRegression(random_state=config.random_state,
+                                       class_weight=config.class_weight, **parameters)),
+        ])
         estimator.fit(matrix, labels)
+    elif config.kind == 'extra_trees':
+        from sklearn.ensemble import ExtraTreesClassifier
+
+        estimator = ExtraTreesClassifier(random_state=config.random_state,
+                                         class_weight=config.class_weight, **parameters)
+        estimator.fit(matrix, labels)
+    elif config.kind == 'hist_gradient':
+        from sklearn.ensemble import HistGradientBoostingClassifier
+
+        estimator = HistGradientBoostingClassifier(random_state=config.random_state,
+                                                   class_weight=config.class_weight, **parameters)
+        estimator.fit(matrix, labels)
+    elif config.kind == 'categorical_nb':
+        from sklearn.naive_bayes import CategoricalNB
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import FunctionTransformer
+        from sklearn.utils.class_weight import compute_sample_weight
+
+        weights = compute_sample_weight(config.class_weight, labels) if config.class_weight else None
+        estimator = Pipeline([
+            ('bin', FunctionTransformer(_discretize_for_categorical_nb, validate=False)),
+            ('clf', CategoricalNB(min_categories=22, **parameters)),
+        ])
+        estimator.fit(matrix, labels, clf__sample_weight=weights)
     elif config.kind == 'xgboost_classifier':
         from sklearn.utils.class_weight import compute_sample_weight
-        from xgboost import XGBClassifier
+        try:
+            from xgboost import XGBClassifier
+        except ImportError as exc:
+            raise ImportError(f'xgboost is required for model kind {config.kind!r}') from exc
 
         weights = compute_sample_weight(config.class_weight, labels) if config.class_weight else None
         estimator = XGBClassifier(objective='binary:logistic', random_state=config.random_state,
                                   **parameters)
         estimator.fit(matrix, labels, sample_weight=weights)
     else:
-        from xgboost import XGBRanker
+        try:
+            from xgboost import XGBRanker
+        except ImportError as exc:
+            raise ImportError(f'xgboost is required for model kind {config.kind!r}') from exc
 
         if not has_preference:
             raise ValueError('LambdaMART requires a query with a positive and a negative candidate')

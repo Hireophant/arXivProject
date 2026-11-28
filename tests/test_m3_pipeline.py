@@ -7,6 +7,7 @@ import unittest
 import pyarrow.parquet as pq
 
 from src.matching.contracts import (
+    FEATURE_COLUMNS_V2,
     MatcherConfig,
     ModelConfig,
     RunConfig,
@@ -209,6 +210,36 @@ class PipelineTests(unittest.TestCase):
         )
         mtime_after = (output_dir / 'run_manifest.json').stat().st_mtime
         self.assertEqual(mtime_before, mtime_after)
+
+    def test_pipeline_v2_features_and_extra_trees_end_to_end(self):
+        output_dir = self.root / 'run_v2_output'
+        cfg_v2 = RunConfig(
+            matcher=MatcherConfig(
+                rule_version='khanh-cascade-m3-v3',
+                title_threshold=0.90,
+                year_policy='ignore',
+                no_match_policy='automatic',
+            ),
+            model=ModelConfig(
+                kind='extra_trees',
+                feature_columns=FEATURE_COLUMNS_V2,
+                class_weight='balanced',
+            ),
+            random_state=42,
+            feature_version='v2',
+        )
+        run_matching(
+            input_root=self.input_pack,
+            selection_root=self.selection_dir,
+            labels_path=self.labels_path,
+            output_root=output_dir,
+            config=cfg_v2,
+        )
+        feat_tbl = pq.read_table(output_dir / 'features' / 'features.parquet')
+        self.assertEqual(feat_tbl.column_names, ['arxiv_id', 'citation_key', 'ref_arxiv_id', *FEATURE_COLUMNS_V2])
+        manifest = json.loads((output_dir / 'run_manifest.json').read_text('utf-8'))
+        self.assertIn('rapidfuzz', manifest['dependencies'])
+        self.assertEqual(manifest['config']['model']['feature_columns'], list(FEATURE_COLUMNS_V2))
 
 
 if __name__ == '__main__':

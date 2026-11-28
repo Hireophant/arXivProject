@@ -3,8 +3,8 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from src.matching.cleaning import clean_entry, clean_reference
-from src.matching.contracts import validate_records
+from src.matching.cleaning import _cited_ids, ascii_fold, clean_entry, clean_reference, compact_title
+from src.matching.contracts import normalize_arxiv_id, validate_records
 from src.matching.inputs import read_pack_table
 
 
@@ -169,6 +169,66 @@ class CleaningTests(unittest.TestCase):
                 clean_entry(self.entry(**updates))
         with self.assertRaisesRegex(ValueError, 'bibtex.*expected a record dict'):
             clean_entry(None)
+
+    def test_f2_nfkd_folding_compact_title_years_and_fallback_authors(self):
+        self.assertEqual(ascii_fold('Søren Łukasiewicz Straße Æther Œuvre Đặng'),
+                         'soren lukasiewicz strasse aether oeuvre dang')
+        self.assertEqual(compact_title('Topological insulator Bi_2Te_3 and WTe_2'),
+                         'topological insulator bi2te3 and wte2')
+        row = self.entry(
+            title='Hexagonal warping in Bi_2Te_3 by Søren',
+            authors=['T. A. Brun', 'Alice Smith and Bob Jones', 'Victor R\ufffdhle', 'et al.'],
+            year=2025,
+        )
+        clean = clean_entry(row)
+        self.assertEqual(clean['title_folded'], 'hexagonal warping in bi_2te_3 by soren')
+        self.assertEqual(clean['year_int'], 2025)
+        self.assertIn('brun', clean['author_fallback_tokens'])
+        self.assertIn('smith', clean['author_fallback_tokens'])
+        self.assertIn('jones', clean['author_fallback_tokens'])
+        self.assertFalse(any('\ufffd' in tok or 'et' == tok for tok in clean['author_fallback_tokens']))
+
+        ref = clean_reference({**self.references[0], 'ref_submission_date': '2024-03-15'})
+        self.assertEqual(ref['ref_year_int'], 2024)
+        self.assertNotIn('year', ref)
+        self.assertNotIn('doi', ref)
+
+    def test_f2_extended_arxiv_id_extraction_and_rejections(self):
+        self.assertEqual(normalize_arxiv_id('https://arxiv.org/html/2401.12345v2'), '2401.12345')
+        self.assertEqual(normalize_arxiv_id('https://arxiv.org/html/2401.12345v2.html'), '2401.12345')
+        self.assertEqual(normalize_arxiv_id('https://doi.org/10.48550/arXiv.2101.00027'), '2101.00027')
+        self.assertEqual(normalize_arxiv_id('https://dx.doi.org/10.48550/arxiv.hep-th/9901001v2'), 'hep-th/9901001')
+        for bad in ('10.1000/not-arxiv', 'https://example.org/2101.00027', 'unknown', 'bad'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                normalize_arxiv_id(bad)
+
+        # 2606.18172 / Büyükçolaka pattern: ID inside authors preprint note + title/eprint extraction
+        buyuk = clean_entry(self.entry(
+            title=None,
+            authors=['Y. Büyükçolaka', 'On Well-VE-Dominated Graphs. Preprint. Arxiv. 2512.12231'],
+            url=None, journal=None, doi=None,
+        ))
+        self.assertEqual(buyuk['cited_arxiv_ids'], ['2512.12231'])
+        self.assertIn('buyukcolaka', buyuk['author_fallback_tokens'])
+
+        html_title = clean_entry(self.entry(
+            title='Results from arXiv:2301.01234v1',
+            url='https://arxiv.org/html/2401.12345v1',
+            doi='https://doi.org/10.48550/arXiv.2202.02222',
+            journal=None,
+        ))
+        self.assertEqual(html_title['cited_arxiv_ids'], ['2202.02222', '2301.01234', '2401.12345'])
+
+        self.assertEqual(
+            _cited_ids({'arxiv_id': '2606.10001', 'citation_key': 'ep', 'url': None, 'journal': None,
+                        'doi': None, 'title': None, 'authors': None,
+                        'eprint': '2405.01234', 'archiveprefix': 'arXiv'}),
+            ['2405.01234'],
+        )
+
+        # Non-arXiv URL/DOI and placeholder XXXXX stay empty
+        self.assertEqual(clean_entry(self.entry(doi='10.1000/not-arxiv', url='https://example.org/2101.00027'))['cited_arxiv_ids'], [])
+        self.assertEqual(clean_entry(self.entry(journal='arXiv:2501.XXXXX', url=None, doi=None))['cited_arxiv_ids'], [])
 
 
 if __name__ == '__main__':

@@ -11,9 +11,10 @@ from sklearn.linear_model import LogisticRegression
 
 from scripts import run_m3_khang as run
 from scripts.m3_model_inputs import read_inputs, read_json, write_json
+from src.matching.contracts import FEATURE_COLUMNS_V2
 
 
-def make_case(tmp_path):
+def make_case(tmp_path, ncols=7):
     cache = tmp_path / 'cache'
     out = tmp_path / 'out'
     cache.mkdir()
@@ -27,7 +28,7 @@ def make_case(tmp_path):
         labels.append(dict(arxiv_id=pid, citation_key='k', groundtruth_arxiv_id=truth,
                            label_source='manual', status='MATCH', annotator='a', reviewer='b',
                            evidence='test', rule_version=None))
-        matrix = np.zeros((2, 7), dtype='float32')
+        matrix = np.zeros((2, ncols), dtype='float32')
         matrix[0, 0] = 1
         np.save(cache / (partition + '.npy'), matrix)
     registry['2601.00004'] = dict(partition='test', keys=['empty'], candidates=[])
@@ -67,3 +68,18 @@ def test_missing_real_corpus_and_missing_freeze(tmp_path):
     cache, out, inputs = make_case(tmp_path)
     with pytest.raises(FileNotFoundError, match='frozen.json'):
         run.final(cache, out, inputs)
+
+
+def test_select_and_final_without_xgboost_and_with_v2_features(tmp_path):
+    cache, out, inputs = make_case(tmp_path, ncols=len(FEATURE_COLUMNS_V2))
+    with patch.object(run, 'xgb', None):
+        assert run.versions()['xgboost'] == 'not_installed'
+        names = [name for name, _ in run.candidates()]
+        assert 'baseline' in names and 'lr-1-plain' in names and 'categorical-nb' in names
+        assert not any(n.startswith(('xgb-', 'lambdamart-')) for n in names)
+        run.select(cache, out, inputs, feature_version='v2')
+        frozen = read_json(out / 'frozen.json')
+        assert frozen['feature_version'] == 'v2'
+        assert frozen['features'] == list(FEATURE_COLUMNS_V2)
+        run.final(cache, out, inputs)
+    assert (out / 'run_manifest.json').is_file()

@@ -14,15 +14,23 @@ import pyarrow
 import sklearn
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
-import xgboost as xgb
+from sklearn.naive_bayes import CategoricalNB
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+try:
+    import xgboost as xgb
+except ImportError:
+    xgb = None
 
 from scripts.m3_model_inputs import (
-    FEATURE_COLUMNS, LOCKED, MANUAL, RELEASE, ROOT, digest, prepare, read_inputs, read_json,
-    require, write_json,
+    FEATURE_COLUMNS, FEATURE_COLUMNS_V2, LOCKED, MANUAL, RELEASE, ROOT, digest, prepare,
+    read_inputs, read_json, require, write_json,
 )
 from scripts.stage_m3_submission import verify_prediction_handoff
 from src.matching.evaluation import evaluate_mrr
 from src.matching.export import export_predictions
+from src.matching.modeling import _discretize_for_categorical_nb
 
 SEED = 42
 DEFAULT_OUTPUT = ROOT / 'data-M3/handoff/khang-model'
@@ -33,8 +41,14 @@ PARTS = ('train', 'valid', 'test')
 
 
 def versions():
+    try:
+        import rapidfuzz
+        rf_version = getattr(rapidfuzz, '__version__', 'installed')
+    except ImportError:
+        rf_version = 'not_installed'
     return dict(python=platform.python_version(), numpy=np.__version__, sklearn=sklearn.__version__,
-                xgboost=xgb.__version__, joblib=joblib.__version__, pyarrow=pyarrow.__version__)
+                xgboost=(xgb.__version__ if xgb is not None else 'not_installed'),
+                rapidfuzz=rf_version, joblib=joblib.__version__, pyarrow=pyarrow.__version__)
 
 
 def source_hashes():
@@ -54,21 +68,28 @@ def candidates():
     # Order is fixed before validation. Baseline is eligible if it wins.
     yield 'baseline', None
     for c, weight in [(1., None), (1., 'balanced'), (10., None)]:
-        yield f'lr-{c:g}-{weight or "plain"}', LogisticRegression(
-            C=c, class_weight=weight, max_iter=500, random_state=SEED)
-    for depth, trees in [(3, 100), (5, 160)]:
-        common = dict(n_estimators=trees, max_depth=depth, learning_rate=0.08,
-                      n_jobs=4, tree_method='hist', random_state=SEED)
-        yield f'xgb-d{depth}', xgb.XGBClassifier(**common, objective='binary:logistic')
-        yield f'lambdamart-d{depth}', xgb.XGBRanker(
-            **common, objective='rank:ndcg', lambdarank_pair_method='topk',
-            lambdarank_num_pair_per_sample=5)
+        yield f'lr-{c:g}-{weight or "plain"}', Pipeline([
+            ('scaler', StandardScaler()),
+            ('clf', LogisticRegression(C=c, class_weight=weight, max_iter=500, random_state=SEED)),
+        ])
+    if xgb is not None:
+        for depth, trees in [(3, 100), (5, 160)]:
+            common = dict(n_estimators=trees, max_depth=depth, learning_rate=0.08,
+                          n_jobs=4, tree_method='hist', random_state=SEED)
+            yield f'xgb-d{depth}', xgb.XGBClassifier(**common, objective='binary:logistic')
+            yield f'lambdamart-d{depth}', xgb.XGBRanker(
+                **common, objective='rank:ndcg', lambdarank_pair_method='topk',
+                lambdarank_num_pair_per_sample=5)
     for leaf in [4, 16]:
         yield f'extra-trees-leaf{leaf}', ExtraTreesClassifier(
             n_estimators=72, max_depth=14, min_samples_leaf=leaf, max_features=1.0,
             n_jobs=4, random_state=SEED)
     yield 'hist-gradient', HistGradientBoostingClassifier(
         max_iter=140, learning_rate=0.08, max_leaf_nodes=15, early_stopping=False, random_state=SEED)
+    yield 'categorical-nb', Pipeline([
+        ('bin', FunctionTransformer(_discretize_for_categorical_nb, validate=False)),
+        ('clf', CategoricalNB(min_categories=22, alpha=1.0)),
+    ])
 
 
 def baseline(matrix):
@@ -79,7 +100,7 @@ def baseline(matrix):
 def scores(estimator, matrix):
     if estimator is None:
         return baseline(matrix)
-    if isinstance(estimator, xgb.XGBRanker):
+    if xgb is not None and isinstance(estimator, xgb.XGBRanker):
         return estimator.predict(matrix)
     return estimator.predict_proba(matrix)[:, list(estimator.classes_).index(1)]
 
@@ -136,28 +157,64 @@ def metric(predictions, labels):
     return evaluate_mrr(predictions, labels, {r['arxiv_id'] for r in predictions})
 
 
-def select(cache, dest, inputs):
+def _clean_json_value(value):
+    if isinstance(value, float):
+        if np.isnan(value):
+            return 'NaN'
+        if np.isinf(value):
+            return str(value)
+        return value
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_clean_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _clean_json_value(v) for k, v in value.items()}
+    return getattr(value, '__name__', str(value))
+
+
+def _serialize_estimator_params(estimator):
+    if estimator is None:
+        return {}
+    if isinstance(estimator, Pipeline):
+        return {
+            f'{step_name}__{k}': _clean_json_value(v)
+            for step_name, step in estimator.steps
+            for k, v in step.get_params(deep=False).items()
+        }
+    return {k: _clean_json_value(v) for k, v in estimator.get_params(deep=False).items()}
+
+
+def select(cache, dest, inputs, *, feature_version=None):
     registry = read_json(cache / 'registry.json')
     labels = read_labels(dest, inputs)
     by_key = {(r['arxiv_id'], r['citation_key']): r for r in labels
               if registry[r['arxiv_id']]['partition'] == 'train'}
     valid_labels = [r for r in labels if registry[r['arxiv_id']]['partition'] == 'valid']
-    train, y, sizes = train_sample(np.load(cache / 'train.npy', mmap_mode='r'), registry, by_key)
+    train_full = np.load(cache / 'train.npy', mmap_mode='r')
     valid = np.load(cache / 'valid.npy')
+    if feature_version is None:
+        ncols = train_full.shape[1] if train_full.size else valid.shape[1]
+        feature_version = 'v2' if ncols == len(FEATURE_COLUMNS_V2) else 'v1'
+    if feature_version not in ('v1', 'v2'):
+        raise ValueError(f'Unsupported feature_version: {feature_version!r}')
+    columns = FEATURE_COLUMNS_V2 if feature_version == 'v2' else FEATURE_COLUMNS
+    require(train_full.shape[1] == len(columns) and valid.shape[1] == len(columns),
+            f'Cached feature width mismatch for {feature_version}: expected {len(columns)}')
+    train, y, sizes = train_sample(train_full, registry, by_key)
     results = []
     for name, estimator in candidates():
-        if isinstance(estimator, xgb.XGBRanker):
+        if xgb is not None and isinstance(estimator, xgb.XGBRanker):
             estimator.fit(train, y, group=sizes)
         elif estimator is not None:
             estimator.fit(train, y)
         predictions = predict(estimator, valid, registry, 'valid')
         measured = metric(predictions, valid_labels)
-        config = {} if estimator is None else estimator.get_params(deep=False)
-        config = {k: ('NaN' if isinstance(v, float) and np.isnan(v) else v) for k, v in config.items()}
+        config = _serialize_estimator_params(estimator)
         path = dest / 'models' / (name + '.joblib')
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix('.tmp')
-        joblib.dump(dict(estimator=estimator, name=name, columns=FEATURE_COLUMNS, config=config,
+        joblib.dump(dict(estimator=estimator, name=name, columns=columns, config=config,
                          seed=SEED), tmp, compress=3)
         tmp.replace(path)
         results.append(dict(name=name, config=config, validation=measured,
@@ -165,12 +222,13 @@ def select(cache, dest, inputs):
         print(name, measured['mrr_at_5'], flush=True)
     winner = max(results, key=lambda r: (r['validation']['mrr_at_5'], r['name'] != 'baseline'))
     summary = dict(candidates=results, tie_break=TIE, selected=winner['name'],
+                   feature_version=feature_version, features=list(columns),
                    train_pairs=len(y), train_positives=int(y.sum()), train_queries=len(sizes),
                    sampling='All positives; top four baseline negatives and up to four random remaining negatives per labeled train entry.',
                    validation_match_ceiling=sum(r['status'] == 'MATCH' for r in valid_labels)/len(valid_labels))
     write_json(dest / 'validation.json', summary)
-    frozen = dict(inputs=inputs, seed=SEED, features=list(FEATURE_COLUMNS), dependencies=versions(),
-                  source_sha256=source_hashes(), cache_sha256=cache_hashes(cache),
+    frozen = dict(inputs=inputs, seed=SEED, feature_version=feature_version, features=list(columns),
+                  dependencies=versions(), source_sha256=source_hashes(), cache_sha256=cache_hashes(cache),
                   selection_sha256=digest(dest / 'validation.json'), winner=winner,
                   frozen_at=datetime.now(timezone.utc).isoformat(), tie_break=TIE)
     write_json(dest / 'frozen.json', frozen)
@@ -246,6 +304,8 @@ def main():
     parser.add_argument('--locked', type=Path, default=LOCKED)
     parser.add_argument('--release', type=Path, default=RELEASE)
     parser.add_argument('--manual', type=Path, default=MANUAL)
+    parser.add_argument('--feature-version', choices=['v1', 'v2'], default=None,
+                        help='Feature set version (default v1 for prepare; inferred from cache for select/final)')
     parser.add_argument('--replay-historical', action='store_true',
                         help='Use only the exact inputs hashed in the historical model handoff')
     args = parser.parse_args()
@@ -258,19 +318,28 @@ def main():
                  replay=args.replay_historical)
     receipt = args.cache / 'prepared.json'
     if args.stage == 'prepare':
+        fv = args.feature_version or 'v1'
+        cols = FEATURE_COLUMNS_V2 if fv == 'v2' else FEATURE_COLUMNS
         receipt.unlink(missing_ok=True)
-        inputs = prepare(args.corpus, args.output, args.cache, **paths)
-        write_json(receipt, dict(inputs=inputs, source_sha256=source_hashes(),
-                                 cache_sha256=cache_hashes(args.cache)))
+        inputs = prepare(args.corpus, args.output, args.cache, feature_version=fv, **paths)
+        write_json(receipt, dict(inputs=inputs, feature_version=fv, features=list(cols),
+                                 source_sha256=source_hashes(), cache_sha256=cache_hashes(args.cache)))
         return
     if args.stage == 'final' and not (args.output / 'frozen.json').is_file():
         raise ValueError('Missing frozen.json: select on validation first')
     inputs = read_inputs(args.corpus, **paths)[4]
     prepared = read_json(receipt)
+    prepared_fv = prepared.get('feature_version', 'v1')
+    if args.feature_version is not None:
+        require(args.feature_version == prepared_fv,
+                f'Prepared cache uses {prepared_fv}, not {args.feature_version}: run prepare again')
     require(prepared['inputs'] == inputs and prepared.get('source_sha256') == source_hashes()
             and prepared['cache_sha256'] == cache_hashes(args.cache),
             'Prepared features differ from inputs: run prepare again')
-    (select if args.stage == 'select' else final)(args.cache, args.output, inputs)
+    if args.stage == 'select':
+        select(args.cache, args.output, inputs, feature_version=prepared_fv)
+    else:
+        final(args.cache, args.output, inputs)
 
 
 if __name__ == '__main__':

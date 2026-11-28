@@ -1,12 +1,14 @@
 """Baseline, training, scoring and persistence checks for Khang's module."""
 from importlib.util import find_spec
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import math
 import unittest
 
-from src.matching.contracts import CONTRACT_VERSION, ModelConfig, validate_records
+from src.matching.contracts import CONTRACT_VERSION, FEATURE_COLUMNS_V2, ModelConfig, validate_records
+from src.matching.features import build_features
 from src.matching.inputs import load_input_manifest, read_pack_table
 from src.matching.modeling import baseline_scores, fit_model, load_model_bundle, save_model_bundle, score_pairs
 
@@ -122,6 +124,39 @@ class ModelingTests(unittest.TestCase):
         train = [row for row in self.training if row['label'] == 1 or row['citation_key'] == 'no_match']
         with self.assertRaisesRegex(ValueError, 'requires a query with a positive and a negative'):
             fit_model(train, ModelConfig(kind='lambdamart'))
+
+    @unittest.skipUnless(find_spec('sklearn'), 'scikit-learn is needed for v2 learners')
+    def test_v2_features_scaled_lr_extra_trees_hist_gradient_and_categorical_nb(self):
+        f1_pack = Path('data-M3/danh/F1_clean')
+        v2_features = build_features(
+            read_pack_table(f1_pack, 'clean_entries'),
+            read_pack_table(f1_pack, 'clean_references'),
+            feature_version='v2',
+        )
+        label_by_pair = {pair_key(r): r['label'] for r in self.training}
+        v2_training = [
+            {**row, 'label': label_by_pair[pair_key(row)]}
+            for row in v2_features if pair_key(row) in label_by_pair
+        ]
+        for kind in ('logistic_regression', 'extra_trees', 'hist_gradient', 'categorical_nb'):
+            with self.subTest(kind=kind):
+                cfg = ModelConfig(
+                    kind=kind,
+                    feature_columns=FEATURE_COLUMNS_V2,
+                    class_weight='balanced',
+                )
+                model = fit_model(v2_training, cfg)
+                scores = score_pairs(model, v2_features)
+                validate_records('scores', scores)
+                self.assertEqual(len(scores), len(v2_features))
+                self.assertTrue(all(math.isfinite(s['score']) for s in scores))
+                self.assert_round_trip(model, v2_features, scores)
+
+    def test_missing_xgboost_raises_clear_import_error(self):
+        with patch.dict(sys.modules, {'xgboost': None}):
+            for kind in ('xgboost_classifier', 'lambdamart'):
+                with self.subTest(kind=kind), self.assertRaisesRegex(ImportError, 'xgboost is required'):
+                    fit_model(self.training, ModelConfig(kind=kind))
 
 
 if __name__ == '__main__':

@@ -20,6 +20,7 @@ from typing import Any
 from .cleaning import clean_entry, clean_reference
 from .contracts import (
     CONTRACT_VERSION,
+    FEATURE_COLUMNS,
     CleanEntry,
     CleanReference,
     EntryRow,
@@ -76,7 +77,7 @@ def compute_code_fingerprint() -> str:
 
 def _package_versions() -> dict[str, str]:
     versions = {'python': sys.version.split()[0]}
-    for pkg in ('sklearn', 'xgboost', 'joblib', 'pyarrow', 'numpy', 'pytest'):
+    for pkg in ('sklearn', 'xgboost', 'rapidfuzz', 'joblib', 'pyarrow', 'numpy', 'pytest'):
         try:
             mod = __import__(pkg)
             versions[pkg] = getattr(mod, '__version__', 'unknown')
@@ -329,6 +330,12 @@ def run_matching(
     input_snapshot_id = manifest.get('snapshot_id', '')
     code_fp = compute_code_fingerprint()
 
+    explicit_fv = getattr(config, 'feature_version', None)
+    inferred_fv = 'v2' if (set(config.model.feature_columns) - set(FEATURE_COLUMNS)) else 'v1'
+    feature_version = explicit_fv or inferred_fv
+    if feature_version not in ('v1', 'v2'):
+        raise ValueError(f'Unsupported feature_version: {feature_version!r}')
+
     run_fingerprint_payload = {
         'contract_version': CONTRACT_VERSION,
         'code_fingerprint': code_fp,
@@ -337,6 +344,7 @@ def run_matching(
         'labels_hash': labels_hash,
         'matcher': asdict(config.matcher),
         'model': asdict(config.model),
+        'feature_version': feature_version,
         'random_state': config.random_state,
         'allow_pilot': is_pilot,
     }
@@ -416,7 +424,7 @@ def run_matching(
         cleaned_e, cleaned_r = cleaned_cache[pid]
         if not cleaned_e or not cleaned_r:
             continue
-        feat_rows = build_features(cleaned_e, cleaned_r)
+        feat_rows = build_features(cleaned_e, cleaned_r, feature_version=feature_version)
         for feat in feat_rows:
             key = (feat['arxiv_id'], feat['citation_key'])
             lbl = labels_by_entry.get(key)
@@ -503,7 +511,7 @@ def run_matching(
             continue
 
         # Build pairwise features without ground truth
-        pub_features = build_features(cleaned_e, cleaned_r)
+        pub_features = build_features(cleaned_e, cleaned_r, feature_version=feature_version)
         total_feature_count += len(pub_features)
 
         if len(all_features_sample) < 2000:
@@ -587,7 +595,8 @@ def run_matching(
                                                   staging / 'clean_entries' / 'clean_entries.parquet', staging))
         files_manifest.append(_save_table_parquet('clean_references', all_clean_refs,
                                                   staging / 'clean_references' / 'clean_references.parquet', staging))
-        files_manifest.append(_save_table_parquet('features', all_features_sample,
+        feat_table_name = 'features_v2' if feature_version == 'v2' else 'features'
+        files_manifest.append(_save_table_parquet(feat_table_name, all_features_sample,
                                                   staging / 'features' / 'features.parquet', staging))
         files_manifest.append(_save_table_parquet('scores', all_scores_sample,
                                                   staging / 'scores' / 'scores.parquet', staging))

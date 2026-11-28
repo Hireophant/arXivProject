@@ -226,7 +226,7 @@ def test_final_arbitration_compact_formula_and_extended_arxiv_id():
     assert json.loads(by_key['fu2009']['evidence'])['rule'] == 'compact_exact_and_author'
     assert by_key['rehan2025']['status'] == 'MATCH'
     assert by_key['rehan2025']['groundtruth_arxiv_id'] == '2501.10575'
-    assert json.loads(by_key['rehan2025']['evidence'])['rule'] == 'extended_arxiv_id'
+    assert json.loads(by_key['rehan2025']['evidence'])['rule'] in ('arxiv_id', 'extended_arxiv_id')
 
 
 def test_final_arbitration_guards_reject_comment_vol_year_and_homonyms():

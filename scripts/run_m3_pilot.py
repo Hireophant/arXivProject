@@ -22,9 +22,15 @@ if str(REPO_ROOT) not in sys.path:
 import pyarrow.parquet as pq
 
 from src.matching.annotation_import import import_annotation_files
-from src.matching.contracts import MatcherConfig, ModelConfig, RunConfig
+from src.matching.contracts import (
+    FEATURE_COLUMNS,
+    FEATURE_COLUMNS_V2,
+    MatcherConfig,
+    ModelConfig,
+    RunConfig,
+)
 from src.matching.export import stage_submission_dataset
-from src.matching.inputs import iter_publications, load_input_manifest
+from src.matching.inputs import iter_publications, load_input_manifest, read_pack_table
 from src.matching.labelling import suggest_label
 from src.matching.pipeline import _clean_entry_robust, _clean_reference_robust, run_matching
 from src.matching.splitting import (
@@ -48,7 +54,9 @@ def run_pilot(
     allow_pilot: bool = True,
     pilot_auto_only: bool = True,
     model_kind: str = "logistic_regression",
-    rule_version: str = "khanh-cascade-trial-v1",
+    feature_version: str = "v2",
+    use_pack_labels: bool | None = None,
+    rule_version: str = "khanh-cascade-m3-v3",
     title_threshold: float = 0.90,
     random_state: int = 42,
     reset_selection: bool = False,
@@ -96,10 +104,10 @@ def run_pilot(
         print(f"Loading existing selection from {selection_dir}...")
         selection_rows, _ = load_selection(selection_dir)
     else:
-        pub_ids = sorted([
-            pid for pid, status in manifest.get("m1_readiness", {}).items()
-            if status in ("READY", "READY_EMPTY")
-        ])
+        readiness = manifest.get("m1_readiness", {})
+        ready_pubs = sorted(pid for pid, status in readiness.items() if status == "READY")
+        ready_empty_pubs = sorted(pid for pid, status in readiness.items() if status == "READY_EMPTY")
+        pub_ids = ready_pubs + ready_empty_pubs
         if allow_pilot and pilot_auto_only:
             manual_pubs = []
             auto_pubs = pub_ids
@@ -143,6 +151,30 @@ def run_pilot(
     elif labels_path.is_file() and not reset_labels:
         print(f"Loading existing labels from {labels_path}...")
         labels = load_label_file(labels_path)
+    elif (
+        (use_pack_labels is True or (use_pack_labels is None and manifest.get("synthetic")))
+        and (input_pack / "tables" / "labels.jsonl").is_file()
+    ):
+        print(f"Using pack labels from {input_pack / 'tables' / 'labels.jsonl'}...")
+        pack_labels = read_pack_table(input_pack, "labels")
+        auto_pub_ids = {p["arxiv_id"] for p in selection_rows if p.get("pool") == "automatic"}
+        man_pub_ids = {p["arxiv_id"] for p in selection_rows if p.get("pool") == "manual"}
+        auto_labels = [
+            {
+                **l,
+                "label_source": "automatic",
+                "annotator": "synthetic-pack",
+                "reviewer": None,
+                "rule_version": "synthetic-pack",
+            }
+            for l in pack_labels
+            if l["arxiv_id"] in auto_pub_ids
+        ]
+        manual_labels = [dict(l) for l in pack_labels if l["arxiv_id"] in man_pub_ids]
+        labels = compose_labels(selection_rows, auto_labels, manual_labels=manual_labels or None, entries=all_entries)
+        labels_path.parent.mkdir(parents=True, exist_ok=True)
+        labels_path.write_text("\n".join(json.dumps(l, ensure_ascii=False) for l in labels) + "\n", encoding="utf-8")
+        print(f"Saved {len(labels)} composed pack label rows -> {labels_path}")
     else:
         print("Computing automatic labels via rule-based cascade (suggest_label)...")
         matcher_cfg = MatcherConfig(rule_version, title_threshold, "ignore", "automatic")
@@ -176,16 +208,45 @@ def run_pilot(
     )
     print("Selection and labels validated against anti-leakage contracts.")
 
+    # Preflight check on train class balance before run_matching
+    train_pids = {r["arxiv_id"] for r in selection_rows if r["partition"] == "train"}
+    labels_by_entry = {(l["arxiv_id"], l["citation_key"]): l for l in labels}
+    preflight_pos, preflight_neg = 0, 0
+    for pub in iter_publications(input_pack, publication_ids=train_pids, allow_missing_m1=True):
+        cands = pub["references"]
+        if not cands:
+            continue
+        for e in pub["entries"]:
+            lbl = labels_by_entry.get((pub["arxiv_id"], e["citation_key"]))
+            if lbl is None or lbl["status"] == "PENDING":
+                continue
+            if lbl["status"] == "MATCH":
+                preflight_pos += sum(1 for r in cands if r["ref_arxiv_id"] == lbl["groundtruth_arxiv_id"])
+                preflight_neg += sum(1 for r in cands if r["ref_arxiv_id"] != lbl["groundtruth_arxiv_id"])
+            elif lbl["status"] == "NO_MATCH":
+                preflight_neg += len(cands)
+    if preflight_pos == 0 or preflight_neg == 0:
+        raise ValueError(
+            f"Train partition lacks both classes before training (positives={preflight_pos}, negatives={preflight_neg}). "
+            "Ensure at least two READY publications are in train or supply finalized labels with both MATCH and NO_MATCH pairs."
+        )
+
+    if feature_version not in ("v1", "v2"):
+        raise ValueError(f"Unsupported feature_version: {feature_version!r}")
+    feature_columns = FEATURE_COLUMNS_V2 if feature_version == "v2" else FEATURE_COLUMNS
+
     # 6. Execute End-to-End Pipeline
     pipeline_cfg = RunConfig(
         matcher=MatcherConfig(rule_version, title_threshold, "ignore", "automatic"),
         model=ModelConfig(
             kind=model_kind,
+            feature_columns=feature_columns,
             class_weight=None if model_kind == "lambdamart" else "balanced",
             random_state=random_state,
         ),
         random_state=random_state,
         allow_pilot=allow_pilot,
+        feature_version=feature_version,
     )
     print(f"\nExecuting pipeline ({model_kind})...")
     out_dir = run_matching(
@@ -275,8 +336,12 @@ if __name__ == "__main__":
                         help="Force regenerating automatic labels.")
     parser.add_argument("--force-recompute", action="store_true",
                         help="Force recomputing model and predictions without cache.")
-    parser.add_argument("--model-kind", choices=["logistic_regression", "xgboost_classifier", "lambdamart"],
+    parser.add_argument("--model-kind", choices=["logistic_regression", "extra_trees", "hist_gradient", "categorical_nb", "xgboost_classifier", "lambdamart"],
                         default="logistic_regression", help="Model family to train and evaluate.")
+    parser.add_argument("--feature-version", choices=["v1", "v2"], default="v2",
+                        help="Feature schema version to compute and train on (default: v2).")
+    parser.add_argument("--use-pack-labels", action="store_true", default=None,
+                        help="Reuse pack's tables/labels.jsonl instead of auto-labelling.")
 
     parser.add_argument("--manual-file", type=Path, action="append", default=[], help="Filled manual CSV/JSONL; repeat for each annotator.")
     parser.add_argument("--automatic-file", type=Path, help="Automatic pool labels for this selection.")
@@ -290,6 +355,8 @@ if __name__ == "__main__":
         staging_dir=args.staging_dir,
         allow_pilot=not args.production,
         model_kind=args.model_kind,
+        feature_version=args.feature_version,
+        use_pack_labels=args.use_pack_labels,
         manual_files=args.manual_file, automatic_file=args.automatic_file, annotation_manifest=args.annotation_manifest,
         reset_selection=args.reset_selection,
         reset_labels=args.reset_labels,

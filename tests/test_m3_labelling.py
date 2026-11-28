@@ -536,5 +536,87 @@ class AuditTests(unittest.TestCase):
                 self.assertTrue(any(d['rule'] == 'candidate_cleaning_error' for d in diagnostics))
 
 
+class CascadeV3Tests(unittest.TestCase):
+    def setUp(self):
+        self.config_v3 = MatcherConfig('khanh-cascade-m3-v3', 0.90, 'ignore', 'automatic')
+
+    def _entry(self, **updates):
+        base = {
+            'arxiv_id': '2602.00251', 'citation_key': 'k1', 'entry_type': 'article',
+            'title': 'Default Paper Title Here', 'authors': ['Liang Fu'],
+            'year': 2009, 'doi': None, 'journal': None, 'url': None,
+        }
+        return clean_entry({**base, **updates})
+
+    def _ref(self, ref_id='0908.1418', **updates):
+        base = {
+            'arxiv_id': '2602.00251', 'ref_arxiv_id': ref_id,
+            'ref_title': 'Default Paper Title Here', 'ref_authors': ['L. Fu'],
+            'ref_submission_date': '2009-08-10', 'ref_s2_id': None,
+        }
+        return clean_reference({**base, **updates})
+
+    def test_v3_handles_formula_underscores_diacritics_and_multi_initials(self):
+        e1 = self._entry(
+            title='Hexagonal warping effects in the surface states of the topological insulator Bi_2Te_3',
+            authors=['Liang Fu'],
+        )
+        r1 = self._ref(
+            ref_title='Hexagonal warping effects in the surface states of the topological insulator Bi2Te3.',
+            ref_authors=['L. Fu'],
+        )
+        res1 = suggest_label(e1, [r1], self.config_v3)
+        self.assertEqual((res1['status'], res1['groundtruth_arxiv_id']), ('MATCH', '0908.1418'))
+
+        e2 = self._entry(
+            title='Continuous-Variable Quantum Error Correction',
+            authors=['T. A. Brun', 'J. Harrington', 'M. M. Wilde'],
+            year=2009,
+        )
+        r2 = self._ref(
+            ref_id='0909.00001',
+            ref_title='Continuous-Variable Quantum Error Correction.',
+            ref_authors=['T. Brun', 'Jim W. Harrington', 'M. Wilde'],
+            ref_submission_date='2009-09-01',
+        )
+        res2 = suggest_label(e2, [r2], self.config_v3)
+        self.assertEqual((res2['status'], res2['groundtruth_arxiv_id']), ('MATCH', '0909.00001'))
+
+        e3 = self._entry(title='On Søren Kierkegaard and Łukasiewicz Logic', authors=['José García'])
+        r3 = self._ref(ref_id='1001.00001', ref_title='On Soren Kierkegaard and Lukasiewicz Logic', ref_authors=['Jose Garcia'])
+        res3 = suggest_label(e3, [r3], self.config_v3)
+        self.assertEqual((res3['status'], res3['groundtruth_arxiv_id']), ('MATCH', '1001.00001'))
+
+    def test_v3_short_title_author_guard_and_ambiguity_margin(self):
+        # Short title (<3 words) without author overlap must NOT match
+        short_e = self._entry(title='Graph Theory', authors=['Alice Smith'])
+        short_r = self._ref(ref_id='1101.00001', ref_title='Graph Theory', ref_authors=['Bob Jones'])
+        res_short = suggest_label(short_e, [short_r], self.config_v3)
+        self.assertEqual(res_short['status'], 'NO_MATCH')
+
+        # Top-1 vs Top-2 close margin (< 0.035) triggers PENDING ('ambiguous_margin')
+        base_words = 'alpha beta gamma delta epsilon zeta eta theta iota'
+        e_amb = self._entry(
+            title=base_words + ' mu',
+            authors=['Alice Smith'],
+            year=2020,
+        )
+        r_best = self._ref(
+            ref_id='2001.00001',
+            ref_title=base_words,
+            ref_authors=['A. Smith'],
+            ref_submission_date='2015-01-01',
+        )
+        r_close = self._ref(
+            ref_id='2002.00002',
+            ref_title=base_words + ' nu',
+            ref_authors=['A. Smith'],
+            ref_submission_date='2020-02-01',
+        )
+        res_amb = suggest_label(e_amb, [r_best, r_close], self.config_v3)
+        self.assertEqual(res_amb['status'], 'PENDING')
+        self.assertEqual(json.loads(res_amb['evidence'])['rule'], 'ambiguous_margin')
+
+
 if __name__ == '__main__':
     unittest.main()

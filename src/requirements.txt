@@ -16,7 +16,8 @@ pyarrow==22.0.0  # Milestone 2 Parquet handoff.
 bibtexparser>=1.4,<2  # Milestone 2 BibTeX parsing.
 # Milestone 3 Machine Learning and Integration dependencies:
 scikit-learn>=1.7.2
-xgboost>=3.0.0
+rapidfuzz>=3.9,<4  # Optional fast Levenshtein; pure-Python fallback used if absent.
+xgboost>=3.0.0  # Optional for xgboost_classifier / lambdamart candidates; core pipeline & sklearn learners run without it.
 joblib>=1.5.0
 pytest>=8.0.0
 # Jupyter Book ở repository báo cáo riêng: chọn/khóa phiên bản tại repo đó.
