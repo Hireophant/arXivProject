@@ -5,10 +5,10 @@ import io
 import json
 from pathlib import Path
 import shutil
+import tempfile
 import tracemalloc
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 import zipfile
 
 
@@ -82,9 +82,9 @@ def backup(root, name, *, versions=(1,), sources=None, stub=False, when='2026-10
 
 class PreparationTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(__file__).resolve().parents[1] / 'data/validation' / ('prepare-test-' + uuid4().hex)
-        self.root.mkdir(parents=True)
-        self.addCleanup(shutil.rmtree, self.root)
+        tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tempdir.cleanup)
+        self.root = Path(tempdir.name)
         self.source = self.root / 'Milestone1'
         self.source.mkdir()
         self.output = self.root / 'preparationM2' / 'raw_m1' / 'Danh2'
@@ -134,12 +134,12 @@ class PreparationTests(unittest.TestCase):
         first=prepare(self.source,self.output)
         path=self.output/'input_validation.json'
         self.assertTrue(path.is_file(),'Preparation must verify the saved input before handoff')
-        validation=json.loads(path.read_text())
+        validation=json.loads(path.read_text(encoding='utf-8'))
         self.assertTrue(validation['valid'])
         self.assertFalse(validation['complete'])
         self.assertEqual(validation['run_id'],first['run_id'])
         second=prepare(self.source,self.output)
-        rerun=json.loads(path.read_text())
+        rerun=json.loads(path.read_text(encoding='utf-8'))
         self.assertEqual(validation['snapshot_id'],rerun['snapshot_id'])
         self.assertNotEqual(first['run_id'],second['run_id'])
 
@@ -159,15 +159,15 @@ class PreparationTests(unittest.TestCase):
         backup(self.source,'a')
         prepare(self.source,self.output)
         path=self.output/'inventory.csv'
-        path.write_text(path.read_text().splitlines()[0]+'\n',encoding='utf-8')
+        path.write_text(path.read_text(encoding='utf-8').splitlines()[0]+'\n',encoding='utf-8')
         result=validate(self.output)
         self.assertFalse(result['valid'])
         self.assertIn('INVENTORY_MISMATCH',{i['code'] for i in result['issues']})
         prepare(self.source,self.output)
         path=self.output/'preparation.json'
-        summary=json.loads(path.read_text())
+        summary=json.loads(path.read_text(encoding='utf-8'))
         summary['status']='in_progress'
-        path.write_text(json.dumps(summary))
+        path.write_text(json.dumps(summary),encoding='utf-8')
         result=validate(self.output)
         self.assertFalse(result['valid'])
         self.assertIn('INCOMPLETE_RUN',{i['code'] for i in result['issues']})
@@ -177,7 +177,7 @@ class PreparationTests(unittest.TestCase):
         validate=self.validator()
         backup(self.source,'a')
         prepare(self.source,self.output)
-        (self.output/'2606-20274/metadata.json').write_text('{}')
+        (self.output/'2606-20274/metadata.json').write_text('{}',encoding='utf-8')
         (self.output/'2606-20274/references_all.json').unlink()
         result=validate(self.output)
         self.assertFalse(result['valid'])
@@ -191,7 +191,7 @@ class PreparationTests(unittest.TestCase):
         prepare(self.source,self.output)
         manifest=self.manifest()
         manifest['papers'][PAPER]['references']['path']='../../outside.json'
-        (self.output/'manifest.json').write_text(json.dumps(manifest))
+        (self.output/'manifest.json').write_text(json.dumps(manifest),encoding='utf-8')
         self.assertFalse(validate(self.output)['valid'])
 
     def test_prepared_snapshot_is_portable_to_another_dataset_directory(self):
@@ -213,7 +213,7 @@ class PreparationTests(unittest.TestCase):
         result=prepare(self.source,self.output)
         self.assertEqual(result['status'],'ready')
         self.assertTrue(result['input_valid'])
-        receipt=json.loads((self.output/'2606-20274/sources/.v1.receipt.json').read_text())
+        receipt=json.loads((self.output/'2606-20274/sources/.v1.receipt.json').read_text(encoding='utf-8'))
         self.assertEqual(self.manifest()['papers'][PAPER]['downloads']['1'],receipt['result'])
 
     def test_saved_snapshot_detects_consistent_manual_metadata_edits(self):
@@ -224,8 +224,8 @@ class PreparationTests(unittest.TestCase):
         manifest=self.manifest()
         metadata=manifest['papers'][PAPER]['record']['metadata']
         metadata['title']='Changed consistently in both files'
-        (self.output/'manifest.json').write_text(json.dumps(manifest))
-        (self.output/'2606-20274/metadata.json').write_text(json.dumps(metadata))
+        (self.output/'manifest.json').write_text(json.dumps(manifest),encoding='utf-8')
+        (self.output/'2606-20274/metadata.json').write_text(json.dumps(metadata),encoding='utf-8')
         result=validate(self.output)
         self.assertFalse(result['valid'])
         self.assertIn('SNAPSHOT_MISMATCH',{i['code'] for i in result['issues']})
@@ -235,7 +235,7 @@ class PreparationTests(unittest.TestCase):
         validate=self.validator()
         backup(self.source,'a')
         prepare(self.source,self.output)
-        (self.output/'provenance.jsonl').write_text('not json\n')
+        (self.output/'provenance.jsonl').write_text('not json\n',encoding='utf-8')
         result=validate(self.output)
         self.assertFalse(result['valid'])
         self.assertIn('AUDIT_INTEGRITY',{i['code'] for i in result['issues']})
@@ -246,9 +246,9 @@ class PreparationTests(unittest.TestCase):
         backup(self.source,'a')
         prepare(self.source,self.output)
         path=self.output/'provenance.jsonl'
-        rows=[json.loads(line) for line in path.read_text().splitlines()]
+        rows=[json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()]
         rows=[row for row in rows if row['decision']=='m1_download_record']
-        path.write_text(''.join(json.dumps(row)+'\n' for row in rows))
+        path.write_text(''.join(json.dumps(row)+'\n' for row in rows),encoding='utf-8')
         result=validate(self.output)
         self.assertFalse(result['valid'])
         self.assertIn('AUDIT_INTEGRITY',{i['code'] for i in result['issues']})
@@ -336,7 +336,7 @@ class PreparationTests(unittest.TestCase):
         backup(self.source,'b',sources={1:TEX+b'% conflict'})
         result=prepare(self.source,self.output)
         self.assertEqual((result['status'],result['versions_ready_tex'],result['versions_blocked']),('partial',0,1))
-        self.assertIn('SOURCE_CONFLICT',(self.output/'inventory.csv').read_text())
+        self.assertIn('SOURCE_CONFLICT',(self.output/'inventory.csv').read_text(encoding='utf-8'))
 
     def test_stub_only_is_not_a_successful_source_restore(self):
         prepare,_=self.api()
@@ -349,9 +349,9 @@ class PreparationTests(unittest.TestCase):
         backup(self.source,'a')
         with self.assertRaises(ValueError):prepare(self.source,self.source/'Milestone2')
         self.output.mkdir(parents=True)
-        (self.output/'user.txt').write_text('keep')
+        (self.output/'user.txt').write_text('keep',encoding='utf-8')
         with self.assertRaises(ValueError):prepare(self.source,self.output)
-        self.assertEqual((self.output/'user.txt').read_text(),'keep')
+        self.assertEqual((self.output/'user.txt').read_text(encoding='utf-8'),'keep')
 
     def test_rejects_unsafe_outer_archive_without_writing_outside_output(self):
         prepare,_=self.api()
@@ -374,13 +374,13 @@ class PreparationTests(unittest.TestCase):
         entries['2606-20274/sources/v1/main.tex']=b'Altered source with stale per-version receipt'
         with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
             for n,body in entries.items():z.writestr(n,body)
-        envelope=json.loads((damaged/'backup_receipt.json').read_text())
+        envelope=json.loads((damaged/'backup_receipt.json').read_text(encoding='utf-8'))
         envelope['archives']['corpus'].update(bytes=archive.stat().st_size,sha256=digest(archive.read_bytes()))
         (damaged/'backup_receipt.json').write_text(json.dumps(envelope),encoding='utf-8')
         result=prepare(self.source,self.output)
         self.assertEqual(result['status'],'partial')
         self.assertEqual(result['backup_errors'],1)
-        self.assertIn('SOURCE_INVALID',(self.output/'backup_audit.jsonl').read_text())
+        self.assertIn('SOURCE_INVALID',(self.output/'backup_audit.jsonl').read_text(encoding='utf-8'))
         self.assertEqual((self.output/'2606-20274/sources/v1/main.tex').read_bytes(),TEX)
 
     def test_blocked_versions_keep_original_failed_download_and_backup_evidence(self):
@@ -390,7 +390,7 @@ class PreparationTests(unittest.TestCase):
         result=self.manifest()['papers'][PAPER]['downloads']['2']
         self.assertIsNotNone(result)
         self.assertEqual((result['status'],result['error'],result['attempts']),('failed','HTTP 429',1))
-        self.assertIn('HTTP 429',(self.output/'provenance.jsonl').read_text())
+        self.assertIn('HTTP 429',(self.output/'provenance.jsonl').read_text(encoding='utf-8'))
 
     def test_rerun_removes_unexpected_empty_directories_from_no_tex_version(self):
         prepare,_=self.api()
@@ -443,10 +443,10 @@ class PreparationTests(unittest.TestCase):
         with zipfile.ZipFile(a / 'corpus.zip', 'w', zipfile.ZIP_DEFLATED) as z:
             for name, data in files.items():
                 z.writestr(name, data)
-        receipt = json.loads((a / 'backup_receipt.json').read_text())
+        receipt = json.loads((a / 'backup_receipt.json').read_text(encoding='utf-8'))
         content = (a / 'corpus.zip').read_bytes()
         receipt['archives']['corpus'].update(bytes=len(content), sha256=digest(content))
-        (a / 'backup_receipt.json').write_text(json.dumps(receipt))
+        (a / 'backup_receipt.json').write_text(json.dumps(receipt), encoding='utf-8')
         shutil.rmtree(b)
         first = prepare(self.source, self.output, max_papers=1)
         self.assertEqual(first['batch']['pending_ids'], ['2606.20275'])
@@ -460,7 +460,7 @@ class PreparationTests(unittest.TestCase):
         prepare(self.source, self.output, max_papers=1)
         manifest = self.manifest()
         manifest['batch']['pending_ids'] = []
-        (self.output / 'manifest.json').write_text(json.dumps(manifest))
+        (self.output / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
         check = self.validator()(self.output)
         self.assertFalse(check['valid'])
 

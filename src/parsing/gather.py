@@ -7,6 +7,7 @@ and declared bibliography locations without modifying source files.
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 import re
@@ -73,7 +74,7 @@ def _resolve_source_path(source_dir: Path, target: str, current_file: str, suffi
     if "\\" in clean:
         return None, "UNSUPPORTED_CONTENT"
     root = source_dir.resolve()
-    if Path(clean).is_absolute():
+    if clean.startswith("/") or Path(clean).is_absolute():
         return None, "INCLUDE_MISSING"
     files = files if files is not None else tuple(source_inventory(root))
     inventory = set(files)
@@ -83,9 +84,10 @@ def _resolve_source_path(source_dir: Path, target: str, current_file: str, suffi
     priorities={}
     for index,directory in enumerate(bases):
         for name in variants:
-            path = (directory/name).resolve()
-            if path.is_relative_to(root):
-                relative = path.relative_to(root).as_posix()
+            lexical = Path(os.path.abspath(directory / name))
+            resolved = (directory / name).resolve()
+            if lexical.is_relative_to(root) and resolved.is_relative_to(root):
+                relative = lexical.relative_to(root).as_posix()
                 if relative not in candidates:
                     candidates.append(relative)
                     priorities[relative]=index

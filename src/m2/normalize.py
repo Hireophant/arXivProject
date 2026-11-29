@@ -305,14 +305,13 @@ BLOCK_MATH_ENVIRONMENTS = (
 _BLOCK_ENV_RE = re.compile(
     r"\\begin\s*\{(?P<env>"
     + "|".join(BLOCK_MATH_ENVIRONMENTS)
-    + r")\*?\}(?:\s*\{\d+\})?\s*(?P<body>.*?)\s*"
+    + r")\*?\}\s*(?P<body>.*?)\s*"
     r"\\end\s*\{(?P=env)\*?\}",
     re.DOTALL | re.IGNORECASE,
 )
+_ALIGNAT_COLS_RE = re.compile(r"^\s*\{\s*(\d+)\s*\}")
 _INLINE_ENV_RE = re.compile(r"\\begin\s*\{math\}\s*(.*?)\s*\\end\s*\{math\}", re.DOTALL)
 _BRACKET_DISPLAY_RE = re.compile(r"\\\[(.+?)\\\]", re.DOTALL)
-# ``\\\\`` comes first so the line break ``\\[2pt]`` is never read as ``\[``.
-_DELIMITER_RE = re.compile(r"\\\\|\\\(|\\\)|\\\[|\\\]")
 _DOUBLE_DOLLAR_RE = re.compile(r"(?<!\\)\$\$(.+?)(?<!\\)\$\$", re.DOTALL)
 _EQUATION_PADDING_RE = re.compile(r"(\\begin\{equation\})\s+|\s+(\\end\{equation\})")
 _INNER_MATH_STRUCTURE_RE = re.compile(
@@ -323,13 +322,61 @@ _INNER_MATH_STRUCTURE_RE = re.compile(
 _UNESCAPED_ALIGNMENT_RE = re.compile(r"(?<!\\)&|(?<!\\)\\\\")
 
 
-def _normalized_equation(body: str, wrapper: str | None = None) -> str:
+def _normalized_equation(body: str, wrapper: str | None = None, wrapper_arg: str = "") -> str:
     body = body.strip()
     if wrapper is None and _UNESCAPED_ALIGNMENT_RE.search(body) and not _INNER_MATH_STRUCTURE_RE.search(body):
         wrapper = "aligned"
     if wrapper:
-        body = f"\\begin{{{wrapper}}}{body}\\end{{{wrapper}}}"
+        body = f"\\begin{{{wrapper}}}{wrapper_arg}{body}\\end{{{wrapper}}}"
     return f"\\begin{{equation}}{body}\\end{{equation}}"
+
+
+def _replace_math_delimiters(text: str) -> str:
+    """Convert ``\\(..\\)`` (non-empty) to ``$..$`` and unmatched ``\\[``/``\\]``."""
+    output: list[str] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        backslash = text.find("\\", index)
+        if backslash < 0:
+            output.append(text[index:])
+            break
+        if backslash > index:
+            output.append(text[index:backslash])
+        if backslash + 1 >= length:
+            output.append("\\")
+            break
+        nxt = text[backslash + 1]
+        if nxt == "\\":
+            # Keep ``\\`` intact so ``\\[2pt]`` or ``\\(`` is never misread.
+            output.append("\\\\")
+            index = backslash + 2
+        elif nxt == "(":
+            close = _find_unescaped(text, "\\)", backslash + 2)
+            if close >= 0:
+                body = text[backslash + 2 : close]
+                if body.strip():
+                    output.append(f"${body}$")
+                else:
+                    # Retain empty math delimiters to avoid turning them into $$.
+                    output.append(text[backslash : close + 2])
+                index = close + 2
+            else:
+                output.append("$")
+                index = backslash + 2
+        elif nxt == ")":
+            output.append("$")
+            index = backslash + 2
+        elif nxt == "[":
+            output.append("\\begin{equation}")
+            index = backslash + 2
+        elif nxt == "]":
+            output.append("\\end{equation}")
+            index = backslash + 2
+        else:
+            output.append(text[backslash : backslash + 2])
+            index = backslash + 2
+    return "".join(output)
 
 
 def normalize_math(text: str) -> str:
@@ -339,9 +386,9 @@ def normalize_math(text: str) -> str:
     (``$$..$$``, ``\\[..\\]``, ``equation*``, ``align(*)``, ``gather(*)``,
     ``multline(*)``, ``eqnarray(*)``, ``flalign(*)``, ``alignat(*)``,
     ``displaymath``) becomes ``\\begin{equation}..\\end{equation}``. Inner
-    structures such as ``aligned``/``split``/``cases`` are kept. Multi-line
-    alignment markers are wrapped in ``aligned`` or ``gathered`` so the
-    resulting ``equation`` environment remains valid LaTeX.
+    structures such as ``aligned``/``alignedat``/``split``/``cases`` are kept.
+    Multi-line alignment markers are wrapped in ``aligned`` or ``gathered`` so
+    the resulting ``equation`` environment remains valid LaTeX.
     """
 
     if "\\" not in text and "$" not in text:
@@ -362,12 +409,20 @@ def normalize_math(text: str) -> str:
             parts.append(normalize_math(text[last:]))
         return "".join(parts)
 
-    text = _INLINE_ENV_RE.sub(lambda match: f"${match.group(1)}$", text)
+    text = _INLINE_ENV_RE.sub(
+        lambda match: f"${match.group(1)}$" if match.group(1).strip() else match.group(0),
+        text,
+    )
 
     def block_environment(match: re.Match[str]) -> str:
         environment = match.group("env").lower()
         body = match.group("body")
-        if environment in {"align", "alignat", "flalign", "eqnarray"}:
+        if environment == "alignat":
+            cols = _ALIGNAT_COLS_RE.match(body)
+            arg = f"{{{cols.group(1)}}}" if cols else ""
+            inner_body = body[cols.end() :].strip() if cols else body
+            return _normalized_equation(inner_body, "alignedat", arg)
+        if environment in {"align", "flalign", "eqnarray"}:
             return _normalized_equation(body, "aligned")
         if environment in {"gather", "multline"}:
             wrapper = "aligned" if re.search(r"(?<!\\)&", body) else "gathered"
@@ -375,20 +430,15 @@ def normalize_math(text: str) -> str:
         return _normalized_equation(body)
 
     text = _BLOCK_ENV_RE.sub(block_environment, text)
-    text = _BRACKET_DISPLAY_RE.sub(lambda match: _normalized_equation(match.group(1)), text)
-
-    def delimiter(match: re.Match[str]) -> str:
-        token = match.group(0)
-        if token in ("\\(", "\\)"):
-            return "$"
-        if token == "\\[":
-            return "\\begin{equation}"
-        if token == "\\]":
-            return "\\end{equation}"
-        return token
-
-    text = _DELIMITER_RE.sub(delimiter, text)
-    text = _DOUBLE_DOLLAR_RE.sub(lambda match: _normalized_equation(match.group(1)), text)
+    text = _BRACKET_DISPLAY_RE.sub(
+        lambda match: _normalized_equation(match.group(1)) if match.group(1).strip() else match.group(0),
+        text,
+    )
+    text = _replace_math_delimiters(text)
+    text = _DOUBLE_DOLLAR_RE.sub(
+        lambda match: _normalized_equation(match.group(1)) if match.group(1).strip() else match.group(0),
+        text,
+    )
     return _EQUATION_PADDING_RE.sub(lambda match: match.group(1) or match.group(2), text)
 
 
@@ -448,10 +498,34 @@ _WRAP_ARGUMENTS_RE = re.compile(
 _SWITCH_GROUP_RE = re.compile(
     r"\{\s*\\(?:" + "|".join(sorted(FORMATTING_SWITCHES, key=len, reverse=True)) + r")\*?(?![A-Za-z@])\s*"
 )
-_COMMAND_BEFORE_RE = re.compile(r"\\[A-Za-z@]+\*?\s*$")
+_COMMAND_BEFORE_RE = re.compile(r"\\([A-Za-z@]+)\*?\s*$")
+_TRAILING_CONTROL_WORD_RE = re.compile(r"(?:^|[^\\])(?:\\\\)*\\[A-Za-z@]+$")
+# Zero-argument math/symbol commands that do not take a trailing ``{...}`` argument,
+# so ``\alpha{\bf x}`` unwraps as ``\alpha x`` rather than treating ``{\bf x}`` as an argument.
+_NO_ARG_COMMANDS = frozenset({
+    "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "vartheta",
+    "iota", "kappa", "lambda", "mu", "nu", "xi", "pi", "varpi", "rho", "varrho", "sigma", "varsigma",
+    "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega",
+    "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon", "Phi", "Psi", "Omega",
+    "partial", "nabla", "infty", "forall", "exists", "neg", "pm", "mp", "times", "div", "cdot",
+    "ast", "star", "circ", "bullet", "oplus", "otimes", "leq", "le", "geq", "ge", "neq", "ne",
+    "approx", "equiv", "sim", "simeq", "cong", "propto", "subset", "supset", "subseteq", "supseteq",
+    "in", "notin", "ni", "cup", "cap", "setminus", "to", "rightarrow", "leftarrow", "leftrightarrow",
+    "Rightarrow", "Leftarrow", "Leftrightarrow", "mapsto", "ell", "hbar", "Re", "Im", "wp",
+})
 # ``~`` is a non-breaking space, except inside URLs (``\url{http://x.edu/~me}``).
 _TILDE_RE = re.compile(r"\\(?:url|href)\s*\{[^{}]*\}|(?:https?|ftp)://[^\s{}]+|(?<!\\)~")
 _SPACING_RE = re.compile(r"\\[@/](?![A-Za-z])")
+
+
+def _emit_with_cmd_boundary(output: list[str], chunk: str) -> None:
+    if not chunk:
+        return
+    if (chunk[0].isalpha() or chunk[0] == "@") and output:
+        tail = (output[-2] if len(output) >= 2 and len(output[-1]) < 32 else "") + output[-1]
+        if _TRAILING_CONTROL_WORD_RE.search(tail):
+            output.append(" ")
+    output.append(chunk)
 
 
 def _parse_arguments(text: str, start: int, optional: int, mandatory: int) -> tuple[list[str], int] | None:
@@ -515,27 +589,27 @@ def _rewrite_commands(text: str, specs: tuple[tuple[str, int, int], ...], keep_l
     while True:
         match = pattern.search(text, position)
         if match is None:
-            output.append(text[position:])
+            _emit_with_cmd_boundary(output, text[position:])
             return "".join(output)
         while code_idx < num_spans and code_spans[code_idx][1] <= match.start():
             code_idx += 1
         if code_idx < num_spans and code_spans[code_idx][0] <= match.start() < code_spans[code_idx][1]:
             c_start, c_end = code_spans[code_idx]
-            output.append(text[position:c_end])
+            _emit_with_cmd_boundary(output, text[position:c_end])
             position = c_end
             continue
         optional, mandatory = names[match.group(1)]
         parsed = _parse_arguments(text, match.end(), optional, mandatory)
-        output.append(text[position : match.start()])
+        _emit_with_cmd_boundary(output, text[position : match.start()])
         if parsed is None:
             # Malformed use: keep it unchanged rather than guess.
-            output.append(match.group(0))
+            _emit_with_cmd_boundary(output, match.group(0))
             position = match.end()
             continue
         arguments, end = parsed
         if keep_last and arguments:
             # Unwrapped arguments may themselves contain removable commands.
-            output.append(_rewrite_commands(arguments[-1], specs, keep_last))
+            _emit_with_cmd_boundary(output, _rewrite_commands(arguments[-1], specs, keep_last))
         position = end
 
 
@@ -555,30 +629,29 @@ def _unwrap_switch_groups(text: str) -> str:
     while match is not None:
         start = match.start()
         if _is_escaped(text, start):
-            output.append(text[position : match.end()])
+            _emit_with_cmd_boundary(output, text[position : match.end()])
             position = match.end()
             match = _SWITCH_GROUP_RE.search(text, position)
             continue
         before = text[:start].rstrip()
         end = _skip_balanced(text, start, "{", "}")
-        is_argument = (
-            (before and before[-1] in "_^]}")
-            or _COMMAND_BEFORE_RE.search(text, max(0, start - 40), start) is not None
-        )
+        cmd_before = _COMMAND_BEFORE_RE.search(text, max(0, start - 40), start)
+        is_arg_cmd = cmd_before is not None and cmd_before.group(1) not in _NO_ARG_COMMANDS
+        is_argument = (before and before[-1] in "_^]}") or is_arg_cmd
         is_valid_group = (
             start < end <= len(text)
             and text[end - 1] == "}"
             and not _is_escaped(text, end - 1)
         )
         if is_argument or not is_valid_group:
-            output.append(text[position : match.end()])
+            _emit_with_cmd_boundary(output, text[position : match.end()])
             position = match.end()
         else:
-            output.append(text[position:start])
-            output.append(_unwrap_switch_groups(text[match.end() : end - 1]))
+            _emit_with_cmd_boundary(output, text[position:start])
+            _emit_with_cmd_boundary(output, _unwrap_switch_groups(text[match.end() : end - 1]))
             position = end
         match = _SWITCH_GROUP_RE.search(text, position)
-    output.append(text[position:])
+    _emit_with_cmd_boundary(output, text[position:])
     return "".join(output)
 
 
@@ -619,7 +692,13 @@ def clean(text: str) -> str:
         text = _rewrite_commands(text, UNWRAPPED_COMMANDS, keep_last=True)
         text = _unwrap_switch_groups(text)
         text = _SWITCH_RE.sub(" ", text)
-        text = _SPACING_RE.sub("", text)
+        if "\\@" in text or "\\/" in text:
+            def _strip_spacing(match: re.Match[str]) -> str:
+                nxt = text[match.end() : match.end() + 1]
+                if nxt and (nxt.isalpha() or nxt == "@") and _TRAILING_CONTROL_WORD_RE.search(text[: match.start()]):
+                    return " "
+                return ""
+            text = _SPACING_RE.sub(_strip_spacing, text)
     if "~" in text:
         text = _TILDE_RE.sub(lambda match: " " if match.group(0) == "~" else match.group(0), text)
     return _WHITESPACE_RE.sub(" ", text).strip()

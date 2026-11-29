@@ -83,6 +83,7 @@ _DROPPED_COMMANDS_RE = re.compile(
     r"|providecommand)(?![A-Za-z])"
 )
 _COMMAND_RE = re.compile(r"\\[A-Za-z@]+\*?")
+_HREF_URL_RE = re.compile(r"\\(href|url)(?![A-Za-z@])")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
@@ -91,12 +92,214 @@ def _accent(match: re.Match[str]) -> str:
     return unicodedata.normalize("NFC", letter + _ACCENTS[match.group(1)])
 
 
+def _read_escaped_group(text: str, pos: int, opener: str, closer: str) -> tuple[str, int] | None:
+    """Read a balanced ``{...}`` or ``[...]`` group, respecting backslash escapes."""
+    length = len(text)
+    while pos < length and text[pos].isspace():
+        pos += 1
+    if pos >= length or text[pos] != opener:
+        return None
+    depth = 1
+    index = pos + 1
+    while index < length:
+        ch = text[index]
+        if ch == "\\" and index + 1 < length:
+            index += 2
+            continue
+        if ch == opener:
+            depth += 1
+        elif ch == closer:
+            depth -= 1
+            if depth == 0:
+                return text[pos + 1 : index], index + 1
+        index += 1
+    return None
+
+
+def _build_delimiter_map(text: str) -> dict[int, int]:
+    """Map each balanced ``{`` or ``[`` offset in ``text`` to its matching closer offset."""
+    brace_stack: list[int] = []
+    bracket_stack: list[int] = []
+    matches: dict[int, int] = {}
+    i = 0
+    length = len(text)
+    while i < length:
+        ch = text[i]
+        if ch == "\\" and i + 1 < length:
+            i += 2
+            continue
+        if ch == "{":
+            brace_stack.append(i)
+        elif ch == "}":
+            if brace_stack:
+                matches[brace_stack.pop()] = i
+        elif ch == "[":
+            bracket_stack.append(i)
+        elif ch == "]":
+            if bracket_stack:
+                matches[bracket_stack.pop()] = i
+        i += 1
+    return matches
+
+
+def _read_group_span(
+    text: str, pos: int, end: int, opener: str, matches: dict[int, int]
+) -> tuple[int, int, int] | None:
+    """Return ``(inner_start, inner_end, after_close)`` for a balanced group within ``[pos, end)``."""
+    while pos < end and text[pos].isspace():
+        pos += 1
+    if pos >= end or text[pos] != opener:
+        return None
+    close = matches.get(pos)
+    if close is None or close >= end:
+        return None
+    return pos + 1, close, close + 1
+
+
+def _has_non_whitespace(text: str, start: int, end: int) -> bool:
+    for idx in range(start, end):
+        if not text[idx].isspace():
+            return True
+    return False
+
+
+def _replace_href_and_url(text: str) -> str:
+    """Replace ``\\href{url}{title}`` with ``title`` (or ``url``) and ``\\url{url}`` with ``url``."""
+    if "\\href" not in text and "\\url" not in text:
+        return text
+    matches = _build_delimiter_map(text)
+    output: list[str] = []
+    stack: list[tuple[int, int]] = [(0, len(text))]
+    while stack:
+        pos, end = stack.pop()
+        while pos < end:
+            match = _HREF_URL_RE.search(text, pos, end)
+            if match is None:
+                output.append(text[pos:end])
+                break
+            output.append(text[pos : match.start()])
+            cmd = match.group(1)
+            cursor = match.end()
+            if cmd == "href":
+                opt = _read_group_span(text, cursor, end, "[", matches)
+                if opt is not None:
+                    cursor = opt[2]
+                arg1 = _read_group_span(text, cursor, end, "{", matches)
+                if arg1 is None:
+                    pos = cursor
+                    continue
+                u_start, u_end, cursor = arg1
+                arg2 = _read_group_span(text, cursor, end, "{", matches)
+                if arg2 is not None:
+                    t_start, t_end, cursor = arg2
+                    if _has_non_whitespace(text, t_start, t_end):
+                        c_start, c_end = t_start, t_end
+                    else:
+                        c_start, c_end = u_start, u_end
+                else:
+                    c_start, c_end = u_start, u_end
+                if cursor < end:
+                    stack.append((cursor, end))
+                stack.append((c_start, c_end))
+                break
+            else:  # \url
+                arg1 = _read_group_span(text, cursor, end, "{", matches)
+                if arg1 is None:
+                    pos = cursor
+                    continue
+                u_start, u_end, cursor = arg1
+                output.append(text[u_start:u_end])
+                pos = cursor
+    return "".join(output)
+
+
+def _find_unescaped_delim(text: str, needle: str, start: int) -> int:
+    index = text.find(needle, start)
+    while index >= 0:
+        backslashes = 0
+        cursor = index - 1
+        while cursor >= 0 and text[cursor] == "\\":
+            backslashes += 1
+            cursor -= 1
+        if backslashes % 2 == 0:
+            return index
+        index = text.find(needle, index + 1)
+    return -1
+
+
+def _protect_math_and_dollars(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Protect ``\\$`` and paired inline/paren math spans before command stripping."""
+    sentinel = "\x00"
+    while sentinel in text:
+        sentinel += "\x01"
+    saved: list[tuple[str, str]] = []
+    dollar_token = f"{sentinel}D{sentinel}"
+    output: list[str] = []
+    i = 0
+    length = len(text)
+    while i < length:
+        ch = text[i]
+        if ch == "\\" and i + 1 < length:
+            nxt = text[i + 1]
+            if nxt == "$":
+                output.append(dollar_token)
+                i += 2
+                continue
+            if nxt == "\\":
+                output.append("\\\\")
+                i += 2
+                continue
+            if nxt == "(":
+                close = _find_unescaped_delim(text, "\\)", i + 2)
+                if close >= 0:
+                    body = text[i + 2 : close]
+                    if body.strip():
+                        tok = f"{sentinel}M{len(saved)}{sentinel}"
+                        saved.append((tok, f"${body}$"))
+                        output.append(tok)
+                    i = close + 2
+                    continue
+            output.append(text[i : i + 2])
+            i += 2
+            continue
+        if ch == "$":
+            if i + 1 < length and text[i + 1] == "$":
+                close = _find_unescaped_delim(text, "$$", i + 2)
+                if close >= 0:
+                    tok = f"{sentinel}M{len(saved)}{sentinel}"
+                    saved.append((tok, text[i : close + 2]))
+                    output.append(tok)
+                    i = close + 2
+                    continue
+                output.append("$$")
+                i += 2
+                continue
+            close = _find_unescaped_delim(text, "$", i + 1)
+            if close >= 0:
+                tok = f"{sentinel}M{len(saved)}{sentinel}"
+                saved.append((tok, text[i : close + 1]))
+                output.append(tok)
+                i = close + 1
+                continue
+            output.append("$")
+            i += 1
+            continue
+        output.append(ch)
+        i += 1
+    if any(dollar_token in chunk for chunk in output):
+        saved.append((dollar_token, "$"))
+    return "".join(output), saved
+
+
 def latex_to_text(value: str | None) -> str:
     """Convert a BibTeX/LaTeX field value to plain Unicode text."""
 
     if not value:
         return ""
-    text = value
+    text = _replace_href_and_url(value)
+    saved: list[tuple[str, str]] = []
+    if "$" in text or "\\(" in text:
+        text, saved = _protect_math_and_dollars(text)
     if "\\" in text:
         text = _SYMBOL_ACCENT_RE.sub(_accent, text)
         text = _LETTER_ACCENT_RE.sub(_accent, text)
@@ -104,12 +307,14 @@ def latex_to_text(value: str | None) -> str:
         text = _ESCAPED_RE.sub(r"\1", text)
         text = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"\1/\2", text)
         text = _DROPPED_COMMANDS_RE.sub(" ", text)
-        text = re.sub(r"\\(?:url|href)\s*\{([^{}]*)\}(?:\s*\{[^{}]*\})?", r"\1", text)
+        text = re.sub(r"\\[@/]", "", text)
         text = _COMMAND_RE.sub(" ", text)
         text = text.replace("\\\\", " ").replace("\\", "")
     text = text.replace("~", " ").replace("---", "—").replace("--", "–")
     text = text.replace("``", '"').replace("''", '"')
     text = text.replace("{", "").replace("}", "").replace("$", "")
+    for tok, replacement in saved:
+        text = text.replace(tok, replacement)
     text = unicodedata.normalize("NFC", text)
     return _WHITESPACE_RE.sub(" ", text).strip()
 
@@ -230,8 +435,48 @@ def parse_bibtex_authors(value: str | None) -> list[str]:
     return names
 
 
+def _unicode_category_ranges(categories: frozenset[str], limit: int = 0x10000) -> str:
+    """Return a compact ``re`` character-class body for BMP characters in ``categories``."""
+    ranges: list[tuple[int, int]] = []
+    start: int | None = None
+    prev = -1
+    for cp in range(limit):
+        if unicodedata.category(chr(cp)) in categories:
+            if start is None:
+                start = prev = cp
+            elif cp == prev + 1:
+                prev = cp
+            else:
+                ranges.append((start, prev))
+                start = prev = cp
+    if start is not None:
+        ranges.append((start, prev))
+    return "".join(chr(a) if a == b else f"{chr(a)}-{chr(b)}" for a, b in ranges)
+
+
+_LU_CLASS = _unicode_category_ranges(frozenset({"Lu", "Lt"}))
+_LL_CLASS = _unicode_category_ranges(frozenset({"Ll"}))
+_MK_CLASS = _unicode_category_ranges(frozenset({"Mn", "Mc", "Me"}))
+_UPPER_CH = rf"[{_LU_CLASS}][{_MK_CLASS}]*"
+_LOWER_CH = rf"[{_LL_CLASS}][{_MK_CLASS}]*"
+_LETTER_CH = rf"[{_LU_CLASS}{_LL_CLASS}][{_MK_CLASS}]*"
+
+
+def _trailing_letter_count(text: str) -> int:
+    """Count trailing Unicode base letters in ``text`` (skipping combining marks)."""
+    count = 0
+    for ch in reversed(text):
+        if unicodedata.combining(ch):
+            continue
+        if ch.isalpha():
+            count += 1
+        else:
+            break
+    return count
+
+
 # "I. J." or "IJ" -- not "Ho" in "W. W. Ho", which is a two-letter surname.
-_INITIALS_RE = re.compile(r"^(?:(?:[A-Z][a-z]?\.[\s-]*)+|[A-Z]{1,3})$")
+_INITIALS_RE = re.compile(rf"^(?:(?:{_UPPER_CH}(?:{_LOWER_CH})?\.[\s-]*)+|(?:{_UPPER_CH}){{1,3}})$")
 _FREE_AND_RE = re.compile(r"\s*(?:,\s*and\s+|\band\s+|\s+&\s+|\\&\s*|;\s*)", re.IGNORECASE)
 
 
@@ -264,9 +509,15 @@ def parse_free_authors(text: str) -> list[str]:
         names.append(piece)
         index += 1
     # Keep the period of a final initial ("A. D.") but not a sentence period.
-    names = [name[:-1] if re.search(r"[A-Za-z]{2,}\.$", name) else name for name in names]
+    names = [
+        name[:-1] if name.endswith(".") and _trailing_letter_count(name[:-1]) >= 2 else name
+        for name in names
+    ]
     # "K.Weierstrass" -> "K. Weierstrass" ("D.Z. Albert" is unchanged).
-    names = [re.sub(r"\b([A-Z]\.)(?=[A-Z][a-z])", r"\1 ", name) for name in names]
+    names = [
+        re.sub(rf"(?<![{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}])({_UPPER_CH}\.)(?={_UPPER_CH}{_LOWER_CH})", r"\1 ", name)
+        for name in names
+    ]
     return [name for name in names if 1 < len(name) <= 80]
 
 
@@ -305,7 +556,9 @@ def _bibtexparser_loads(text: str) -> list[dict[str, str]]:
     return _PARSER.parse(text).entries
 
 
-_AT_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])")
+_AT_RE = re.compile(
+    r"@+[ \t\r\n]*(?:%[^\n]*\n[ \t\r\n]*)*([A-Za-z]+)[ \t\r\n]*(?:%[^\n]*\n[ \t\r\n]*)*([{(])"
+)
 _ANY_ENTRY_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}]*)")
 _BRACE_RE = re.compile(r"[{}]")
 _QUOTE_RE = re.compile(r'[{}"]')
@@ -425,7 +678,10 @@ def _read_value(text: str, position: int, strings: dict[str, str]) -> tuple[str,
 
 
 def _parse_entry(
-    text: str, at: re.Match[str], strings: dict[str, str]
+    text: str,
+    at: re.Match[str],
+    strings: dict[str, str],
+    diagnostics: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, str] | None, int]:
     """Parse the entry starting at ``at``; return ``(record or None, end)``."""
 
@@ -444,7 +700,10 @@ def _parse_entry(
         strings[name.group(1).lower()] = value
         return None, text.find(closer, position) + 1 or len(text)
     key = _KEY_RE.match(text, position)
-    entry = {"ENTRYTYPE": entry_type, "ID": key.group(1)}
+    entry_id = key.group(1)
+    if entry_id.startswith("@"):
+        raise _BibSyntaxError("nested header")
+    entry = {"ENTRYTYPE": entry_type, "ID": entry_id}
     position = key.end()
     while True:
         while position < len(text) and (text[position].isspace() or text[position] in ",%"):
@@ -461,13 +720,34 @@ def _parse_entry(
         if field is None:
             raise _BibSyntaxError(f"bad field in {entry['ID']}")
         value, position = _read_value(text, field.end(), strings)
-        entry.setdefault(field.group(1).lower(), value)
+        field_name = field.group(1).lower()
+        if field_name in entry:
+            prev_value = entry[field_name]
+            if prev_value != value:
+                LOGGER.warning(
+                    "duplicate_field_conflict in entry %r field %r: previous=%r chosen=%r",
+                    entry["ID"],
+                    field_name,
+                    prev_value,
+                    value,
+                )
+                if diagnostics is not None:
+                    diagnostics.append({
+                        "code": "duplicate_field_conflict",
+                        "key": entry["ID"],
+                        "field": field_name,
+                        "previous": prev_value,
+                        "chosen": value,
+                    })
+        entry[field_name] = value
 
 
 _NEXT_ENTRY_RE = re.compile(r"\n[ \t]*@")
 
 
-_ENTRY_HEAD_RE = re.compile(r"@+\s*([A-Za-z]+)\s*([{(])\s*([^,\s{}=]+)?")
+_ENTRY_HEAD_RE = re.compile(
+    r"@+[ \t\r\n]*(?:%[^\n]*\n[ \t\r\n]*)*([A-Za-z]+)[ \t\r\n]*(?:%[^\n]*\n[ \t\r\n]*)*([{(])\s*([^,\s{}=]+)?"
+)
 _SCAN_RE_BRACE = re.compile(r"[{}\"%]")
 _SCAN_RE_PAREN = re.compile(r"[{}()\"%]")
 _QUOTE_SCAN_RE = re.compile(r"[\"{}]")
@@ -692,6 +972,15 @@ def select_entries(text: str, keys: set[str] | None) -> str:
     return "\n".join(kept)
 
 
+_CROSSREF_INHERITED_FIELDS = frozenset({
+    "year", "date", "month",
+    "journal", "journaltitle", "booktitle", "shortjournal",
+    "venue", "eventtitle", "eventdate",
+    "publisher", "organization", "series", "volume", "number",
+    "address", "location",
+})
+
+
 def resolve_bib_inheritance(records: list[dict[str, str]], is_bibtex: bool = True) -> list[dict[str, str]]:
     """Resolve field inheritance for crossref and xdata entries (BibTeX & BibLaTeX)."""
     by_id: dict[str, dict[str, str]] = {}
@@ -728,33 +1017,35 @@ def resolve_bib_inheritance(records: list[dict[str, str]], is_bibtex: bool = Tru
             return rec
         stack.add(actual_key)
 
-        parents: list[str] = []
+        parents: list[tuple[str, str]] = []
         for k, v in rec.items():
             if k.lower() == "crossref":
                 ck = v.strip()
                 if ck:
                     if ck in by_id:
-                        parents.append(ck)
+                        parents.append(("crossref", ck))
                     elif is_bibtex and len(by_id_lower.get(ck.casefold(), [])) == 1:
-                        parents.append(by_id_lower[ck.casefold()][0].get("ID", "").strip())
+                        parents.append(("crossref", by_id_lower[ck.casefold()][0].get("ID", "").strip()))
         for k, v in rec.items():
             if k.lower() == "xdata":
                 for xk in v.split(","):
                     xk = xk.strip()
                     if xk:
                         if xk in by_id:
-                            parents.append(xk)
+                            parents.append(("xdata", xk))
                         elif is_bibtex and len(by_id_lower.get(xk.casefold(), [])) == 1:
-                            parents.append(by_id_lower[xk.casefold()][0].get("ID", "").strip())
+                            parents.append(("xdata", by_id_lower[xk.casefold()][0].get("ID", "").strip()))
 
         explicit_fields = {k.lower() for k, val in rec.items() if val}
         inherited: dict[str, tuple[str, str]] = {}
 
-        for pk in parents:
+        for kind, pk in parents:
             parent_resolved = _resolve(pk, stack)
             for fld, fval in parent_resolved.items():
                 fl = fld.lower()
                 if fl in {"id", "entrytype", "crossref", "xdata"}:
+                    continue
+                if kind == "crossref" and fl not in _CROSSREF_INHERITED_FIELDS:
                     continue
                 if fl not in explicit_fields and fval:
                     inherited[fl] = (fld, fval)
@@ -777,7 +1068,11 @@ def resolve_bib_inheritance(records: list[dict[str, str]], is_bibtex: bool = Tru
     return [resolved.get(r.get("ID", "").strip(), r) for r in records]
 
 
-def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[str, str]]:
+def fast_bib_parse(
+    text: str,
+    malformed: list[str] | None = None,
+    diagnostics: list[dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
     """Parse BibTeX into bibtexparser-style dicts (``ID``, ``ENTRYTYPE``, fields).
 
     Supports ``@string`` macros (including the month abbreviations), ``#``
@@ -799,9 +1094,16 @@ def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[s
         if text[line_start : at.start()].lstrip().startswith("%"):
             position = at.end()
             continue
+        if "\n" in at.group(0):
+            LOGGER.debug("multiline_entry_header at offset %d", at.start())
+            if diagnostics is not None:
+                diagnostics.append({"code": "multiline_entry_header", "offset": at.start()})
         try:
-            record, position = _parse_entry(text, at, strings)
-        except _BibSyntaxError:
+            record, position = _parse_entry(text, at, strings, diagnostics=diagnostics)
+        except _BibSyntaxError as err:
+            if str(err) == "nested header":
+                position = at.end()
+                continue
             following = _NEXT_ENTRY_RE.search(text, at.end())
             position = following.start() + 1 if following else len(text)
             chunk = text[at.start() : position]
@@ -810,7 +1112,7 @@ def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[s
                 try:
                     m_at = _AT_RE.search(chunk)
                     if m_at:
-                        r, _ = _parse_entry(chunk.rstrip() + closer, m_at, strings)
+                        r, _ = _parse_entry(chunk.rstrip() + closer, m_at, strings, diagnostics=diagnostics)
                         if r is not None:
                             record = r
                             break
@@ -822,18 +1124,22 @@ def fast_bib_parse(text: str, malformed: list[str] | None = None) -> list[dict[s
             entries.append(record)
 
 
-def parse_bib_text(text: str, is_bibtex: bool = True) -> list[dict[str, str]]:
+def parse_bib_text(
+    text: str,
+    is_bibtex: bool = True,
+    diagnostics: list[dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
     """Parse BibTeX with the fast parser; retry malformed entries with bibtexparser.
 
     bibtexparser 1.x (pyparsing) parses only ~40 KB/s, which dominated the M2
     running time (on 150 corpus files: 2125 s versus 6 s, identical records
-    except duplicated keys, where the fast parser keeps the first occurrence
-    like BibTeX does). bibtexparser is still used for the few entries the fast
-    parser rejects because it recovers some malformed input.
+    except duplicated keys, where the fast parser keeps the last occurrence).
+    bibtexparser is still used for the few entries the fast parser rejects
+    because it recovers some malformed input.
     """
 
     malformed: list[str] = []
-    entries = fast_bib_parse(text, malformed)
+    entries = fast_bib_parse(text, malformed, diagnostics=diagnostics)
     for chunk in malformed:
         try:
             entries.extend(_bibtexparser_loads(chunk))
@@ -1160,19 +1466,30 @@ def _top_level_period_cut(text: str, start: int = 0) -> int:
         elif char == "}":
             depth = max(0, depth - 1)
         elif char in ".?!" and depth == 0 and (index + 1 == len(text) or text[index + 1].isspace()):
-            word = re.search(r"([A-Za-z]+)$", text[start:index])
-            if char == "." and word and len(word.group(1)) <= 1:
+            if char == "." and _trailing_letter_count(text[start:index]) == 1:
                 continue  # initial such as "A."
             return index
     return -1
 
 
+_SURNAME_FIRST_INITS_RE = re.compile(
+    rf"(?<![{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}])"
+    rf"{_UPPER_CH}(?:{_LOWER_CH})?\."
+    rf"(?:\s*-?{_UPPER_CH}(?:{_LOWER_CH})?\.)*"
+    rf"\s+(?=[{_LU_CLASS}0-9\\{{“\"`])"
+)
+_SURNAME_FIRST_NEXT_RE = re.compile(
+    rf"(?:and\b|&|\\&|{_UPPER_CH}(?:{_LOWER_CH})?\.|"
+    rf"{_UPPER_CH}[{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}'\-]+,\s*{_UPPER_CH}(?:{_LOWER_CH})?\.)"
+)
+
+
 def _authors_end_surname_first(text: str) -> int:
     """For "Smith, A., Jones, B. Title ..." return the end of the author list."""
 
-    for match in re.finditer(r"(?<![A-Za-z])[A-Z][a-z]?\.(?:\s*-?[A-Z][a-z]?\.)*\s+(?=[A-Z0-9\\{“\"`])", text):
+    for match in _SURNAME_FIRST_INITS_RE.finditer(text):
         rest = text[match.end() :]
-        if re.match(r"(?:and\b|&|\\&|[A-Z][a-z]?\.|[A-Z][\w'\-]+,\s*[A-Z][a-z]?\.)", rest):
+        if _SURNAME_FIRST_NEXT_RE.match(rest):
             continue
         return match.end()
     return -1
@@ -1181,16 +1498,16 @@ def _authors_end_surname_first(text: str) -> int:
 # "D.Z. Albert", "P. J. S. G. Ferreira", "K.Weierstrass", "J. van der Berg",
 # "E. Schr\"odinger": initials, then a capitalized (possibly accented) surname.
 # Two-letter initials are limited to digraphs, so "Z. Li. Title" ends at "Li".
-_INITIAL = r"(?:Ch|Th|Sh|Zh|Kh|Ph|Gh|Ts|Yu|Ya|Ye|Yo|Ju|[A-Z])\."
+_INITIAL = rf"(?:Ch|Th|Sh|Zh|Kh|Ph|Gh|Ts|Yu|Ya|Ye|Yo|Ju|{_UPPER_CH})\."
 _PARTICLE = r"(?:[Vv]an|[Vv]on|[Dd]er|[Dd]en|[Dd]e|[Dd]el|[Dd]ella|[Dd]a|[Dd]i|[Dd]u|[Ll]a|[Ll]e|dos|das|ter|zu)"
 _SURNAME = (
-    r"(?:" + _PARTICLE + r"\s+)*(?:[A-Z]|\\['`^\"~=.uvHckrbd]|\{)[^\s,;:]*"
-    r"(?:\s+" + _PARTICLE + r"\s+[A-Z][^\s,;:]*)*"  # "L. Beirão da Veiga"
+    rf"(?:{_PARTICLE}\s+)*(?:[{_LU_CLASS}]|\\['`^\"~=.uvHckrbd]|\{{)[^\s,;:]*"
+    rf"(?:\s+{_PARTICLE}\s+[{_LU_CLASS}][^\s,;:]*)*"  # "L. Beirão da Veiga"
 )
-_INITIALS_NAME_RE = re.compile(r"(?:" + _INITIAL + r"\s*-?\s*)+" + _SURNAME)
+_INITIALS_NAME_RE = re.compile(rf"(?:{_INITIAL}\s*-?\s*)+{_SURNAME}")
 # "P Hästö" (initial without a period) is accepted only for a later name that
 # is directly followed by a separator, so a title such as "A Survey of" is not.
-_BARE_INITIAL_NAME_RE = re.compile(r"[A-Z]\s+" + _SURNAME + r"(?=\s*(?:,|;|&|\\&|\band\b))")
+_BARE_INITIAL_NAME_RE = re.compile(rf"{_UPPER_CH}\s+{_SURNAME}(?=\s*(?:,|;|&|\\&|\band\b))")
 _NAME_SEPARATOR_RE = re.compile(r"\s*(?:,\s*and\s+|,\s*&\s*|\s+and\s+|\\&\s*|&\s*|[,;]\s*)")
 _ET_AL_RE = re.compile(
     r"\s*,?\s*(?:\\(?:textit|emph)\s*\{\s*et\s+al\.?\s*\}|\{\\(?:em|it)\s+et\s+al\.?\s*\}|et\s+al\.?|and\s+others)"
@@ -1208,7 +1525,24 @@ def _spaced(text: str) -> str:
 def _name_end(match: re.Match[str]) -> int:
     """End of a name, without a sentence period ("M.P. Sundqvist. Title")."""
 
-    return match.end() - 1 if re.search(r"[a-z]{2}\.$", match.group(0)) else match.end()
+    matched = match.group(0)
+    if matched.endswith("."):
+        plain = latex_to_text(matched[:-1]) if ("\\" in matched or "{" in matched) else matched[:-1]
+        lower_count = 0
+        preceding_base: str | None = None
+        for ch in reversed(plain):
+            if unicodedata.combining(ch):
+                continue
+            if ch.islower():
+                lower_count += 1
+            else:
+                preceding_base = ch
+                break
+        if lower_count >= 2 or (
+            lower_count == 1 and preceding_base is not None and preceding_base.isupper()
+        ):
+            return match.end() - 1
+    return match.end()
 
 
 _LEAD_YEAR_RE = re.compile(r"[\s,.]*\(?((?:19|20)\d{2})[a-z]?\)?(?![\d/])")
@@ -1223,7 +1557,11 @@ def _initials_first_authors(body: str) -> tuple[int, int, int | None] | None:
     """
 
     match = _INITIALS_NAME_RE.match(body, len(body) - len(body.lstrip()))
-    if match is None or not re.search(r"[a-z]", match.group(0)):
+    if match is None:
+        return None
+    matched_text = match.group(0)
+    plain_match = latex_to_text(matched_text) if ("\\" in matched_text or "{" in matched_text) else matched_text
+    if not any(ch.islower() for ch in plain_match):
         return None
     end = _name_end(match)
     while True:
@@ -1310,6 +1648,160 @@ def _title_venue_after_authors(rest: str) -> tuple[str | None, str | None]:
     return title or None, (venue if venue and not venue.startswith(("[", "http")) else None)
 
 
+_VANCOUVER_RE = re.compile(
+    rf"^\s*((?:{_UPPER_CH}[{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}'\-]+\s+[{_LU_CLASS}]{{1,3}},\s*)+"
+    rf"{_UPPER_CH}[{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}'\-]+\s+[{_LU_CLASS}]{{1,3}})\.\s+({_UPPER_CH}.*)",
+    re.DOTALL,
+)
+_SURNAME_FIRST_RE = re.compile(
+    rf"\s*{_UPPER_CH}[^\s,.]+(?:\s{_UPPER_CH}[^\s,.]+)?,\s*{_UPPER_CH}(?:{_LOWER_CH})?\."
+)
+_COLON_MATCH_RE = re.compile(rf"^\s*([^:]{{3,300}}?):\s+({_UPPER_CH}.*)", re.DOTALL)
+_COLON_SENTENCE_BREAK_RE = re.compile(rf"(?:{_LETTER_CH}){{3,}}\.\s+{_LETTER_CH}")
+_COLON_BAD_AND_RE = re.compile(
+    rf"\b(?:and|\\&|&)\s+{_UPPER_CH}[{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}'\-]+(?:\s+{_UPPER_CH}\.?)?,\s*"
+)
+_COLON_END_AUTHOR_RE = re.compile(
+    rf"(?:,\s*{_UPPER_CH}(?:{_LOWER_CH})?\.?|\b{_UPPER_CH}\.|"
+    rf"\band\s+{_UPPER_CH}[{_LU_CLASS}{_LL_CLASS}{_MK_CLASS}'\-]+(?:\s+{_UPPER_CH}\.?)?)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _parse_plain_bibitem_fields(
+    body: str,
+    label_year: re.Match[str] | None,
+    year: int | None,
+) -> tuple[str, str | None, str | None, int | None]:
+    authors_text = ""
+    title: str | None = None
+    venue: str | None = None
+    quoted = _QUOTED_TITLE_RE.search(body)
+    if quoted:
+        authors_text = body[: quoted.start()]
+        title = next(group for group in quoted.groups() if group)
+        rest = body[quoted.end() :]
+        italic = _ITALIC_RE.search(rest)
+        if italic:
+            venue = italic.group(1) or italic.group(2)
+        else:
+            # "Phys. Rev. D \textbf{34}, 470": the venue ends at the volume.
+            venue = re.split(r"\\textbf|,|\s\d", rest.strip(" ,."))[0]
+    else:
+        paren = _PAREN_YEAR_RE.search(body)
+        first_italic = _ITALIC_RE.search(body)
+        first_bold = body.find("\\textbf")
+        initials_first = _initials_first_authors(_spaced(body))
+        rest_after_paren = body[paren.end() :].lstrip(" .,") if paren else ""
+        before_paren = body[: paren.start()].strip() if paren else ""
+        has_apa_separator = any(body[paren.end() :].lstrip().startswith(sep) for sep in (".", ":")) if paren else False
+        has_title_preps = bool(re.search(r"\b(in|of|on|for|with|to|from|via|using|based|towards|through)\b", before_paren, re.I))
+        is_apa = (
+            paren is not None
+            and paren.start() < 250
+            and has_apa_separator
+            and not has_title_preps
+            and len(rest_after_paren.split()) >= 2
+            and len(rest_after_paren) >= 10
+            and not re.search(r"arxiv|doi|https?://|preprint", before_paren, re.I)
+            and not (initials_first is not None and initials_first[1] < paren.start())
+            and not rest_after_paren.lower().startswith("doi:")
+            and (first_italic is None or paren.start() < first_italic.start())
+            and (first_bold < 0 or paren.start() < first_bold)
+        )
+        if is_apa:
+            # APA/author-year: "Authors (2020). Title. Venue, ..."
+            authors_text = body[: paren.start()]
+            if label_year is None:
+                year = int(paren.group(1))
+            rest = rest_after_paren
+            italic = _ITALIC_RE.match(rest)
+            if italic:
+                title = italic.group(1) or italic.group(2)
+                rest = rest[italic.end() :]
+            else:
+                cut = _top_level_period_cut(rest)
+                title, rest = (rest[:cut], rest[cut + 1 :]) if cut > 0 else (rest, "")
+            italic = _ITALIC_RE.search(rest)
+            venue = (italic.group(1) or italic.group(2)) if italic else rest.strip(" ,.").split(",")[0]
+        else:
+            italic = _ITALIC_RE.search(body)
+            vancouver_match = _VANCOUVER_RE.match(body)
+            surname_first = _SURNAME_FIRST_RE.match(latex_to_text(body))
+            spaced = _spaced(body)
+            initials_first = None if surname_first else initials_first
+            if vancouver_match:
+                authors_text = vancouver_match.group(1)
+                title, venue = _title_venue_after_authors(vancouver_match.group(2))
+            elif initials_first is not None:
+                end, title_start, lead_year = initials_first
+                authors_text = body[:end]
+                title, venue = _title_venue_after_authors(spaced[title_start:])
+                if (lead_year is None and paren is not None and paren.start() >= title_start
+                        and spaced[paren.end():].lstrip().startswith(",") and title
+                        and title.rstrip().endswith(paren.group(0))):
+                    title = title[: -len(paren.group(0))].rstrip()
+                year = lead_year or year
+            elif surname_first:
+                colon_match = _COLON_MATCH_RE.match(body)
+                colon_cand = colon_match.group(1).strip() if colon_match else ""
+                is_colon_authors = (
+                    colon_match is not None
+                    and not re.search(r"arxiv|doi|https?://|\bvol\b|\bpp\b|\bissue\b|\bpage\b|\bnote\b|\bin\b", colon_cand, re.I)
+                    and not _COLON_SENTENCE_BREAK_RE.search(colon_cand)
+                    and not _COLON_BAD_AND_RE.search(colon_cand)
+                    and bool(_COLON_END_AUTHOR_RE.search(colon_cand))
+                    and bool(parse_free_authors(colon_cand))
+                )
+                if is_colon_authors and colon_match:
+                    authors_text = colon_match.group(1)
+                    title, venue = _title_venue_after_authors(colon_match.group(2))
+                else:
+                    end = _authors_end_surname_first(body)
+                    authors_text = body[:end] if end > 0 else body.split(".")[0]
+                    rest = body[end:] if end > 0 else ""
+                    cut = _top_level_period_cut(rest)
+                    if italic and (cut < 0 or italic.start() - end <= cut):
+                        title = rest[: max(0, italic.start() - end)].strip(" ,.") or None
+                    else:
+                        title = rest[:cut] if cut > 0 else None
+                    venue = (italic.group(1) or italic.group(2)) if italic else None
+            else:
+                # "I. Surname, J. Other, and K. Last, Title, Venue ..." (math
+                # and physics styles). Physics often omits the title.
+                and_match = None
+                for and_match in re.finditer(r"\band\b|\\&", body[: italic.start() if italic else len(body)]):
+                    pass
+                search_from = and_match.end() if and_match else 0
+                comma = re.search(r",", body[search_from:])
+                end = search_from + comma.start() if comma else -1
+                if italic and (end < 0 or italic.start() < end):
+                    end = italic.start()
+                period_split = False
+                if end <= 0 and and_match is not None:
+                    period_cut = _top_level_period_cut(body)
+                    if period_cut > and_match.end() and body[period_cut + 1 :].strip():
+                        end = period_cut
+                        period_split = True
+                authors_text = body[:end] if end > 0 else ""
+                rest_start = (end + 1) if period_split else end
+                rest = body[rest_start:].lstrip(" ,") if end > 0 else body
+                if italic and italic.start() >= end:
+                    before = body[rest_start : italic.start()].strip(" ,.")
+                    if before and len(before.split()) >= 3:
+                        title, venue = before, italic.group(1) or italic.group(2)
+                    else:
+                        title = italic.group(1) or italic.group(2)
+                        after = body[italic.end() :].strip(" ,.")
+                        venue = re.split(r"\\textbf|\(|,|\d", after)[0] or None
+                elif _ABBREVIATED_VENUE_RE.match(rest):
+                    venue = re.split(r"\\textbf|\d", rest)[0]
+                else:
+                    cut = _top_level_period_cut(rest)
+                    title = rest[:cut] if cut > 0 else (rest.strip(" ,.") or None if period_split else None)
+    return authors_text, title, venue, year
+
+
 def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, source: str) -> Entry:
     body = _DROPPED_COMMANDS_RE.sub(lambda match: " " if "newblock" not in match.group(0) else match.group(0), body)
     body = body.strip()
@@ -1360,137 +1852,34 @@ def _parse_bibitem_body(key: str, label: str, body: str, arxiv_id: str | None, s
             arxiv_id=arxiv_id,
         )
 
-    if "\\newblock" in body:
-        blocks = [block.strip() for block in re.split(r"\\newblock", body) if block.strip()]
-        authors_text = _PAREN_YEAR_RE.sub("", blocks[0]) if blocks else ""
-        title = blocks[1] if len(blocks) > 1 else None
-        venue_block = blocks[2] if len(blocks) > 2 else None
-        if venue_block:
+    if re.search(r"\\newblock(?![A-Za-z@])", body):
+        raw_blocks = re.split(r"\\newblock(?![A-Za-z@])", body)
+        leading_newblock = not raw_blocks[0].strip()
+        blocks = [block.strip() for block in raw_blocks if block.strip()]
+        if leading_newblock and len(blocks) == 1:
+            authors_text, title, venue, year = _parse_plain_bibitem_fields(blocks[0], label_year, year)
+        elif leading_newblock and len(blocks) == 2:
+            authors_text, title, _, year = _parse_plain_bibitem_fields(blocks[0], label_year, year)
+            if title is None:
+                cut = _top_level_period_cut(blocks[0])
+                if cut > 0 and blocks[0][cut + 1 :].strip():
+                    authors_text = blocks[0][:cut]
+                    title = blocks[0][cut + 1 :].strip()
+                else:
+                    title = blocks[0]
+                    authors_text = ""
+            venue_block = blocks[1]
             italic = _ITALIC_RE.search(venue_block)
             venue = (italic.group(1) or italic.group(2)) if italic else venue_block.split(",")[0]
-    else:
-        quoted = _QUOTED_TITLE_RE.search(body)
-        if quoted:
-            authors_text = body[: quoted.start()]
-            title = next(group for group in quoted.groups() if group)
-            rest = body[quoted.end() :]
-            italic = _ITALIC_RE.search(rest)
-            if italic:
-                venue = italic.group(1) or italic.group(2)
-            else:
-                # "Phys. Rev. D \textbf{34}, 470": the venue ends at the volume.
-                venue = re.split(r"\\textbf|,|\s\d", rest.strip(" ,."))[0]
         else:
-            paren = _PAREN_YEAR_RE.search(body)
-            first_italic = _ITALIC_RE.search(body)
-            first_bold = body.find("\\textbf")
-            initials_first = _initials_first_authors(_spaced(body))
-            rest_after_paren = body[paren.end() :].lstrip(" .,") if paren else ""
-            before_paren = body[: paren.start()].strip() if paren else ""
-            has_apa_separator = any(body[paren.end() :].lstrip().startswith(sep) for sep in (".", ":")) if paren else False
-            has_title_preps = bool(re.search(r"\b(in|of|on|for|with|to|from|via|using|based|towards|through)\b", before_paren, re.I))
-            is_apa = (
-                paren is not None
-                and paren.start() < 250
-                and has_apa_separator
-                and not has_title_preps
-                and len(rest_after_paren.split()) >= 2
-                and len(rest_after_paren) >= 10
-                and not re.search(r"arxiv|doi|https?://|preprint", before_paren, re.I)
-                and not (initials_first is not None and initials_first[1] < paren.start())
-                and not rest_after_paren.lower().startswith("doi:")
-                and (first_italic is None or paren.start() < first_italic.start())
-                and (first_bold < 0 or paren.start() < first_bold)
-            )
-            if is_apa:
-                # APA/author-year: "Authors (2020). Title. Venue, ..."
-                authors_text = body[: paren.start()]
-                if label_year is None:
-                    year = int(paren.group(1))
-                rest = rest_after_paren
-                italic = _ITALIC_RE.match(rest)
-                if italic:
-                    title = italic.group(1) or italic.group(2)
-                    rest = rest[italic.end() :]
-                else:
-                    cut = _top_level_period_cut(rest)
-                    title, rest = (rest[:cut], rest[cut + 1 :]) if cut > 0 else (rest, "")
-                italic = _ITALIC_RE.search(rest)
-                venue = (italic.group(1) or italic.group(2)) if italic else rest.strip(" ,.").split(",")[0]
-            else:
-                italic = _ITALIC_RE.search(body)
-                vancouver_match = re.match(
-                    r"^\s*((?:[A-Z][\w'\-]+\s+[A-Z]{1,3},\s*)+[A-Z][\w'\-]+\s+[A-Z]{1,3})\.\s+([A-Z].*)",
-                    body,
-                    re.DOTALL,
-                )
-                surname_first = re.match(
-                    r"\s*[A-Z][^\s,.]+(?:\s[A-Z][^\s,.]+)?,\s*[A-Z][a-z]?\.", latex_to_text(body)
-                )
-                spaced = _spaced(body)
-                initials_first = None if surname_first else initials_first
-                if vancouver_match:
-                    authors_text = vancouver_match.group(1)
-                    title, venue = _title_venue_after_authors(vancouver_match.group(2))
-                elif initials_first is not None:
-                    end, title_start, lead_year = initials_first
-                    authors_text = body[:end]
-                    title, venue = _title_venue_after_authors(spaced[title_start:])
-                    if (lead_year is None and paren is not None and paren.start() >= title_start
-                            and spaced[paren.end():].lstrip().startswith(",") and title
-                            and title.rstrip().endswith(paren.group(0))):
-                        title = title[: -len(paren.group(0))].rstrip()
-                    year = lead_year or year
-                elif surname_first:
-                    colon_match = re.match(r"^\s*([^:]{3,300}?):\s+([A-Z].*)", body, re.DOTALL)
-                    colon_cand = colon_match.group(1).strip() if colon_match else ""
-                    is_colon_authors = (
-                        colon_match is not None
-                        and not re.search(r"arxiv|doi|https?://|\bvol\b|\bpp\b|\bissue\b|\bpage\b|\bnote\b|\bin\b", colon_cand, re.I)
-                        and not re.search(r"[A-Za-z]{3,}\.\s+[A-Za-z]", colon_cand)
-                        and not re.search(r"\b(and|\\&|&)\s+[A-Za-z\-]+(?:\s+[A-Za-z\.]+)?,\s*", colon_cand)
-                        and bool(re.search(r"(?:,\s*[A-Z][a-z]?\.?|\b[A-Z]\.|\band\s+[A-Z][\w\'\-]+(?:\s+[A-Z]\.?)?)\s*$", colon_cand, re.I))
-                        and bool(parse_free_authors(colon_cand))
-                    )
-                    if is_colon_authors and colon_match:
-                        authors_text = colon_match.group(1)
-                        title, venue = _title_venue_after_authors(colon_match.group(2))
-                    else:
-                        end = _authors_end_surname_first(body)
-                        authors_text = body[:end] if end > 0 else body.split(".")[0]
-                        rest = body[end:] if end > 0 else ""
-                        cut = _top_level_period_cut(rest)
-                        if italic and (cut < 0 or italic.start() - end <= cut):
-                            title = rest[: max(0, italic.start() - end)].strip(" ,.") or None
-                        else:
-                            title = rest[:cut] if cut > 0 else None
-                        venue = (italic.group(1) or italic.group(2)) if italic else None
-                else:
-                    # "I. Surname, J. Other, and K. Last, Title, Venue ..." (math
-                        # and physics styles). Physics often omits the title.
-                        and_match = None
-                        for and_match in re.finditer(r"\band\b|\\&", body[: italic.start() if italic else len(body)]):
-                            pass
-                        search_from = and_match.end() if and_match else 0
-                        comma = re.search(r",", body[search_from:])
-                        end = search_from + comma.start() if comma else -1
-                        if italic and (end < 0 or italic.start() < end):
-                            end = italic.start()
-                        authors_text = body[:end] if end > 0 else ""
-                        rest = body[end:].lstrip(" ,") if end > 0 else body
-                        if italic and italic.start() >= end:
-                            before = body[end : italic.start()].strip(" ,.")
-                            if before and len(before.split()) >= 3:
-                                title, venue = before, italic.group(1) or italic.group(2)
-                            else:
-                                title = italic.group(1) or italic.group(2)
-                                after = body[italic.end() :].strip(" ,.")
-                                venue = re.split(r"\\textbf|\(|,|\d", after)[0] or None
-                        elif _ABBREVIATED_VENUE_RE.match(rest):
-                            venue = re.split(r"\\textbf|\d", rest)[0]
-                        else:
-                            cut = _top_level_period_cut(rest)
-                            title = rest[:cut] if cut > 0 else None
+            authors_text = _PAREN_YEAR_RE.sub("", blocks[0]) if blocks else ""
+            title = blocks[1] if len(blocks) > 1 else None
+            venue_block = blocks[2] if len(blocks) > 2 else None
+            if venue_block:
+                italic = _ITALIC_RE.search(venue_block)
+                venue = (italic.group(1) or italic.group(2)) if italic else venue_block.split(",")[0]
+    else:
+        authors_text, title, venue, year = _parse_plain_bibitem_fields(body, label_year, year)
 
     venue_text = _clean_field(venue)
     entry_type = _venue_type(venue_text, body, eprint)
@@ -1570,6 +1959,222 @@ def parse_ams_bib(text: str, arxiv_id: str | None = None) -> list[Entry]:
             )
         )
     return entries
+
+
+def _read_bbl_group(text: str, pos: int, opener: str = "{", end: int | None = None) -> tuple[str, int]:
+    """Read a balanced ``{...}`` or ``[...]`` group from a ``.bbl`` file, skipping comments."""
+    length = len(text) if end is None else min(end, len(text))
+    while pos < length:
+        ch = text[pos]
+        if ch.isspace():
+            pos += 1
+        elif ch == "%":
+            nl = text.find("\n", pos, length)
+            pos = length if nl < 0 else nl + 1
+        else:
+            break
+    if pos >= length or text[pos] != opener:
+        raise ValueError(f"Expected {opener!r} at offset {pos}")
+    closer = "}" if opener == "{" else "]"
+    depth = 1
+    index = pos + 1
+    parts: list[str] = []
+    chunk_start = index
+    while index < length:
+        ch = text[index]
+        if ch == "\\" and index + 1 < length:
+            index += 2
+            continue
+        if ch == "%":
+            parts.append(text[chunk_start:index])
+            nl = text.find("\n", index, length)
+            index = length if nl < 0 else nl + 1
+            chunk_start = index
+            continue
+        if ch == opener:
+            depth += 1
+        elif ch == closer:
+            depth -= 1
+            if depth == 0:
+                parts.append(text[chunk_start:index])
+                return "".join(parts), index + 1
+        index += 1
+    raise ValueError("Unclosed biblatex group")
+
+
+_BIBLATEX_ENTRY_RE = re.compile(r"(?m)^[ \t]*\\entry\s*\{")
+_BIBLATEX_FIELD_RE = re.compile(r"\\field\s*\{")
+_BIBLATEX_NAME_RE = re.compile(r"\\name\s*\{")
+_BIBLATEX_PERSON_PART_RE = re.compile(r"\b(family|given|prefix|suffix|literal)\s*=\s*\{")
+_BIBLATEX_VERB_RE = re.compile(
+    r"\\verb\s*\{(doi|url|eprint)\}[ \t]*\r*\n"
+    r"((?:[ \t]*\\verb(?:[ \t]+[^\r\n]*)?\r*\n)+)"
+    r"[ \t]*\\endverb"
+)
+_BIBLATEX_VERB_LINE_RE = re.compile(r"(?m)^[ \t]*\\verb(?:[ \t]+([^\r\n]*))?\r*$")
+_BIBLATEX_SCALAR_FIELDS = frozenset({
+    "title", "year", "date", "doi", "url", "eprint",
+    "archiveprefix", "eprinttype", "booktitle", "journaltitle", "journal",
+    "crossref", "xdata",
+})
+
+
+def _parse_biblatex_records(text: str) -> list[dict[str, str]]:
+    """Parse BibLaTeX/Biber ``\\entry{key}{type}...\\endentry`` blocks into record dicts."""
+    records: list[dict[str, str]] = []
+    matches = list(_BIBLATEX_ENTRY_RE.finditer(text))
+    for idx, match in enumerate(matches):
+        limit = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        try:
+            key, pos = _read_bbl_group(text, match.end() - 1, end=limit)
+            kind, pos = _read_bbl_group(text, pos, end=limit)
+        except ValueError as err:
+            LOGGER.debug("Skipping malformed biblatex entry header at %d: %s", match.start(), err)
+            continue
+        end = text.find(r"\endentry", pos, limit)
+        if end < 0:
+            LOGGER.debug("Skipping unclosed biblatex entry %r at %d", key.strip(), match.start())
+            continue
+        body = text[pos:end]
+        fields: dict[str, str] = {}
+        for fm in _BIBLATEX_FIELD_RE.finditer(body):
+            try:
+                fname, fpos = _read_bbl_group(body, fm.end() - 1)
+                fval, _ = _read_bbl_group(body, fpos)
+            except ValueError:
+                continue
+            fname = fname.strip().lower()
+            if fname in _BIBLATEX_SCALAR_FIELDS:
+                mapped = "journal" if fname == "journaltitle" else ("archiveprefix" if fname == "eprinttype" else fname)
+                fields.setdefault(mapped, fval.strip())
+
+        for nm in _BIBLATEX_NAME_RE.finditer(body):
+            try:
+                role, npos = _read_bbl_group(body, nm.end() - 1)
+                role = role.strip().lower()
+                if role not in {"author", "editor"}:
+                    continue
+                _, npos = _read_bbl_group(body, npos)  # count
+                _, npos = _read_bbl_group(body, npos)  # opts
+                names_raw, _ = _read_bbl_group(body, npos)
+            except ValueError:
+                continue
+            persons: list[str] = []
+            ppos = 0
+            nlen = len(names_raw)
+            while ppos < nlen:
+                while ppos < nlen and (names_raw[ppos].isspace() or names_raw[ppos] == ","):
+                    ppos += 1
+                if ppos >= nlen:
+                    break
+                if names_raw[ppos] != "{":
+                    ppos += 1
+                    continue
+                try:
+                    prec, ppos = _read_bbl_group(names_raw, ppos)
+                except ValueError:
+                    break
+                parts: dict[str, str] = {}
+                for pm in _BIBLATEX_PERSON_PART_RE.finditer(prec):
+                    try:
+                        pval, _ = _read_bbl_group(prec, pm.end() - 1)
+                        parts[pm.group(1)] = pval.strip()
+                    except ValueError:
+                        continue
+                if parts.get("literal"):
+                    persons.append("{" + parts["literal"] + "}")
+                elif parts.get("family"):
+                    family = " ".join(parts[p] for p in ("prefix", "family") if parts.get(p))
+                    name_parts = [family]
+                    if parts.get("suffix"):
+                        name_parts.append(parts["suffix"])
+                    if parts.get("given"):
+                        name_parts.append(parts["given"])
+                    persons.append(", ".join(name_parts))
+            if persons:
+                fields.setdefault(role, " and ".join(persons))
+
+        for vm in _BIBLATEX_VERB_RE.finditer(body):
+            chunks = [chunk or "" for chunk in _BIBLATEX_VERB_LINE_RE.findall(vm.group(2))]
+            fields[vm.group(1).lower()] = "".join(chunks).strip()
+
+        key = key.strip()
+        kind = kind.strip() or "misc"
+        if key:
+            records.append({"ID": key, "ENTRYTYPE": kind, **fields})
+    return records
+
+
+def _has_unbalanced_braces(text: str) -> bool:
+    depth = 0
+    for ch in text:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return True
+    return depth != 0
+
+
+def _sanitize_bib_value(field_name: str, value: str) -> str:
+    if not _has_unbalanced_braces(value):
+        return value
+    if field_name in {"url", "doi", "eprint"}:
+        return value.replace("{", "%7B").replace("}", "%7D")
+    out: list[str] = []
+    open_indices: list[int] = []
+    for ch in value:
+        if ch == "{":
+            open_indices.append(len(out))
+            out.append(ch)
+        elif ch == "}":
+            if open_indices:
+                open_indices.pop()
+                out.append(ch)
+        else:
+            out.append(ch)
+    for idx in open_indices:
+        out[idx] = ""
+    return "".join(out)
+
+
+def _biblatex_entries(text: str) -> str:
+    """Convert BibLaTeX/Biber ``\\entry{key}{type}...\\endentry`` blocks to BibTeX text."""
+    records = _parse_biblatex_records(text)
+    if not records:
+        raise ValueError("No literal biblatex entries found")
+    entries: list[str] = []
+    for rec in records:
+        key = rec["ID"]
+        kind = rec["ENTRYTYPE"]
+        field_lines = ",\n".join(
+            f"  {n}={{{_sanitize_bib_value(n, v)}}}"
+            for n, v in rec.items()
+            if n not in {"ID", "ENTRYTYPE"}
+        )
+        entries.append(f"@{kind}{{{key},\n{field_lines}\n}}")
+    return "\n".join(entries)
+
+
+def _parse_bbl(text: str, arxiv_id: str | None = None, source: str = "bbl") -> list[Entry]:
+    """Parse ``.bbl`` text supporting both classic ``\\bibitem``/``\\bib`` and BibLaTeX/Biber ``\\entry``."""
+    if _BIBLATEX_ENTRY_RE.search(text):
+        records = _parse_biblatex_records(text)
+        if not records:
+            return []
+        records = resolve_bib_inheritance(records, is_bibtex=False)
+        parsed: list[Entry] = []
+        for rec in records:
+            if not rec.get("ID", "").strip():
+                continue
+            if (rec.get("ENTRYTYPE") or "").strip().lower() == "xdata":
+                continue
+            entry = _bib_record_to_entry(rec, arxiv_id)
+            entry.source = source
+            parsed.append(entry)
+        return parsed
+    return parse_bibitems(text, arxiv_id, source)
 
 
 def parse_bibitems(text: str, arxiv_id: str | None = None, source: str = "bibitem") -> list[Entry]:
@@ -1866,20 +2471,20 @@ def extract(
             # Only reachable when a group keeps .bbl files (not the case for M1).
             for path in sorted(version_dir.rglob("*.bbl")):
                 raw, _ = read_tex(path)
-                for entry in parse_bibitems(raw, arxiv_id, "bbl"):
+                for entry in _parse_bbl(raw, arxiv_id, "bbl"):
                     if entry.citation_key not in seen:
                         entries.append(entry)
                         seen.add(entry.citation_key)
             if recovery_bbls:
                 for member_name, bbl_text in recovery_bbls:
-                    for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                    for entry in _parse_bbl(bbl_text, arxiv_id, "bbl"):
                         if entry.citation_key not in seen:
                             entries.append(entry)
                             seen.add(entry.citation_key)
         elif recovery_bbls and (cited - seen):
             # If cited keys are missing from resolved .bib files, check recovery .bbl
             for member_name, bbl_text in recovery_bbls:
-                for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                for entry in _parse_bbl(bbl_text, arxiv_id, "bbl"):
                     if entry.citation_key in (cited - seen) and entry.citation_key not in seen:
                         entries.append(entry)
                         seen.add(entry.citation_key)
@@ -1887,13 +2492,13 @@ def extract(
         # No explicit bibliography command, but .bbl may be shipped
         for path in sorted(version_dir.rglob("*.bbl")):
             raw, _ = read_tex(path)
-            for entry in parse_bibitems(raw, arxiv_id, "bbl"):
+            for entry in _parse_bbl(raw, arxiv_id, "bbl"):
                 if entry.citation_key not in seen:
                     entries.append(entry)
                     seen.add(entry.citation_key)
         if recovery_bbls:
             for member_name, bbl_text in recovery_bbls:
-                for entry in parse_bibitems(bbl_text, arxiv_id, "bbl"):
+                for entry in _parse_bbl(bbl_text, arxiv_id, "bbl"):
                     if entry.citation_key not in seen:
                         entries.append(entry)
                         seen.add(entry.citation_key)

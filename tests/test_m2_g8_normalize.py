@@ -69,7 +69,7 @@ class NormalizeMathTests(unittest.TestCase):
                 )
         self.assertEqual(
             normalize_math("\\begin{alignat}{2} x \\end{alignat}"),
-            "\\begin{equation}\\begin{aligned}x\\end{aligned}\\end{equation}",
+            "\\begin{equation}\\begin{alignedat}{2}x\\end{alignedat}\\end{equation}",
         )
         self.assertEqual(
             normalize_math("\\begin{gather*} x \\\\ y \\end{gather*}"),

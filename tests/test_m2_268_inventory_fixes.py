@@ -27,7 +27,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
         self.assertNotIn("Exact Key", res_lower)
 
     def test_unique_case_insensitive_bibtex_matching(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -48,7 +48,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
             self.assertEqual(entries[0].title, "General Question Answering")
 
     def test_collision_in_bib_prevents_case_mapping(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -70,7 +70,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
             self.assertNotIn("GQA", matched_keys)
 
     def test_competing_citation_spellings_prevent_mapping(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -90,7 +90,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
             self.assertNotIn("Gqa", matched_keys)
 
     def test_biber_backend_does_not_casefold(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -110,7 +110,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
             self.assertEqual(len(entries), 0)
 
     def test_bibtex8_backend_case_matches(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -131,7 +131,7 @@ class TestR26801BibTeXCaseMatching(unittest.TestCase):
 
     def test_nocite_all_with_case_mismatch(self):
         # Like 2606-17008: \nocite{*} with Howell_2000_Handbook cited and howell_2000_handbook in bib
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             bib_path = vdir / "refs.bib"
             bib_path.write_text(
@@ -201,7 +201,7 @@ class TestR26804RootAuxiliaryDistinction(unittest.TestCase):
     """R268-04: Distinguish manuscript from standalone figures, doc, and templates."""
 
     def test_standalone_figure_does_not_compete_with_main(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             (vdir / "figs").mkdir()
             fig = vdir / "figs/diagram.tex"
@@ -215,7 +215,7 @@ class TestR26804RootAuxiliaryDistinction(unittest.TestCase):
             self.assertFalse(any(d.startswith("multiple_root_candidates") for d in diags))
 
     def test_standalone_alone_is_not_dropped(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             fig = vdir / "diagram.tex"
             fig.write_text(r"\documentclass[tikz]{standalone}\begin{document}\begin{tikzpicture}\draw(0,0)--(1,1);\end{tikzpicture}\end{document}")
@@ -225,7 +225,7 @@ class TestR26804RootAuxiliaryDistinction(unittest.TestCase):
             self.assertEqual(root, fig)
 
     def test_documentation_file_does_not_compete(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             (vdir / "doc").mkdir()
             doc = vdir / "doc/elsdoc-cas.tex"
@@ -246,7 +246,7 @@ class TestR26804RootAuxiliaryDistinction(unittest.TestCase):
             self.assertFalse(any(d.startswith("multiple_root_candidates") for d in diags))
 
     def test_real_manuscript_named_paper_template_is_protected(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             tmpl = vdir / "paper_template.tex"
             tmpl.write_text(
@@ -260,7 +260,7 @@ class TestR26804RootAuxiliaryDistinction(unittest.TestCase):
 
     def test_two_different_manuscripts_remain_ambiguous(self):
         # Like 2606-16120: main.tex and link_floer_setting.tex
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             main = vdir / "main.tex"
             main.write_text(r"\documentclass{amsart}\begin{document}Main paper.\end{document}")
@@ -275,7 +275,7 @@ class TestR26805IdenticalRoots(unittest.TestCase):
     """R268-05: Merge identical root candidates with identical expanded sha256 and bib scope."""
 
     def test_identical_root_candidates_merged_for_gate(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             (vdir / "subdir").mkdir()
             main1 = vdir / "main.tex"
@@ -291,7 +291,7 @@ class TestR26805IdenticalRoots(unittest.TestCase):
             self.assertFalse(any(d.startswith("multiple_root_candidates") for d in diags))
 
     def test_different_roots_not_merged(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             main1 = vdir / "main.tex"
             main1.write_text(r"\documentclass{article}\begin{document}Text version A.\end{document}")
@@ -307,7 +307,7 @@ class TestR26806MissingIncFile(unittest.TestCase):
     """R268-06: Log missing .inc files in missing_files."""
 
     def test_missing_inc_file_recorded_in_missing_files(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             vdir = Path(td)
             main = vdir / "main.tex"
             main.write_text(r"\documentclass{article}\input{body.inc}\begin{document}\end{document}")
@@ -317,7 +317,7 @@ class TestR26806MissingIncFile(unittest.TestCase):
             self.assertTrue(any("missing_include: body.inc" in d for d in result.diagnostics))
 
     def test_cache_invalidation_when_file_changes(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             pdir = Path(td) / "paper"
             pdir.mkdir()
             v1 = pdir / "v1"
@@ -336,7 +336,7 @@ class TestCacheMigrationSchema17ToCurrent(unittest.TestCase):
     """Verify that Schema 17 and Schema 18 caches are invalidated and rebuilt under Schema 19."""
 
     def test_schema_cache_invalidated_to_schema19(self):
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
             pdir = td_path / "paper_test"
             pdir.mkdir()

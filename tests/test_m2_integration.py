@@ -10,15 +10,11 @@ from src.parsing.contracts import ParseConfig
 from src.parsing.pipeline import run,run_with_backup,restore_run_batch
 from src.parsing.serialization import read_publication
 
-SCRATCH = Path(__file__).resolve().parents[1] / 'data/milestone2-dev/integration'
-
-
 class IntegrationTests(unittest.TestCase):
     def test_real_visits_defer_four_failures_then_continue_other_publications(self):
         from test_m2_preparation import backup
         from src.preparation import prepare_corpus
-        SCRATCH.mkdir(parents=True,exist_ok=True)
-        with TemporaryDirectory(dir=SCRATCH) as temporary:
+        with TemporaryDirectory() as temporary:
             root=Path(temporary)
             identifiers=['2606.20271','2606.20272','2606.20273']
             for index,identifier in enumerate(identifiers):
@@ -52,8 +48,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_real_pipeline_drive_batches_keep_all_handoff_artifacts(self):
         import zipfile
-        SCRATCH.mkdir(parents=True,exist_ok=True)
-        with TemporaryDirectory(dir=SCRATCH) as temporary:
+        with TemporaryDirectory() as temporary:
             root=Path(temporary);raw=prepared_input(root)
             result=run_with_backup(raw,root/'output',ParseConfig(code_revision='real-backup-test'),
                                    root/'drive',batch_size=1)
@@ -76,8 +71,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(final['publications'][0]['expected_versions'],[1,2])
 
     def test_multifile_two_versions_export_metrics_readback_and_resume(self):
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=SCRATCH) as temporary:
+        with TemporaryDirectory() as temporary:
             root = Path(temporary)
             raw = prepared_input(root)
             before = {str(p.relative_to(raw)): hashlib.sha256(p.read_bytes()).hexdigest()

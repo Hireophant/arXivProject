@@ -9,6 +9,8 @@ with an immutable manifest.json conforming to m2-bibliography-recovery-1.0.
 from __future__ import annotations
 
 import argparse
+import datetime
+import email.utils
 import hashlib
 import io
 import json
@@ -17,9 +19,11 @@ import os
 import re
 import shutil
 import sys
+import tarfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -52,6 +56,51 @@ USER_AGENT = "arXivResearchSalvageBot/1.0 (academic research; mailto:research@ar
 RATE_LIMIT_DELAY = 3.2  # Polite arXiv rate limit in seconds
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024  # 128 MB max archive size
 MAX_MEMBER_BYTES = 32 * 1024 * 1024  # 32 MB max single member size
+
+_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+_RETRY_AFTER_MAX = 900.0
+_MAX_FAILURES = 4
+_MAX_ATTEMPTS = 60
+_CONTENT_RANGE_RE = re.compile(r"^bytes\s+(\d+)-(\d+)/(\d+|\*)$", re.IGNORECASE)
+_WARNED_NO_CONTACT_EMAIL = False
+
+
+def _get_user_agent() -> str:
+    global _WARNED_NO_CONTACT_EMAIL
+    email = os.environ.get("CONTACT_EMAIL", "").strip()
+    if email:
+        return f"arXivResearchSalvageBot/1.0 (academic research; mailto:{email})"
+    if not _WARNED_NO_CONTACT_EMAIL:
+        logger.warning("CONTACT_EMAIL is not set; using default salvage User-Agent")
+        _WARNED_NO_CONTACT_EMAIL = True
+    return USER_AGENT
+
+
+def _parse_retry_after(headers: Any) -> float | None:
+    if not headers:
+        return None
+    raw = headers.get("Retry-After") or headers.get("retry-after")
+    if not raw:
+        return None
+    text = str(raw).strip()
+    try:
+        return max(0.0, float(text))
+    except ValueError:
+        pass
+    try:
+        dt = email.utils.parsedate_to_datetime(text)
+    except (ValueError, TypeError):
+        return None
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    delta = (dt - datetime.datetime.now(datetime.timezone.utc)).total_seconds()
+    return max(0.0, delta)
+
+
+def _is_strong_etag(etag: str | None) -> bool:
+    return bool(etag and not etag.strip().startswith("W/"))
 
 
 def find_missing_bib_papers(
@@ -189,70 +238,207 @@ def fetch_version_archive(
 
     # If already cached and valid, reuse
     if target.is_file():
+        cached_data = b""
         try:
             cached_data = target.read_bytes()
             members = archive_members(cached_data)
             verify_manuscript(members, source_hashes, fingerprint, source_paths)
             return {"key": key, "status": "verified_cached", "bytes": len(cached_data)}
+        except tarfile.TarError as exc:
+            target.unlink(missing_ok=True)
+            if cached_data.startswith(b"\x1f\x8b"):
+                return {
+                    "key": key,
+                    "status": "archive_not_tar",
+                    "bytes": len(cached_data),
+                    "error": str(exc),
+                }
+            logger.warning("[%s] Cached archive tar error: %s. Re-fetching...", key, exc)
         except Exception as exc:
             logger.warning("[%s] Cached archive failed verification: %s. Re-fetching...", key, exc)
             target.unlink(missing_ok=True)
 
     url = ARXIV_SRC_URL.format(key=key)
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept-Encoding": "identity",
-        },
-    )
-
+    part_target = target.with_suffix(".part")
+    buf = bytearray()
+    etag: str | None = None
+    can_range = False
+    expected_total: int | None = None
+    failures = 0
+    attempt = 0
     data: bytes | None = None
-    for attempt in range(1, 4):
+
+    while attempt < _MAX_ATTEMPTS:
+        attempt += 1
+        req_headers = {
+            "User-Agent": _get_user_agent(),
+            "Accept-Encoding": "identity",
+        }
+        if can_range and len(buf) > 0:
+            req_headers["Range"] = f"bytes={len(buf)}-"
+            if _is_strong_etag(etag):
+                req_headers["If-Range"] = etag.strip()
+        req = urllib.request.Request(url, headers=req_headers)
+        progress_before = len(buf)
+
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:
-                content_length = resp.headers.get("Content-Length")
-                if content_length and int(content_length) > max_archive_bytes:
-                    return {"key": key, "status": "archive_too_large", "bytes": int(content_length)}
+                status_code = getattr(resp, "status", None)
+                if status_code is None:
+                    status_code = 200
+                resp_headers = getattr(resp, "headers", None) or {}
+                ctype = str(resp_headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                if ctype in ("text/html", "application/json"):
+                    part_target.unlink(missing_ok=True)
+                    return {
+                        "key": key,
+                        "status": "invalid_content_type",
+                        "error": f"Unexpected Content-Type: {ctype}",
+                    }
+                accept_ranges = str(resp_headers.get("Accept-Ranges") or "").lower()
+                if "bytes" in accept_ranges:
+                    can_range = True
+                resp_etag = resp_headers.get("ETag")
+                if resp_etag:
+                    etag = str(resp_etag)
 
-                chunks = []
-                total = 0
+                if status_code == 206:
+                    cr = str(resp_headers.get("Content-Range") or "").strip()
+                    m_cr = _CONTENT_RANGE_RE.match(cr)
+                    if not m_cr or int(m_cr.group(1)) != len(buf):
+                        buf.clear()
+                        can_range = False
+                        expected_total = None
+                        failures += 1
+                        if failures >= _MAX_FAILURES:
+                            part_target.unlink(missing_ok=True)
+                            return {
+                                "key": key,
+                                "status": "range_mismatch",
+                                "error": f"Invalid Content-Range: {cr}",
+                            }
+                        continue
+                    total_str = m_cr.group(3)
+                    if total_str != "*":
+                        cr_total = int(total_str)
+                        if cr_total > max_archive_bytes:
+                            part_target.unlink(missing_ok=True)
+                            return {"key": key, "status": "archive_too_large", "bytes": cr_total}
+                        if expected_total is not None and cr_total != expected_total:
+                            buf.clear()
+                            can_range = False
+                            expected_total = None
+                            failures += 1
+                            if failures >= _MAX_FAILURES:
+                                part_target.unlink(missing_ok=True)
+                                return {
+                                    "key": key,
+                                    "status": "range_mismatch",
+                                    "error": f"Content-Range total mismatch: {cr_total} != {expected_total}",
+                                }
+                            continue
+                        expected_total = cr_total
+                else:
+                    buf.clear()
+                    progress_before = 0
+                    content_length = resp_headers.get("Content-Length")
+                    if content_length is not None:
+                        cl = int(content_length)
+                        if cl > max_archive_bytes:
+                            part_target.unlink(missing_ok=True)
+                            return {"key": key, "status": "archive_too_large", "bytes": cl}
+                        expected_total = cl
+                    else:
+                        expected_total = None
+
                 while True:
                     chunk = resp.read(65536)
                     if not chunk:
                         break
-                    total += len(chunk)
-                    if total > max_archive_bytes:
-                        return {"key": key, "status": "archive_too_large", "bytes": total}
-                    chunks.append(chunk)
-                data = b"".join(chunks)
+                    if len(buf) + len(chunk) > max_archive_bytes:
+                        part_target.unlink(missing_ok=True)
+                        return {
+                            "key": key,
+                            "status": "archive_too_large",
+                            "bytes": len(buf) + len(chunk),
+                        }
+                    buf.extend(chunk)
+
+                if expected_total is not None and len(buf) < expected_total:
+                    if buf:
+                        part_target.write_bytes(buf)
+                    if len(buf) > progress_before:
+                        failures = 0
+                    else:
+                        failures += 1
+                    if failures >= _MAX_FAILURES:
+                        part_target.unlink(missing_ok=True)
+                        return {
+                            "key": key,
+                            "status": "network_error",
+                            "error": f"Truncated stream ({len(buf)}/{expected_total})",
+                        }
+                    if failures > 0:
+                        time.sleep(min(5.0 * failures, 30.0))
+                    continue
+
+                data = bytes(buf)
                 break
         except urllib.error.HTTPError as exc:
-            if exc.code in (429, 503):
-                wait = 15 * attempt
-                logger.warning("[%s] HTTP %d. Backing off %ds...", key, exc.code, wait)
+            if exc.code in (404, 410):
+                part_target.unlink(missing_ok=True)
+                return {"key": key, "status": "not_found_404", "error": f"HTTP {exc.code} on arXiv"}
+            if exc.code in _RETRY_STATUSES:
+                retry_after = _parse_retry_after(getattr(exc, "headers", None))
+                if retry_after is not None and retry_after > _RETRY_AFTER_MAX:
+                    part_target.unlink(missing_ok=True)
+                    return {
+                        "key": key,
+                        "status": "rate_limited",
+                        "error": f"Retry-After {retry_after:.1f}s exceeds max {_RETRY_AFTER_MAX:.0f}s",
+                    }
+                failures += 1
+                if failures >= _MAX_FAILURES:
+                    part_target.unlink(missing_ok=True)
+                    return {"key": key, "status": f"http_error_{exc.code}", "error": str(exc)}
+                wait = retry_after if retry_after is not None else min(15.0 * failures, _RETRY_AFTER_MAX)
+                logger.warning("[%s] HTTP %d. Backing off %.1fs...", key, exc.code, wait)
                 time.sleep(wait)
-            elif exc.code == 404:
-                return {"key": key, "status": "not_found_404", "error": "HTTP 404 on arXiv"}
             else:
+                part_target.unlink(missing_ok=True)
                 return {"key": key, "status": f"http_error_{exc.code}", "error": str(exc)}
         except Exception as exc:
-            if attempt < 3:
-                time.sleep(5 * attempt)
+            if buf:
+                part_target.write_bytes(buf)
+            if len(buf) > progress_before:
+                failures = 0
             else:
+                failures += 1
+            if failures >= _MAX_FAILURES:
+                part_target.unlink(missing_ok=True)
                 return {"key": key, "status": "network_error", "error": str(exc)}
+            if failures > 0:
+                time.sleep(min(5.0 * failures, 30.0))
 
     if not data:
+        part_target.unlink(missing_ok=True)
         return {"key": key, "status": "empty_download", "error": "No data received"}
 
     try:
         members = archive_members(data)
         verify_manuscript(members, source_hashes, fingerprint, source_paths)
+    except tarfile.TarError as exc:
+        part_target.unlink(missing_ok=True)
+        if data.startswith(b"\x1f\x8b"):
+            # arXiv serves single-file TeX submissions as bare gzip (not tar),
+            # which contain no .bib/.bbl supplement to recover.
+            return {"key": key, "status": "archive_not_tar", "bytes": len(data), "error": str(exc)}
+        return {"key": key, "status": "verification_failed", "error": str(exc)}
     except Exception as exc:
+        part_target.unlink(missing_ok=True)
         return {"key": key, "status": "verification_failed", "error": str(exc)}
 
     # Write verified archive safely
-    part_target = target.with_suffix(".part")
     part_target.write_bytes(data)
     part_target.replace(target)
     return {"key": key, "status": "verified", "bytes": len(data)}
@@ -297,8 +483,8 @@ def run_salvage(
             if prev_status in ("verified", "verified_cached"):
                 logger.debug("[%s] Already verified in checkpoint", key)
                 continue
-            if prev_status == "not_found_404":
-                logger.debug("[%s] Previous attempt was 404, skipping", key)
+            if prev_status in ("not_found_404", "archive_not_tar"):
+                logger.debug("[%s] Previous attempt was %s, skipping", key, prev_status)
                 continue
 
             if limit is not None and attempted_versions >= limit:
@@ -314,7 +500,9 @@ def run_salvage(
             attempted_versions += 1
             res = fetch_version_archive(arxiv_id, version, raw_root, cache_dir)
             checkpoint[key] = res["status"]
-            checkpoint_file.write_text(json.dumps(checkpoint, indent=2, sort_keys=True), encoding="utf-8")
+            tmp_cp = checkpoint_file.with_suffix(".json.tmp")
+            tmp_cp.write_text(json.dumps(checkpoint, indent=2, sort_keys=True), encoding="utf-8")
+            os.replace(tmp_cp, checkpoint_file)
             results.append(res)
 
             if res["status"] in ("verified", "verified_cached"):
@@ -332,16 +520,27 @@ def run_salvage(
     manifest_path: Path | None = None
     if not dry_run and any(cache_dir.glob("*.source")):
         logger.info("Building offline recovery bundle at: %s", output_bundle)
-        temp_bundle = output_bundle.parent / f".tmp_{output_bundle.name}_{int(time.time())}"
+        suffix_id = uuid.uuid4().hex[:8]
+        temp_bundle = output_bundle.parent / f".tmp_{output_bundle.name}_{suffix_id}"
+        backup_bundle = output_bundle.parent / f".prev_{output_bundle.name}_{suffix_id}"
+        moved_old = False
         try:
             manifest_path = build_recovery_manifest(raw_root, cache_dir, temp_bundle)
             if output_bundle.exists():
-                shutil.rmtree(output_bundle)
+                output_bundle.rename(backup_bundle)
+                moved_old = True
             temp_bundle.rename(output_bundle)
             manifest_path = output_bundle / "manifest.json"
+            if moved_old and backup_bundle.exists():
+                shutil.rmtree(backup_bundle, ignore_errors=True)
             logger.info("Verified recovery manifest created: %s", manifest_path)
         except Exception as exc:
             logger.error("Failed building recovery manifest: %s", exc)
+            if moved_old and backup_bundle.exists() and not output_bundle.exists():
+                try:
+                    backup_bundle.rename(output_bundle)
+                except OSError:
+                    pass
             if temp_bundle.exists():
                 shutil.rmtree(temp_bundle, ignore_errors=True)
 

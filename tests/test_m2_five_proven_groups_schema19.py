@@ -20,7 +20,7 @@ from src.m2.run_m2 import process_paper
 class TestFiveProvenGroups(unittest.TestCase):
     def test_s18_01_parent_crossref_inheritance_when_aliasing_case(self):
         """S18-01: When Parent is aliased to PARENT, child must still inherit journal and year."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             bib_text = (
                 "@article{Parent,title={Parent Document},journal={Inherited Journal},year={2020}}\n"
@@ -59,7 +59,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_01_cross_file_parent_chain_and_xdata(self):
         """S18-01: Multi-file inheritance chain GrandParent -> Parent -> child with xdata and crossref."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             (p / "parents.bib").write_text(
                 "@article{GrandParent,journal={Inherited Grand Journal},year={2019}}\n"
@@ -87,7 +87,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_02_crossfile_collision_remains_unresolved(self):
         """S18-02: a.bib has gqa (First Paper), b.bib has Gqa (Different Paper). Cite GQA must remain unresolved collision."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "prep" / "probe"
             v = p / "sources" / "v1"
             v.mkdir(parents=True)
@@ -122,7 +122,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_02_collision_reversed_file_order(self):
         """S18-02: Reversed bibliography file order \bibliography{b,a} must also remain collision."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "prep" / "probe"
             v = p / "sources" / "v1"
             v.mkdir(parents=True)
@@ -150,7 +150,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_02_exact_match_in_later_file_wins_over_casefold(self):
         """S18-02: a.bib has gqa, b.bib has exact GQA. Cite GQA must resolve exactly to b.bib."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "prep" / "probe"
             v = p / "sources" / "v1"
             v.mkdir(parents=True)
@@ -181,7 +181,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_03_biber_requirepackage_and_uncalled_declaration(self):
         r"""S18-03: \RequirePackage[backend=biber]{biblatex} with unused \bibliographystyle in uncalled macro must stay exact case."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "prep" / "probe"
             v = p / "sources" / "v1"
             v.mkdir(parents=True)
@@ -249,7 +249,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_05_independent_scientific_paper_in_docs_directory(self):
         """S18-05: main.tex and docs/research.tex are both independent manuscripts; must report multiple_root_candidates."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             (p / "docs").mkdir()
             (p / "main.tex").write_text(
@@ -268,7 +268,7 @@ class TestFiveProvenGroups(unittest.TestCase):
 
     def test_s18_05_doc_template_remains_auxiliary_by_content(self):
         """S18-05: Real documentation file (elsdoc-cas.tex) remains auxiliary by content without false multiple_root."""
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             p = Path(td)
             (p / "doc").mkdir()
             (p / "doc" / "elsdoc-cas.tex").write_text(
@@ -300,7 +300,7 @@ class TestFiveProvenGroups(unittest.TestCase):
         if not tar_path.is_file():
             self.skipTest("Schema 17 tar not present")
 
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "working_output"
             out_dir.mkdir()
             with tarfile.open(tar_path) as tar:
@@ -337,13 +337,18 @@ class TestFiveProvenGroups(unittest.TestCase):
         paper_raw = Path("data/m2_stage_audit_20261108/restaged-raw/2606-15736")
         if not paper_raw.is_dir():
             self.skipTest("Paper source not present")
-        schema18_dir = Path("/private/tmp/m2_fresh_268_schema18/2606-15736")
-        if not schema18_dir.is_dir():
-            schema18_dir = Path("/private/tmp/m2-latest-zip-review-20261115/full/2606-15736")
-        if not schema18_dir.is_dir():
+        tmp_root = Path(tempfile.gettempdir())
+        candidates = [
+            Path("/private/tmp/m2_fresh_268_schema18/2606-15736"),
+            Path("/private/tmp/m2-latest-zip-review-20261115/full/2606-15736"),
+            tmp_root / "m2_fresh_268_schema18" / "2606-15736",
+            tmp_root / "m2-latest-zip-review-20261115" / "full" / "2606-15736",
+        ]
+        schema18_dir = next((c for c in candidates if c.is_dir()), None)
+        if schema18_dir is None:
             self.skipTest("Schema 18 cache directory not present")
 
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as td:
+        with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td) / "out"
             out_dir.mkdir()
             pub_dir = out_dir / "2606-15736"

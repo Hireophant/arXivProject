@@ -22,6 +22,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 ENCODINGS = ("utf-8", "cp1252", "latin-1")
 TEX_SUFFIXES = {".tex", ".ltx", ".inc"}
@@ -29,9 +30,11 @@ MAX_INCLUDE_DEPTH = 32
 MAX_TEXT_CHARS = 40_000_000
 
 # Environments whose body TeX reads verbatim, so ``%`` is not a comment there.
-VERBATIM_ENVIRONMENTS = ("verbatim", "verbatim*", "Verbatim", "lstlisting", "minted", "alltt")
+VERBATIM_ENVIRONMENTS = (
+    "verbatim", "verbatim*", "Verbatim", "lstlisting", "lstlisting*", "minted", "minted*", "alltt"
+)
 
-_VERBATIM_COMMAND_RE = re.compile(r"\\(verb\*?|url|path)(?![A-Za-z@])")
+_VERBATIM_COMMAND_RE = re.compile(r"\\(verb\*?|lstinline\*?|url|path)(?![A-Za-z@])")
 _ROOT_RE = re.compile(r"\\document(?:class|style)(?![A-Za-z@])")
 _BEGIN_DOCUMENT_RE = re.compile(r"\\begin\s*\{document\}")
 _END_DOCUMENT_RE = re.compile(r"\\end\s*\{document\}")
@@ -40,10 +43,35 @@ _VERBATIM_BEGIN_RE = re.compile(
     r"\\begin\s*\{(" + "|".join(re.escape(name) for name in VERBATIM_ENVIRONMENTS) + r")\}"
 )
 _COMMENT_ENV_RE = re.compile(r"\\begin\s*\{comment\}.*?\\end\s*\{comment\}", re.DOTALL)
+_COMMENT_BEGIN_RE = re.compile(r"\\begin\s*\{comment\}")
+_COMMENT_END_RE = re.compile(r"\\end\s*\{comment\}")
 _ENDINPUT_RE = re.compile(r"\\endinput(?![A-Za-z@])")
 _CONDITIONAL_RE = re.compile(r"\\(?P<name>if[A-Za-z@]*|else|fi)(?![A-Za-z@])")
+_CONDITIONAL_SCAN_RE = re.compile(r"\\(?P<name>ifthenelse|if[A-Za-z@]*|else|fi)(?![A-Za-z@])")
+_IFTHENELSE_RE = re.compile(r"\\ifthenelse(?![A-Za-z@])")
+_IFNUM_EXPR_RE = re.compile(r"\s*([+-]?[0-9]{1,9})\s*([<=>])\s*([+-]?[0-9]{1,9})(?:\s+|\\relax\b)")
+_TITLE_CMD_RE = re.compile(r"\\title(?![A-Za-z@])")
 # Commands that start with ``\if`` but are not TeX conditionals closed by ``\fi``.
 _NOT_CONDITIONALS = {"iff", "ifthenelse", "ifboolexpr", "ifstrequal", "ifblank", "ifdefined@"}
+
+_RESOURCE_SUFFIXES = frozenset({
+    ".pgf", ".tikz", ".pdf_tex", ".pdf_t", ".pstex_t", ".eps_tex", ".ps_tex",
+    ".txt", ".dat", ".csv", ".sty", ".cls", ".clo", ".def", ".fd", ".cfg",
+    ".ldf", ".aux", ".tikzstyles", ".tikzdefs", ".rty", ".bblx", ".inp",
+    ".tpx", ".set", ".conf",
+})
+_DISTRIBUTION_INPUTS = frozenset({
+    "xy", "xypic", "diagxy", "epsf", "epsfig", "psfig", "amssym", "mssymb",
+    "txdtools", "glyphtounicode", "pdf-trans", "tcilatex", "rotate", "insbox",
+    "pictex", "prepictex", "postpictex", "texdraw", "eplain", "miniltx",
+    "todonotes", "physics", "cite",
+})
+_PREAMBLE_MACRO_STEMS = frozenset({
+    "macros", "macro", "defs", "definitions", "preamble", "packages", "commands",
+    "newcommands", "notation", "style", "styles", "header", "settings", "config",
+    "custom", "abbreviations", "shortcuts", "math_commands", "local", "mydefs",
+    "mymacros", "setup", "layout", "theorems", "environments",
+})
 
 _INCLUDE_RE = re.compile(
     r"\\(?P<cmd>input|include|subfile)(?![A-Za-z@])\s*\{(?P<name>[^{}]+)\}"
@@ -56,12 +84,12 @@ _INCLUDEONLY_RE = re.compile(r"\\includeonly\s*\{(?P<names>[^{}]*)\}")
 
 _MAIN_NAME_RE = re.compile(r"^(main|ms|paper|manuscript|arxiv|article|root)|main", re.IGNORECASE)
 _SECONDARY_NAME_RE = re.compile(
-    r"supp?|(^|[_\-\s])si($|[_\-\s])|appendi|elsdoc|response|rebuttal|reply|letter|cover|checklist"
+    r"supp?|(^|[_\-\s])si($|[_\-\s])|appendi|elsdoc|response|rebuttal|reply|cover|checklist"
     r"|summary|poster|slide|abstract|highlight|graphical|standalone|tikz|figure|table"
     r"|review|diff|old|backup|copy|save|template|sample|example|instruction|readme",
     re.IGNORECASE,
 )
-_SECONDARY_PATH_PART_RE = re.compile(r"^(?:_(?:minted|build|cache)|doc|docs)(?:[-_].*)?$", re.IGNORECASE)
+_SECONDARY_PATH_PART_RE = re.compile(r"^_(?:minted|build|cache)(?:[-_].*)?$", re.IGNORECASE)
 _COMMAND_DECLARATION_RE = re.compile(
     r"\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?\s*"
 )
@@ -111,11 +139,45 @@ def _is_escaped(text: str, index: int) -> bool:
     return bool(backslashes % 2)
 
 
+def _scan_inline_bracket_opt(text: str, start: int, end_limit: int) -> int:
+    """Scan optional ``[...]`` options on ``\\lstinline``, respecting nested ``{...}``."""
+    brace_depth = 0
+    idx = start + 1
+    while idx < end_limit:
+        ch = text[idx]
+        if ch == "{":
+            brace_depth += 1
+        elif ch == "}":
+            if brace_depth > 0:
+                brace_depth -= 1
+        elif ch == "]" and brace_depth == 0:
+            return idx + 1
+        idx += 1
+    return end_limit
+
+
+def _scan_verbatim_braces(text: str, start: int, end_limit: int) -> int | None:
+    """Scan balanced ``{...}`` for ``\\lstinline{...}`` (backslashes are literal)."""
+    depth = 1
+    idx = start + 1
+    while idx < end_limit:
+        ch = text[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return idx + 1
+        idx += 1
+    return None
+
+
 def _comment_start(line: str) -> int:
     """Return the index of the first real ``%`` in ``line`` or -1.
 
-    ``\\%`` is an escaped percent sign. ``\\verb|..|`` and ``\\url{..}`` read
-    their argument verbatim, so a ``%`` inside them is not a comment either.
+    ``\\%`` is an escaped percent sign. ``\\verb|..|``, ``\\lstinline|..|``,
+    ``\\url{..}`` and ``\\path{..}`` read their argument verbatim, so a ``%``
+    inside them is not a comment either.
     """
 
     index = 0
@@ -125,14 +187,34 @@ def _comment_start(line: str) -> int:
         if char == "\\":
             match = _VERBATIM_COMMAND_RE.match(line, index)
             if match:
+                cmd = match.group(1)
                 start = match.end()
-                if match.group(1).startswith("verb") and start < length:
+                if cmd.startswith("lstinline"):
+                    while start < length and line[start] in " \t":
+                        start += 1
+                    if start < length and line[start] == "[":
+                        start = _scan_inline_bracket_opt(line, start, length)
+                        while start < length and line[start] in " \t":
+                            start += 1
+                    if start < length and line[start] == "{":
+                        end_pos = _scan_verbatim_braces(line, start, length)
+                        index = length if end_pos is None else end_pos
+                        continue
+                    if start < length and not line[start].isspace():
+                        close = line.find(line[start], start + 1)
+                        index = length if close < 0 else close + 1
+                        continue
+                elif cmd.startswith("verb") and start < length:
                     close = line.find(line[start], start + 1)
                     index = length if close < 0 else close + 1
                     continue
-                if start < length and line[start] == "{":
-                    close = line.find("}", start + 1)
-                    index = length if close < 0 else close + 1
+                elif start < length and line[start] == "{":
+                    end_pos = _read_balanced_group(line, start)
+                    if end_pos is not None:
+                        index = end_pos[1]
+                    else:
+                        close = line.find("}", start + 1)
+                        index = length if close < 0 else close + 1
                     continue
             index += 2
             continue
@@ -180,7 +262,7 @@ def strip_comments(text: str) -> str:
             output.append(prefix)
             # TeX already tokenized a control word before seeing `%`; avoid
             # merging it with letters on the next line after flattening.
-            if re.search(r"\\[A-Za-z@]+$", prefix):
+            if re.search(r"(?:^|[^\\])(?:\\\\)*\\[A-Za-z@]+$", prefix):
                 output.append(" ")
             joining = True
         else:
@@ -192,50 +274,262 @@ def strip_comments(text: str) -> str:
     return "".join(output)
 
 
+def _find_code_spans(text: str) -> list[tuple[int, int]]:
+    """Return sorted non-overlapping ``(start, end)`` spans of verbatim/code blocks and commands."""
+    if "\\" not in text:
+        return []
+    spans: list[tuple[int, int]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        pos = text.find("\\", index)
+        if pos < 0:
+            break
+        if pos + 1 < length and text[pos + 1] == "\\":
+            index = pos + 2
+            continue
+        env_match = _VERBATIM_BEGIN_RE.match(text, pos)
+        if env_match:
+            end_re = re.compile(r"\\end\s*\{" + re.escape(env_match.group(1)) + r"\}")
+            end_match = end_re.search(text, env_match.end())
+            end_pos = length if end_match is None else end_match.end()
+            spans.append((pos, end_pos))
+            index = end_pos
+            continue
+        cmd_match = _VERBATIM_COMMAND_RE.match(text, pos)
+        if cmd_match:
+            cmd = cmd_match.group(1)
+            cursor = cmd_match.end()
+            if cmd.startswith("lstinline"):
+                while cursor < length and text[cursor] in " \t":
+                    cursor += 1
+                if cursor < length and text[cursor] == "[":
+                    cursor = _scan_inline_bracket_opt(text, cursor, length)
+                    while cursor < length and text[cursor] in " \t":
+                        cursor += 1
+                if cursor < length and text[cursor] == "{":
+                    end_pos = _scan_verbatim_braces(text, cursor, length)
+                    if end_pos is not None:
+                        spans.append((pos, end_pos))
+                        index = end_pos
+                        continue
+                elif cursor < length and text[cursor] not in " \t\r\n":
+                    nl = text.find("\n", cursor + 1)
+                    limit = length if nl < 0 else nl
+                    close = text.find(text[cursor], cursor + 1, limit)
+                    if close >= 0:
+                        spans.append((pos, close + 1))
+                        index = close + 1
+                        continue
+            elif cmd.startswith("verb"):
+                if cursor < length and text[cursor] not in "\r\n":
+                    nl = text.find("\n", cursor + 1)
+                    limit = length if nl < 0 else nl
+                    close = text.find(text[cursor], cursor + 1, limit)
+                    end_pos = limit if close < 0 else close + 1
+                    spans.append((pos, end_pos))
+                    index = end_pos
+                    continue
+            else:  # \url, \path
+                while cursor < length and text[cursor] in " \t":
+                    cursor += 1
+                if cursor < length and text[cursor] == "{":
+                    grp = _read_balanced_group(text, cursor)
+                    if grp is not None:
+                        spans.append((pos, grp[1]))
+                        index = grp[1]
+                        continue
+        index = pos + 1
+    return spans
+
+
+def _strip_comment_envs_outside_code(text: str) -> str:
+    """Remove ``\\begin{comment}...\\end{comment}`` outside verbatim/code spans."""
+    if "\\begin" not in text or "comment" not in text:
+        return text
+    code_spans = _find_code_spans(text)
+    output: list[str] = []
+    pos = 0
+    code_idx = 0
+    num_spans = len(code_spans)
+    while pos < len(text):
+        match = _COMMENT_BEGIN_RE.search(text, pos)
+        if match is None:
+            output.append(text[pos:])
+            break
+        while code_idx < num_spans and code_spans[code_idx][1] <= match.start():
+            code_idx += 1
+        if code_idx < num_spans and code_spans[code_idx][0] <= match.start() < code_spans[code_idx][1]:
+            c_end = code_spans[code_idx][1]
+            output.append(text[pos:c_end])
+            pos = c_end
+            continue
+        output.append(text[pos : match.start()])
+        end_match = _COMMENT_END_RE.search(text, match.end())
+        pos = end_match.end() if end_match else len(text)
+    return "".join(output)
+
+
+def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    if not spans:
+        return []
+    ordered = sorted(spans)
+    merged: list[tuple[int, int]] = [ordered[0]]
+    for s, e in ordered[1:]:
+        if s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
+def _protected_preprocess_spans(text: str) -> list[tuple[int, int]]:
+    code_spans = _find_code_spans(text)
+    decl_spans: list[tuple[int, int]] = []
+    for decl in _iter_declarations(text):
+        if any(s <= decl.header_span[0] < e for s, e in code_spans):
+            continue
+        decl_spans.extend(decl.body_spans)
+    return _merge_spans(code_spans + decl_spans)
+
+
+def _evaluate_conditionals(text: str) -> str:
+    """Evaluate ``\\iffalse``/``\\if0``/``\\iftrue``/integer ``\\ifnum`` outside code and macro defs."""
+    if "\\if" not in text:
+        return text
+    protected = _protected_preprocess_spans(text)
+    p_idx = 0
+    num_prot = len(protected)
+    output: list[str] = []
+    frames: list[list[Any]] = []
+    position = 0
+    length = len(text)
+
+    def _active() -> bool:
+        return all(frame[0] != "false" for frame in frames)
+
+    while position < length:
+        match = _CONDITIONAL_SCAN_RE.search(text, position)
+        if match is None:
+            if _active():
+                output.append(text[position:])
+            break
+        start = match.start()
+        while p_idx < num_prot and protected[p_idx][1] <= start:
+            p_idx += 1
+        if p_idx < num_prot and protected[p_idx][0] <= start < protected[p_idx][1]:
+            p_end = protected[p_idx][1]
+            if _active():
+                output.append(text[position:p_end])
+            position = p_end
+            continue
+
+        if _active():
+            output.append(text[position:start])
+
+        name = match.group("name")
+        if name == "ifthenelse":
+            cursor = match.end()
+            ok = True
+            for _ in range(3):
+                grp = _read_balanced_group(text, cursor)
+                if grp is None:
+                    ok = False
+                    break
+                cursor = grp[1]
+            if ok:
+                if _active():
+                    output.append(text[start:cursor])
+                position = cursor
+            else:
+                if _active():
+                    output.append(match.group(0))
+                position = match.end()
+            continue
+
+        if name in _NOT_CONDITIONALS:
+            if _active():
+                output.append(match.group(0))
+            position = match.end()
+            continue
+
+        if name == "fi":
+            if frames:
+                kind, _ = frames.pop()
+                if kind == "unknown" and _active():
+                    output.append(match.group(0))
+            elif _active():
+                output.append(match.group(0))
+            position = match.end()
+            continue
+
+        if name == "else":
+            if frames:
+                top = frames[-1]
+                if top[0] == "unknown":
+                    if _active():
+                        output.append(match.group(0))
+                elif not top[1]:
+                    top[1] = True
+                    top[0] = "false" if top[0] == "true" else "true"
+            elif _active():
+                output.append(match.group(0))
+            position = match.end()
+            continue
+
+        if name == "iffalse":
+            frames.append(["false", False])
+            position = match.end()
+            continue
+
+        if name == "iftrue":
+            frames.append(["true", False])
+            position = match.end()
+            continue
+
+        if name == "if":
+            m_zero = re.match(r"\s*0(?![0-9])", text[match.end() :])
+            if m_zero:
+                frames.append(["false", False])
+                position = match.end() + m_zero.end()
+                continue
+
+        if name == "ifnum":
+            m_num = _IFNUM_EXPR_RE.match(text, match.end())
+            if m_num:
+                lhs = int(m_num.group(1))
+                op = m_num.group(2)
+                rhs = int(m_num.group(3))
+                cond = (lhs < rhs) if op == "<" else ((lhs == rhs) if op == "=" else (lhs > rhs))
+                frames.append(["true" if cond else "false", False])
+                position = m_num.end()
+                continue
+
+        if _active():
+            output.append(match.group(0))
+        frames.append(["unknown", False])
+        position = match.end()
+
+    return "".join(output)
+
+
 def remove_iffalse(text: str) -> str:
     """Drop ``\\iffalse ... \\fi`` blocks, keeping an ``\\else`` branch if present."""
-
-    if "\\iffalse" not in text and "\\if0" not in text:
-        return text
-    output: list[str] = []
-    position = 0
-    pattern = re.compile(r"\\iffalse(?![A-Za-z@])|\\if\s*0(?![0-9])")
-    while True:
-        match = pattern.search(text, position)
-        if match is None:
-            output.append(text[position:])
-            return "".join(output)
-        output.append(text[position : match.start()])
-        depth = 1
-        cursor = match.end()
-        else_at: int | None = None
-        for token in _CONDITIONAL_RE.finditer(text, cursor):
-            name = token.group("name")
-            if name == "fi":
-                depth -= 1
-                if depth == 0:
-                    if else_at is not None:
-                        output.append(text[else_at : token.start()])
-                    position = token.end()
-                    break
-            elif name == "else":
-                if depth == 1 and else_at is None:
-                    else_at = token.end()
-            elif name not in _NOT_CONDITIONALS:
-                depth += 1
-        else:
-            # Unterminated \iffalse: TeX would skip to the end of the file.
-            return "".join(output)
+    return _evaluate_conditionals(text)
 
 
 def preprocess(text: str) -> str:
     """Remove text TeX never typesets before includes are followed."""
 
     text = strip_comments(text)
-    text = _COMMENT_ENV_RE.sub("", text)
-    text = remove_iffalse(text)
-    end = _ENDINPUT_RE.search(text)
-    return text[: end.start()] if end else text
+    text = _strip_comment_envs_outside_code(text)
+    text = _evaluate_conditionals(text)
+    if "\\endinput" in text:
+        protected = _protected_preprocess_spans(text)
+        for end in _ENDINPUT_RE.finditer(text):
+            if not any(s <= end.start() < e for s, e in protected):
+                return text[: end.start()]
+    return text
 
 
 def _document_body(text: str) -> str:
@@ -446,6 +740,38 @@ def _relative(path: Path, base: Path) -> str:
         return path.as_posix()
 
 
+def _find_ifthenelse_spans(text: str, protected: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Return ``(start, end)`` spans covering ``\\ifthenelse{cond}{then}{else}`` outside protected spans."""
+    if "\\ifthenelse" not in text:
+        return []
+    spans: list[tuple[int, int]] = []
+    for match in _IFTHENELSE_RE.finditer(text):
+        start = match.start()
+        if any(s <= start < e for s, e in protected):
+            continue
+        cursor = match.end()
+        ok = True
+        for _ in range(3):
+            grp = _read_balanced_group(text, cursor)
+            if grp is None:
+                ok = False
+                break
+            cursor = grp[1]
+        if ok:
+            spans.append((start, cursor))
+    return spans
+
+
+def _first_active_match(
+    pattern: re.Pattern[str], text: str, protected: list[tuple[int, int]]
+) -> int | None:
+    for match in pattern.finditer(text):
+        start = match.start()
+        if not any(s <= start < e for s, e in protected):
+            return start
+    return None
+
+
 class _Flattener:
     """Expand includes for one root file inside one version directory."""
 
@@ -458,6 +784,7 @@ class _Flattener:
         self.used: list[Path] = []
         self.missing: list[str] = []
         self.cyclic: list[str] = []
+        self.warnings: list[str] = []
         self.include_only: set[str] | None = None
         self.size = 0
         self._by_lower = {_relative(path, version_dir).lower(): path for path in tex_files}
@@ -517,7 +844,8 @@ class _Flattener:
             m = pattern.search(text, pos)
             if not m:
                 break
-            if _in_verbatim(text, m.start()) or _in_macro_declaration(text, m.start()):
+            code_spans = _find_code_spans(text)
+            if any(s <= m.start() < e for s, e in code_spans) or _in_macro_declaration(text, m.start()):
                 pos = m.end()
                 continue
             g1 = _read_balanced_group(text, m.end())
@@ -564,11 +892,38 @@ class _Flattener:
 
         return text
 
-    def expand(self, path: Path, stack: tuple[Path, ...], import_dir: Path, is_root: bool) -> str:
+    def expand(
+        self,
+        path: Path,
+        stack: tuple[Path, ...],
+        import_dir: Path,
+        is_root: bool,
+        in_body: bool = False,
+    ) -> str:
+        expanded, _ = self._expand_with_state(path, stack, import_dir, is_root, in_body=in_body)
+        return expanded
+
+    def _expand_with_state(
+        self,
+        path: Path,
+        stack: tuple[Path, ...],
+        import_dir: Path,
+        is_root: bool,
+        in_body: bool = False,
+        plain_tex: bool | None = None,
+    ) -> tuple[str, bool]:
         if path not in self.used:
             self.used.append(path)
         text = self.load(path)
-        ancestor_has_begin = any(_BEGIN_DOCUMENT_RE.search(self.load(anc)) for anc in stack[:-1]) if len(stack) > 1 else False
+        ancestor_has_begin = (
+            any(
+                _first_active_match(_BEGIN_DOCUMENT_RE, self.load(anc), _protected_preprocess_spans(self.load(anc)))
+                is not None
+                for anc in stack[:-1]
+            )
+            if len(stack) > 1
+            else False
+        )
         if not is_root and _BEGIN_DOCUMENT_RE.search(text) and ancestor_has_begin:
             # Subfiles and standalone children: only the body is typeset if an ancestor already has \begin{document}.
             text = _document_body(text)
@@ -581,7 +936,26 @@ class _Flattener:
         bases = [import_dir, root_dir, path.parent]
         text = self._resolve_conditional_includes(text, bases)
 
+        code_spans = _find_code_spans(text)
+        protected = _protected_preprocess_spans(text)
+        ifthenelse_spans = _find_ifthenelse_spans(text, protected)
+        begin_doc_pos = _first_active_match(_BEGIN_DOCUMENT_RE, text, protected)
+        has_root_decl = _first_active_match(_ROOT_RE, text, protected) is not None
+        file_plain = (not has_root_decl and begin_doc_pos is None) if plain_tex is None else (plain_tex and not has_root_decl and begin_doc_pos is None)
+        current_in_body = in_body
+
         def replace(match: re.Match[str]) -> str:
+            nonlocal current_in_body
+            m_start = match.start()
+            if any(s <= m_start < e for s, e in code_spans):
+                return match.group(0)
+            if any(s <= m_start < e for s, e in ifthenelse_spans):
+                warn = "unsupported_conditional: \\ifthenelse"
+                if warn not in self.warnings:
+                    self.warnings.append(warn)
+                return match.group(0)
+
+            at_in_body = current_in_body or (begin_doc_pos is not None and m_start > begin_doc_pos)
             command = match.group("cmd") or match.group("icmd") or "input"
             if match.group("icmd"):
                 directory = match.group("dir").strip()
@@ -596,8 +970,8 @@ class _Flattener:
                 # uncalled declaration intact; an active dynamic include stays
                 # a critical missing dependency rather than being ignored.
                 if re.search(r"#[1-9]", name):
-                    if _in_macro_declaration(text, match.start()):
-                        if _declared_include_is_invoked(text, match.start()):
+                    if _in_macro_declaration(text, m_start):
+                        if _declared_include_is_invoked(text, m_start):
                             self.missing.append(name.strip())
                         return match.group(0)
                     self.missing.append(name.strip())
@@ -610,9 +984,26 @@ class _Flattener:
                     return ""
             target = self.resolve(name, bases)
             if target is None:
-                suffix = Path(name.strip()).suffix.lower()
+                raw_name = name.strip()
+                if len(raw_name) > 1 and raw_name[0] == raw_name[-1] == '"':
+                    raw_name = raw_name[1:-1].strip()
+                suffix = Path(raw_name).suffix.lower()
+                stem = Path(raw_name).stem.lower()
+                bare_tex_name = Path(raw_name).name.removesuffix(".tex").removesuffix(".TEX")
+                if suffix == ".bbl":
+                    self.warnings.append(f"missing_bbl: {raw_name}")
+                    return ""
+                if suffix in _RESOURCE_SUFFIXES or (suffix and suffix not in TEX_SUFFIXES):
+                    self.warnings.append(f"missing_input: {raw_name}")
+                    return ""
+                if "/" not in raw_name and "\\" not in raw_name and bare_tex_name in _DISTRIBUTION_INPUTS:
+                    self.warnings.append(f"missing_distribution_input: {raw_name}")
+                    return ""
+                if not at_in_body and not file_plain and suffix in ("", ".tex") and stem in _PREAMBLE_MACRO_STEMS:
+                    self.warnings.append(f"missing_preamble_input: {raw_name}")
+                    return ""
                 if suffix in TEX_SUFFIXES or not suffix:
-                    self.missing.append(name.strip())
+                    self.missing.append(raw_name)
                 return ""
             if target in stack:
                 self.cyclic.append(_relative(target, self.version_dir))
@@ -624,12 +1015,22 @@ class _Flattener:
                     self.used.append(target)
                 return ""
             child_import_dir = target.parent if match.group("icmd") or command == "subfile" else import_dir
-            content = self.expand(target, stack + (target,), child_import_dir, False)
+            content, child_ended_in_body = self._expand_with_state(
+                target,
+                stack + (target,),
+                child_import_dir,
+                False,
+                in_body=at_in_body,
+                plain_tex=file_plain,
+            )
+            if child_ended_in_body:
+                current_in_body = True
             self.size += len(content)
             # \include starts a new page, i.e. it always ends the paragraph.
             return f"\n{content}\n" if command == "include" else content
 
-        return _INCLUDE_RE.sub(replace, text)
+        expanded = _INCLUDE_RE.sub(replace, text)
+        return expanded, current_in_body or (begin_doc_pos is not None)
 
 
 def _list_tex_files(version_dir: Path) -> list[Path]:
@@ -652,12 +1053,36 @@ def _root_rank(path: Path, text: str, reachable_chars: int, version_dir: Path) -
     )
 
 
-def find_root(version_dir: str | Path) -> Path | None:
+def _title_words(text: str) -> tuple[str, ...]:
+    cleaned = re.sub(r"\\(?:[A-Za-z]+|.)", " ", text)
+    return tuple(re.findall(r"[^\W_]+", cleaned.lower()))
+
+
+def _declared_title(preprocessed_text: str) -> tuple[str, ...]:
+    if "\\title" not in preprocessed_text:
+        return ()
+    protected = _protected_preprocess_spans(preprocessed_text)
+    for match in _TITLE_CMD_RE.finditer(preprocessed_text):
+        start = match.start()
+        if any(s <= start < e for s, e in protected):
+            continue
+        cursor = _read_bracket_group(preprocessed_text, match.end())
+        grp = _read_balanced_group(preprocessed_text, cursor)
+        if grp is None:
+            continue
+        raw_title = re.sub(r"(?<!\\)%[^\n]*", " ", grp[0])
+        words = _title_words(raw_title)
+        if words:
+            return words
+    return ()
+
+
+def find_root(version_dir: str | Path, title_hint: str | None = None) -> Path | None:
     """Return the compilation root of a version directory, or ``None``."""
 
     version_dir = Path(version_dir)
     tex_files = _list_tex_files(version_dir)
-    return _choose_root(version_dir, tex_files, {})[0]
+    return _choose_root(version_dir, tex_files, {}, title_hint=title_hint)[0]
 
 
 _DOC_OR_TEMPLATE_RE = re.compile(
@@ -723,7 +1148,10 @@ def _is_named_secondary(path: Path, version_dir: Path) -> bool:
 
 
 def _choose_root(
-    version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
+    version_dir: Path,
+    tex_files: list[Path],
+    cache: dict[Path, tuple[str, str]],
+    title_hint: str | None = None,
 ) -> tuple[Path | None, list[Path], list[str]]:
     if not tex_files:
         return None, [], []
@@ -764,6 +1192,17 @@ def _choose_root(
             len(exp),
         )
 
+    def _group_distinct(candidates: list[Path]) -> list[Path]:
+        grouped_reps: dict[tuple[str, tuple], Path] = {}
+        for p in candidates:
+            sig = (
+                hashlib.sha256(expanded[p].encode()).hexdigest(),
+                _bib_scope_signature(version_dir, expanded[p]),
+            )
+            if sig not in grouped_reps or _rank_candidate(p) > _rank_candidate(grouped_reps[sig]):
+                grouped_reps[sig] = p
+        return list(grouped_reps.values())
+
     # 1. Candidates that yield both \documentclass and \begin{document}
     latex_docs = [
         p for p in tex_files
@@ -793,20 +1232,33 @@ def _choose_root(
         active = non_secondary or main_candidates or independent
 
         # R268-05: Group identical compilation paths (same expanded SHA256 and bib scope)
-        grouped_reps: dict[tuple[str, tuple], Path] = {}
-        for p in active:
-            sig = (
-                hashlib.sha256(expanded[p].encode()).hexdigest(),
-                _bib_scope_signature(version_dir, expanded[p]),
-            )
-            if sig not in grouped_reps or _rank_candidate(p) > _rank_candidate(grouped_reps[sig]):
-                grouped_reps[sig] = p
+        distinct_candidates = _group_distinct(active)
 
-        distinct_candidates = list(grouped_reps.values())
+        if len(distinct_candidates) > 1 and title_hint:
+            wanted = _title_words(title_hint)
+            if wanted:
+                by_title = [
+                    p for p in distinct_candidates
+                    if (_declared_title(probe.load(p)) or _declared_title(expanded[p])) == wanted
+                ]
+                if len(by_title) == 1:
+                    best = by_title[0]
+                    diagnostics.append(f"root_selected_by_title: {best.name}")
+                    return best, independent, diagnostics
+                if len(by_title) > 1:
+                    non_sec_title = [p for p in by_title if not _is_named_secondary(p, version_dir)]
+                    if len(non_sec_title) == 1:
+                        best = non_sec_title[0]
+                        diagnostics.append(f"root_selected_by_name: {best.name}")
+                        return best, independent, diagnostics
+                    distinct_candidates = by_title
+                    active = by_title
 
         best = max(active, key=_rank_candidate)
         if len(distinct_candidates) > 1:
             diagnostics.append(f"multiple_root_candidates: {', '.join(p.name for p in distinct_candidates)}")
+        elif len(main_candidates) > 1 and len(non_secondary) == 1 and len(_group_distinct(main_candidates)) > 1:
+            diagnostics.append(f"root_selected_by_name: {best.name}")
         return best, independent, diagnostics
 
     # 2. LaTeX declarations present, but no \begin{document} in any compilation path
@@ -833,13 +1285,13 @@ def _choose_root(
     return best, independent, diagnostics
 
 
-def flatten(version_dir: str | Path) -> GatherResult:
+def flatten(version_dir: str | Path, title_hint: str | None = None) -> GatherResult:
     """Gather the compilation path of ``version_dir`` into one string."""
 
     version_dir = Path(version_dir)
     tex_files = _list_tex_files(version_dir) if version_dir.is_dir() else []
     cache: dict[Path, tuple[str, str]] = {}
-    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache)
+    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache, title_hint=title_hint)
     if root is None:
         return GatherResult(None, [], [], "")
 
@@ -847,6 +1299,9 @@ def flatten(version_dir: str | Path) -> GatherResult:
     text = flattener.expand(root, (root,), root.parent, True)
     used = set(flattener.used)
     diags = list(root_diags)
+    for w in flattener.warnings:
+        if w not in diags:
+            diags.append(w)
     for m in flattener.missing:
         diags.append(f"missing_include: {m}")
     for c in flattener.cyclic:

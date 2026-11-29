@@ -15,8 +15,7 @@ class NotebookTests(unittest.TestCase):
     def test_dataset_only_stages_drive_input_and_continues_without_owner_mocks(self):
         from src.preparation.transport import pack_prepared_corpus
         repo=Path(__file__).resolve().parents[1]
-        scratch=repo/'data/milestone2-dev/integration';scratch.mkdir(parents=True,exist_ok=True)
-        with TemporaryDirectory(dir=scratch) as temporary:
+        with TemporaryDirectory() as temporary:
             root=Path(temporary);raw=prepared_input(root)
             drive_input=root/'preparationM2';transport=drive_input/'transport';transport.mkdir(parents=True)
             snapshot=json.loads((raw/'preparation.json').read_text('utf-8'))['snapshot_id']
@@ -87,49 +86,49 @@ google.colab=colab;sys.modules['google']=google;sys.modules['google.colab']=cola
 ns['RUN_PARSER']=True
 with TemporaryDirectory() as temporary:
     os.chdir(temporary)
-    checkout=Path(temporary).resolve()/'arXivProject'
-    setup=''.join(cells[1]['source']).replace("'/content/arXivProject'", repr(str(checkout)))
-    clone=['git','clone','--branch',ns['REPOSITORY_BRANCH'],'--single-branch',
-           'https://github.com/Hireophant/arXivProject.git',str(checkout)]
-    install=[sys.executable,'-m','pip','install','-r',str(checkout/'src/requirements.txt')]
-    def simulate_network(command, *, check, env=None):
-        assert check
-        calls.append(command)
-        if command == clone:
-            import base64
-            index=int(original_env.get('GIT_CONFIG_COUNT','0'))
-            assert env[f'GIT_CONFIG_KEY_{index}']=='http.https://github.com/.extraheader'
-            expected='Authorization: Basic '+base64.b64encode(b'x-access-token:fake-colab-token').decode()
-            assert env[f'GIT_CONFIG_VALUE_{index}']==expected
-            assert 'fake-colab-token' not in repr(command)
-            shutil.copytree(repo/'src', checkout/'src')
-        else:
-            assert command == install and (checkout/'src/requirements.txt').is_file()
-            assert env is None
-    with patch.object(subprocess, 'run', side_effect=simulate_network):
-        exec(setup,ns)
-        assert ns['PROJECT_DIR']==checkout
-        exec(setup,ns)
-    assert calls==[clone,install,'/content/drive',install,'/content/drive'],calls
-    assert secret_calls==['GITHUB_TOKEN'],secret_calls
-    assert os.environ.copy()==original_env
-    assert 'github_token' not in ns
-    ns['PROJECT_DIR']=Path(temporary)/'missing-secret-checkout'
-    colab.userdata.get=lambda name: (_ for _ in ()).throw(KeyError(name))
-    with patch.object(subprocess, 'run', side_effect=AssertionError('Git ran without credentials')):
-        try:exec(setup,ns)
-        except RuntimeError as error:assert 'Colab Secrets' in str(error)
-        else:raise AssertionError('Missing secret should stop setup')
-    os.chdir(repo)
+    try:
+        checkout=Path(temporary).resolve()/'arXivProject'
+        setup=''.join(cells[1]['source']).replace("'/content/arXivProject'", repr(str(checkout)))
+        clone=['git','clone','--branch',ns['REPOSITORY_BRANCH'],'--single-branch',
+               'https://github.com/Hireophant/arXivProject.git',str(checkout)]
+        install=[sys.executable,'-m','pip','install','-r',str(checkout/'src/requirements.txt')]
+        def simulate_network(command, *, check, env=None):
+            assert check
+            calls.append(command)
+            if command == clone:
+                import base64
+                index=int(original_env.get('GIT_CONFIG_COUNT','0'))
+                assert env[f'GIT_CONFIG_KEY_{index}']=='http.https://github.com/.extraheader'
+                expected='Authorization: Basic '+base64.b64encode(b'x-access-token:fake-colab-token').decode()
+                assert env[f'GIT_CONFIG_VALUE_{index}']==expected
+                assert 'fake-colab-token' not in repr(command)
+                shutil.copytree(repo/'src', checkout/'src')
+            else:
+                assert command == install and (checkout/'src/requirements.txt').is_file()
+                assert env is None
+        with patch.object(subprocess, 'run', side_effect=simulate_network):
+            exec(setup,ns)
+            assert ns['PROJECT_DIR']==checkout
+            exec(setup,ns)
+        assert calls==[clone,install,'/content/drive',install,'/content/drive'],calls
+        assert secret_calls==['GITHUB_TOKEN'],secret_calls
+        assert os.environ.copy()==original_env
+        assert 'github_token' not in ns
+        ns['PROJECT_DIR']=Path(temporary)/'missing-secret-checkout'
+        colab.userdata.get=lambda name: (_ for _ in ()).throw(KeyError(name))
+        with patch.object(subprocess, 'run', side_effect=AssertionError('Git ran without credentials')):
+            try:exec(setup,ns)
+            except RuntimeError as error:assert 'Colab Secrets' in str(error)
+            else:raise AssertionError('Missing secret should stop setup')
+    finally:
+        os.chdir(repo)
 """
         completed=subprocess.run([sys.executable,'-X','utf8','-c',code],cwd=repo,capture_output=True,text=True,encoding='utf-8',errors='replace')
         self.assertEqual(completed.returncode,0,completed.stdout+completed.stderr)
 
     def test_notebook_runs_real_owners_and_reads_back_two_versions(self):
         repo=Path(__file__).resolve().parents[1]
-        scratch=repo/'data/milestone2-dev/integration'
-        scratch.mkdir(parents=True,exist_ok=True)
-        with TemporaryDirectory(dir=scratch) as temporary:
+        with TemporaryDirectory() as temporary:
             root=Path(temporary)
             raw=prepared_input(root)
             completed=subprocess.run([sys.executable,'-X','utf8',str(repo/'tests/validate_m2_legacy_notebook.py'),
@@ -146,9 +145,7 @@ with TemporaryDirectory() as temporary:
 
     def test_full_benchmark_and_parser_share_one_run_and_verified_drive_backup(self):
         repo = Path(__file__).resolve().parents[1]
-        scratch = repo/'data/milestone2-dev/integration'
-        scratch.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=scratch) as temporary:
+        with TemporaryDirectory() as temporary:
             root = Path(temporary)
             prepared_input(root, references={'2201-12345': {
                 'title': 'A reference from M1', 'authors': ['Jane Doe'], 'submission_date': None,
@@ -186,7 +183,7 @@ assert len(receipt.publications)==1 and receipt.environment['backup_errors']=='0
 assert 'included in wall time' in receipt.environment['drive_backup']
 run_root=root/'out'/receipt.run_id
 drive=root/'drive'/receipt.run_id
-receipts=sorted((json.loads(p.read_text()) for p in drive.glob('*.receipt.json')),key=lambda r:r['batch_number'])
+receipts=sorted((json.loads(p.read_text('utf-8')) for p in drive.glob('*.receipt.json')),key=lambda r:r['batch_number'])
 assert receipts[0]['arxiv_ids']==['2606.20274']
 assert receipts[-1]['arxiv_ids']==[]
 assert 'benchmark/receipt.json' in receipts[-1]['files']
@@ -197,7 +194,7 @@ with zipfile.ZipFile(drive/receipts[-1]['archive']) as bundle:
     assert bundle.read('benchmark/receipt.json')==(run_root/'benchmark/receipt.json').read_bytes()
 assert len(list((root/'out').glob('m2-*')))==1
 tables=drive/'tables'
-handoff=json.loads((tables/'manifest.json').read_text())
+handoff=json.loads((tables/'manifest.json').read_text('utf-8'))
 assert handoff['run_id']==receipt.run_id and handoff['publications_included']==1
 assert handoff['publications_excluded']==0
 assert set(handoff['rows'])=={'papers','references','elements','hierarchy','bibtex'}
@@ -210,7 +207,7 @@ assert reference['ref_arxiv_id']=='2201.12345' and reference['ref_authors']==['J
 assert reference['ref_s2_id']=='synthetic-s2' and reference['ref_submission_date'] is None
 """
             completed = subprocess.run([sys.executable, '-X', 'utf8', '-c', code, str(root)],
-                                       cwd=repo, capture_output=True, text=True, encoding='utf-8')
+                                       cwd=repo, capture_output=True, text=True, encoding='utf-8', errors='replace')
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             self.assertIn('[M2] 1/1 bài · Đến 2606.20274', completed.stdout)
             self.assertIn('[Drive] Thư mục lưu:', completed.stdout)

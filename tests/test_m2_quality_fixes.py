@@ -17,10 +17,10 @@ class SourceResolutionTests(unittest.TestCase):
     def test_dotted_basename_and_exact_case_inventory(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); (root/'sections').mkdir()
-            (root/'sections/00.abstract.tex').write_text('Abstract.')
+            (root/'sections/00.abstract.tex').write_text('Abstract.', encoding='utf-8')
             self.assertEqual(_resolve_include_path(root, 'sections/00.abstract', 'main.tex'),
                              ('sections/00.abstract.tex', None))
-            (root/'sections/Refs.tex').write_text('Text.')
+            (root/'sections/Refs.tex').write_text('Text.', encoding='utf-8')
             self.assertEqual(_resolve_include_path(root, 'sections/refs', 'main.tex'),
                              ('sections/Refs.tex', 'SOURCE_PATH_CASE_FALLBACK'))
             self.assertEqual(_resolve_include_path(root, '../outside', 'main.tex')[0], None)
@@ -32,15 +32,15 @@ class SourceResolutionTests(unittest.TestCase):
     def test_bibliography_unique_case_fallback_and_drawing_root(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root/'paper.tex').write_text(r'\documentclass{article}\begin{document}See \cite{a}.\bibliography{refs}\end{document}')
-            (root/'diagram.tex').write_text(r'\documentclass{standalone}\begin{document}Diagram.\end{document}')
-            (root/'Refs.bib').write_text('@article{a,title={A},author={Someone},year={2020}}')
+            (root/'paper.tex').write_text(r'\documentclass{article}\begin{document}See \cite{a}.\bibliography{refs}\end{document}', encoding='utf-8')
+            (root/'diagram.tex').write_text(r'\documentclass{standalone}\begin{document}Diagram.\end{document}', encoding='utf-8')
+            (root/'Refs.bib').write_text('@article{a,title={A},author={Someone},year={2020}}', encoding='utf-8')
             self.assertEqual(find_root(root), 'paper.tex')
             gathered = gather_version(VersionInput(arxiv_id=PAPER,version=1,source_dir=root,
                                                    source_status='tex',source_fingerprint='fixture'))
             self.assertEqual([(b.path,b.exists) for b in gathered.bib_paths], [('Refs.bib',True)])
             self.assertIn('SOURCE_PATH_CASE_FALLBACK', [d.code for d in gathered.diagnostics])
-            (root/'supplement.tex').write_text(r'\documentclass{article}\begin{document}Supplement.\end{document}')
+            (root/'supplement.tex').write_text(r'\documentclass{article}\begin{document}Supplement.\end{document}', encoding='utf-8')
             with self.assertRaises(ValueError): find_root(root)
 
 
@@ -136,5 +136,5 @@ class MacroScopeAndBibliographyTests(unittest.TestCase):
 
     def test_uppercase_tex_extension_is_a_root(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);(root/'PAPER.TEX').write_text(r'\documentclass{article}\begin{document}Body.\end{document}')
+            root=Path(temp);(root/'PAPER.TEX').write_text(r'\documentclass{article}\begin{document}Body.\end{document}', encoding='utf-8')
             self.assertEqual(find_root(root),'PAPER.TEX')

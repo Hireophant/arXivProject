@@ -19,7 +19,7 @@ import threading
 import time
 import traceback
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
@@ -192,6 +192,20 @@ def _has_correctness_issues(diagnostics: list[str]) -> bool:
     )
 
 
+_LEAF_KINDS = frozenset({"sentence", "formula", "figure", "table"})
+_HEADING_KINDS = frozenset({
+    "document", "part", "chapter", "section", "subsection",
+    "subsubsection", "paragraph", "subparagraph",
+})
+_STRICT_HEADING_KINDS = frozenset({
+    "part", "chapter", "section", "subsection", "subsubsection", "subparagraph",
+})
+_REFERENCES_HEADING_RE = re.compile(
+    r"^(?:supplementary\s+|supplemental\s+)?(?:references|bibliography|works\s+cited|literature\s+cited)\.?$",
+    re.IGNORECASE,
+)
+
+
 def _validate_publication_store(store: PublicationStore) -> tuple[bool, list[str]]:
     errors: list[str] = []
     if not store.elements and not store.stats.empty_versions:
@@ -204,12 +218,81 @@ def _validate_publication_store(store: PublicationStore) -> tuple[bool, list[str
             # Check for proven broken math wrapper (e.g. \end{equation missing closing '}')
             if re.search(r"\\end\{[A-Za-z*]+(?![A-Za-z*\}])", content):
                 errors.append(f"broken_math_wrapper:{eid}")
+        elif elem.kind != "document" and elem.kind in _HEADING_KINDS:
+            if _REFERENCES_HEADING_RE.match(elem.content.strip()):
+                errors.append(f"references_heading_element:{eid}")
+
     elem_ids = set(store.elements.keys())
+    edges_by_ver: dict[int, list[Any]] = defaultdict(list)
     for edge in store.hierarchy:
+        edges_by_ver[edge.version].append(edge)
         if edge.element_id not in elem_ids:
             errors.append(f"dangling_child_id:{edge.element_id}")
         if edge.parent_id not in elem_ids and not edge.parent_id.endswith(f"#root-v{edge.version}"):
             errors.append(f"dangling_parent_id:{edge.parent_id}")
+        if edge.element_id in store.elements and edge.parent_id in store.elements:
+            c_kind = store.elements[edge.element_id].kind
+            p_kind = store.elements[edge.parent_id].kind
+            if p_kind in _LEAF_KINDS:
+                errors.append(f"leaf_as_parent:{edge.parent_id}")
+            if c_kind == "document":
+                errors.append(f"document_as_child:{edge.element_id}")
+            if c_kind == "item" and p_kind != "list":
+                errors.append(f"invalid_item_parent:{edge.element_id}:{p_kind}")
+            if p_kind == "list" and c_kind != "item":
+                errors.append(f"invalid_list_child:{edge.parent_id}:{c_kind}")
+            if c_kind in _STRICT_HEADING_KINDS and p_kind not in _HEADING_KINDS:
+                errors.append(f"invalid_section_parent:{edge.element_id}:{p_kind}")
+            if c_kind == "paragraph" and p_kind not in (_HEADING_KINDS | {"abstract", "item"}):
+                errors.append(f"invalid_paragraph_parent:{edge.element_id}:{p_kind}")
+
+    parsed_versions: set[int] = set()
+    for eid, el in store.elements.items():
+        if el.kind == "document" and "#root-v" in eid:
+            ver_text = eid.split("#root-v", 1)[1]
+            if ver_text.isdigit():
+                parsed_versions.add(int(ver_text))
+    parsed_versions.update(edges_by_ver.keys())
+
+    for ver in sorted(parsed_versions):
+        root_id = f"{store.arxiv_id}#root-v{ver}"
+        if root_id not in store.elements or store.elements[root_id].kind != "document":
+            errors.append(f"missing_version_root:v{ver}")
+            continue
+        parents_of: dict[str, list[str]] = defaultdict(list)
+        nodes_in_ver: set[str] = {root_id}
+        for edge in edges_by_ver.get(ver, ()):
+            parents_of[edge.element_id].append(edge.parent_id)
+            nodes_in_ver.add(edge.element_id)
+            nodes_in_ver.add(edge.parent_id)
+        if parents_of.get(root_id):
+            errors.append(f"root_has_parent:v{ver}:{root_id}")
+
+        state: dict[str, int] = {}
+        reaches_root: dict[str, bool] = {root_id: True}
+
+        def _visit(nid: str) -> bool:
+            st = state.get(nid, 0)
+            if st == 2:
+                return reaches_root.get(nid, False)
+            if st == 1:
+                errors.append(f"cycle_detected:v{ver}:{nid}")
+                return False
+            state[nid] = 1
+            ok = nid == root_id
+            for pid in parents_of.get(nid, ()):
+                if _visit(pid):
+                    ok = True
+            state[nid] = 2
+            reaches_root[nid] = ok
+            return ok
+
+        for nid in sorted(nodes_in_ver):
+            if state.get(nid, 0) == 0:
+                _visit(nid)
+            if not reaches_root.get(nid, False):
+                errors.append(f"unreachable_from_root:v{ver}:{nid}")
+
     return len(errors) == 0, errors
 
 
@@ -621,11 +704,11 @@ def _is_empty_formula(content: str) -> bool:
     if not c or c in ("$$$$", "$$", r"\[\]", r"\(\)"):
         return True
     m = re.fullmatch(
-        r"\\begin\{(?:equation|equation\*|align|align\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}\s*"
-        r"(?:\\begin\{(?:aligned|gathered|split)\}\s*)?"
+        r"\\begin\{(?:(?:equation|equation\*|align|align\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}|(?:alignat|alignat\*)\}(?:\s*\{\s*\d+\s*\})?)\s*"
+        r"(?:\\begin\{(?:aligned|alignedat|gathered|split)\}(?:\s*\{\s*\d+\s*\})?\s*)?"
         r"(.*?)"
-        r"(?:\\end\{(?:aligned|gathered|split)\}\s*)?"
-        r"\\end\{(?:equation|equation\*|align|align\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}",
+        r"(?:\\end\{(?:aligned|alignedat|gathered|split)\}\s*)?"
+        r"\\end\{(?:equation|equation\*|align|align\*|alignat|alignat\*|gather|gather\*|multline|multline\*|eqnarray|eqnarray\*)\}",
         c,
         re.DOTALL,
     )
@@ -666,6 +749,22 @@ def _rename_map_for_version(rename_maps: Any, version: int) -> dict[str, str]:
     return {}
 
 
+def _load_title_hint(paper_dir: Path) -> str | None:
+    meta_file = paper_dir / "metadata.json"
+    if not meta_file.is_file():
+        return None
+    try:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    title = meta.get("title")
+    if not title and isinstance(meta.get("publication"), dict):
+        title = meta["publication"].get("title")
+    return title.strip() if isinstance(title, str) and title.strip() else None
+
+
 def process_paper(
     paper_dir_text: str,
     output_root_text: str,
@@ -676,6 +775,7 @@ def process_paper(
     paper_dir = Path(paper_dir_text)
     output_root = Path(output_root_text)
     arxiv_id, specs = load_version_specs(paper_dir)
+    title_hint = _load_title_hint(paper_dir)
     publication_dir = output_root / arxiv_id
     source_fingerprint = _compute_source_fingerprint(paper_dir, specs)
 
@@ -825,7 +925,10 @@ def process_paper(
             )
             continue
 
-        result = gather_module.flatten(version_dir)
+        if title_hint:
+            result = gather_module.flatten(version_dir, title_hint=title_hint)
+        else:
+            result = gather_module.flatten(version_dir)
         if result.root is None or not getattr(result, "text", "").strip():
             version_status[version] = "failed"
             gather_stats[f"v{version}"] = {
@@ -1171,7 +1274,7 @@ def export_parquet_tables(
         if not run_id:
             run_id = f"m2-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
 
-    code_revision = _get_git_info().get("commit") or "unknown"
+    code_revision = _get_git_info().get("revision") or "unknown"
 
     completed_ids = sorted([
         p.name for p in output_root.iterdir()
@@ -1519,6 +1622,9 @@ def _auto_discover_reprocess_context(reprocess_arg: Any) -> tuple[Path, Path, bo
 
 
 def run(args: argparse.Namespace) -> int:
+    workers_opt = getattr(args, "workers", None)
+    if workers_opt is not None and workers_opt < 0:
+        raise ValueError(f"--workers must be >= 0 (got {workers_opt})")
     if getattr(args, "input", None) is None:
         reprocess_arg = getattr(args, "reprocess_papers", None)
         if reprocess_arg:
@@ -2079,6 +2185,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_argument_parser()
     args = parser.parse_args()
+    if args.workers is not None and args.workers < 0:
+        parser.error(f"--workers must be >= 0 (got {args.workers})")
     if args.input is None and not getattr(args, "reprocess_papers", None):
         parser.error("the following arguments are required: --input")
     return run(args)
