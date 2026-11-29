@@ -44,6 +44,17 @@ class FlattenTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def test_other_root_probe_does_not_change_selected_includes(self) -> None:
+        write(self.dir, "extra.tex", "Included by main.")
+        write(self.dir, "main.tex", r"\documentclass{article}\begin{document}\include{extra}\end{document}")
+        write(self.dir, "supplement.tex",
+              r"\documentclass{article}\includeonly{other}\begin{document}\input{missing}\end{document}")
+        result = flatten(self.dir)
+        self.assertEqual(result.root, "main.tex")
+        self.assertIn("Included by main.", result.text)
+        self.assertEqual(result.missing_files, [])
+        self.assertNotIn("supplement.tex", result.used_files)
+
     def test_transitive_includes_and_commented_include(self) -> None:
         write(self.dir, "main.tex", "\\documentclass{article}\n\\begin{document}\n"
               "\\input{sections/intro}\n% \\input{old}\n\\include{appendix}\n\\end{document}\n")

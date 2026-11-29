@@ -133,7 +133,13 @@ def predict(estimator, matrix, registry, part):
 
 
 def metric(predictions, labels):
-    return evaluate_mrr(predictions, labels, {r['arxiv_id'] for r in predictions})
+    ids = {r['arxiv_id'] for r in predictions}
+    result = evaluate_mrr(predictions, labels, ids)
+    # Keep the historical denominator for replay and report the course Q&A
+    # denominator alongside it on the very same ranked lists.
+    matches = [r for r in labels if r['status'] == 'MATCH']
+    result['matched_only'] = evaluate_mrr(predictions, matches, ids)
+    return result
 
 
 def select(cache, dest, inputs):

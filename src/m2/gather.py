@@ -465,6 +465,16 @@ class _Flattener:
         for path in tex_files:
             self._by_name.setdefault(path.name.lower(), []).append(path)
 
+    def expand_root(self, path: Path) -> str:
+        # The source index and decoded text are shared. Each compilation path
+        # has its own includeonly directive, size budget and diagnostics.
+        self.used.clear()
+        self.missing.clear()
+        self.cyclic.clear()
+        self.include_only = None
+        self.size = 0
+        return self.expand(path, (path,), path.parent, True)
+
     def load(self, path: Path) -> str:
         if path not in self.cache:
             raw, encoding = read_tex(path)
@@ -723,21 +733,22 @@ def _is_named_secondary(path: Path, version_dir: Path) -> bool:
 
 
 def _choose_root(
-    version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
+    version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]],
+    probe: _Flattener | None = None,
 ) -> tuple[Path | None, list[Path], list[str]]:
     if not tex_files:
         return None, [], []
     diagnostics: list[str] = []
-    probe = _Flattener(version_dir, tex_files, cache)
+    if probe is None:
+        probe = _Flattener(version_dir, tex_files, cache)
     reachable: dict[Path, set[Path]] = {}
     expanded: dict[Path, str] = {}
     for candidate in tex_files:
-        flattener = _Flattener(version_dir, tex_files, cache)
-        exp = flattener.expand(candidate, (candidate,), candidate.parent, True)
-        reachable[candidate] = set(flattener.used) - {candidate}
+        exp = probe.expand_root(candidate)
+        reachable[candidate] = set(probe.used) - {candidate}
         expanded[candidate] = exp
-        if flattener.cyclic:
-            for c in flattener.cyclic:
+        if probe.cyclic:
+            for c in probe.cyclic:
                 diag = f"cyclic_include: {c}"
                 if diag not in diagnostics:
                     diagnostics.append(diag)
@@ -791,6 +802,8 @@ def _choose_root(
         # present. Do not use this filename rule when it would remove every root.
         non_secondary = [p for p in main_candidates if not _is_named_secondary(p, version_dir)]
         active = non_secondary or main_candidates or independent
+        if len(active) == 1:
+            return active[0], independent, diagnostics
 
         # R268-05: Group identical compilation paths (same expanded SHA256 and bib scope)
         grouped_reps: dict[tuple[str, tuple], Path] = {}
@@ -839,12 +852,12 @@ def flatten(version_dir: str | Path) -> GatherResult:
     version_dir = Path(version_dir)
     tex_files = _list_tex_files(version_dir) if version_dir.is_dir() else []
     cache: dict[Path, tuple[str, str]] = {}
-    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache)
+    flattener = _Flattener(version_dir, tex_files, cache)
+    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache, flattener)
     if root is None:
         return GatherResult(None, [], [], "")
 
-    flattener = _Flattener(version_dir, tex_files, cache)
-    text = flattener.expand(root, (root,), root.parent, True)
+    text = flattener.expand_root(root)
     used = set(flattener.used)
     diags = list(root_diags)
     for m in flattener.missing:

@@ -22,6 +22,18 @@ class CleaningRegressionTests(unittest.TestCase):
     def reference(self, **updates):
         return {**deepcopy(self.references[0]), **updates}
 
+    def test_truncated_latex_author_keeps_coauthors_and_diagnostic(self):
+        names = [r"Robert Mart\'", "Jane Smith"]
+        issues = []
+        row = clean_entry(self.entry(authors=names), diagnostics=issues)
+        self.assertEqual(row['authors'], names)
+        self.assertTrue(row['authors_incomplete'])
+        self.assertEqual(row['author_keys'], clean_entry(self.entry(authors=names[1:]))['author_keys'])
+        self.assertEqual([(d['author_index'], d['raw_author']) for d in issues], [(0, names[0])])
+        self.assertIsNone(_first_author_surname(names))
+        with self.assertRaises(ValueError):
+            clean_entry(self.entry(authors=names), version='v1')
+
     def test_one_bad_author_does_not_mask_entire_list(self):
         """A single malformed author must not wipe valid co-authors."""
         # 200 authors with distinct surnames: 199 good, 1 bad

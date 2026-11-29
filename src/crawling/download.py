@@ -51,6 +51,10 @@ class _SourceError(Exception):
     """Only fixed, non-sensitive diagnostics may be placed in this exception."""
 
 
+class _RetryableResponse(_SourceError):
+    """A transient response body accepted by the server as HTTP 200."""
+
+
 def _validate(arxiv_id: str, version: int, version_dir: Path) -> Path:
     if not isinstance(arxiv_id, str) or not re.fullmatch(
         r"(?:[0-9]{4}\.[0-9]{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/[0-9]{7})", arxiv_id
@@ -494,8 +498,14 @@ def download_version(
                             with payload.open("wb") as stream:
                                 response.raw.decode_content = False
                                 received = _bounded_copy(response.raw, stream, _MAX_ARCHIVE_BYTES)
-                            if length is not None and received != int(length):
-                                raise _SourceError("Truncated HTTP payload.")
+                            if length is not None and received < int(length):
+                                raise _RetryableResponse("Truncated HTTP payload.")
+                            if length is not None and received > int(length):
+                                raise _SourceError("Payload exceeds HTTP Content-Length.")
+                            with payload.open("rb") as stream:
+                                prefix = stream.read(128).lstrip().lower()
+                            if prefix.startswith((b"<!doctype html", b"<html")):
+                                raise _RetryableResponse("Received an HTML page instead of a source.")
                             result["archive_bytes"] = received
                             prepared = prepare_source(payload, work / "prepared", arxiv_id=arxiv_id, version=version)
                             result.update({k: v for k, v in prepared.items()
@@ -520,6 +530,9 @@ def download_version(
                                     result=dict(result), files_sha256=hashes)
                                 _publish(work / "prepared", target, work, version, receipt)
                             break
+                except _RetryableResponse as exc:
+                    result["error"] = str(exc)
+                    retry_after = response.headers.get("Retry-After")
                 except requests.RequestException:
                     result["error"] = "Source transport request failed."
                 # urllib3 raw reads raise errors outside requests' exception hierarchy.

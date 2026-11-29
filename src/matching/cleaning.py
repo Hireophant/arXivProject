@@ -292,13 +292,12 @@ def _authors(
     if not authors:
         return [], False
     for idx, raw in enumerate(authors):
-        name = _text(raw, version=version)
-        inc = bool(_INCOMPLETE.search(name))
-        incomplete |= inc
-        name = _INCOMPLETE.sub('', name).strip(' ,;')
-        if not name:
-            continue
         try:
+            name = _text(raw, version=version)
+            incomplete |= bool(_INCOMPLETE.search(name))
+            name = _INCOMPLETE.sub('', name).strip(' ,;')
+            if not name:
+                continue
             keys.add(_author_key(name, version=version))
         except ValueError as exc:
             if version == 'v1':
@@ -336,11 +335,10 @@ def _first_author_surname(authors: list[str] | None, version: str = 'v2') -> str
         return None
 
     raw = authors[0]
-    name = _text(raw, version=version)
-    name = _INCOMPLETE.sub('', name).strip(' ,;')
-    if not name:
-        return None
     try:
+        name = _INCOMPLETE.sub('', _text(raw, version=version)).strip(' ,;')
+        if not name:
+            return None
         key = _author_key(name, version=version)
         return key if key in _ORGANIZATIONS else key.rsplit(' ', 1)[0]
     except ValueError:

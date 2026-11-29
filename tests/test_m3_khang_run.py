@@ -55,6 +55,8 @@ def test_selection_freeze_and_label_independent_final(tmp_path):
     assert all(empty[f'cand_{i}'] is None for i in range(1, 6))
     scores = read_json(out / 'run_manifest.json')['test']['model']
     assert scores['mrr_at_5'] == .5 and scores['labeled_entries'] == 1
+    assert scores['matched_only']['mrr_at_5'] == .5
+    assert scores['matched_only']['labeled_entries'] == 1
     assert scores['automatic']['mrr_at_5'] is None
     (out / 'models/lr.joblib').write_bytes(b'changed')
     with pytest.raises(ValueError, match='model checksum'):
@@ -67,3 +69,17 @@ def test_missing_real_corpus_and_missing_freeze(tmp_path):
     cache, out, inputs = make_case(tmp_path)
     with pytest.raises(FileNotFoundError, match='frozen.json'):
         run.final(cache, out, inputs)
+
+
+def test_course_metric_excludes_no_match_but_preserves_a_missed_match(tmp_path):
+    cache, out, inputs = make_case(tmp_path)
+    registry = read_json(cache / 'registry.json')
+    rows = run.predict(None, np.load(cache / 'test.npy'), registry, 'test')
+    target = run.read_labels(out, inputs)[-1]
+    missing = dict(target, arxiv_id=rows[-1]['arxiv_id'], citation_key='empty',
+                   groundtruth_arxiv_id=None, status='NO_MATCH')
+    rows[0]['cand_2'] = None
+    measured = run.metric(rows, [target, missing])
+    assert measured['labeled_entries'] == 2
+    assert measured['matched_only']['labeled_entries'] == 1
+    assert measured['matched_only']['mrr_at_5'] == 0

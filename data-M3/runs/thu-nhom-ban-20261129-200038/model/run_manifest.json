@@ -1,0 +1,100 @@
+{
+  "inputs": {
+    "input_snapshot_id": "30c898493f57759ce87a44686c681cda23a2866a2db699143930f68af727f3b1",
+    "selection_hash": "e77da9aade16ca05fc40af67bda10165b393e3f4a19dbbdb7b9407907c42502a",
+    "labels_hash": "01d566932486d560d37f9e4fb42021975e947e53a9742ab60561b6574eadc99e",
+    "manual_sha256_lf": {
+      "Danh.csv": "96acd97b33c424f785384416e352a85f5e86214be8df3986a77b8436a6f941a6",
+      "Khang.csv": "ec4e1bd18fc6f2247c1c1a888e5b468d24dc351dc681727d19f2ded59284911f",
+      "Khanh.csv": "aa0d4c4d6f7c04e1814cf703355b6fa254c77b4a58db1929007b333ec3fd9a23",
+      "Nguyen.csv": "573be54d2a8bdf72d6b9eaa334cf32d9f8492960965d68953ecf2a6cb3d3881b"
+    },
+    "inventory_sha256": "95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075",
+    "rule_version": "khanh-cascade-m3-v3",
+    "automatic_labels_sha256": "45a6b47eaaa9274e715aa252797c805227281c1c9992f9a8a08c4705f48bcc36",
+    "automatic_archive_sha256": "62bc57f630a60d544ec975c591ffc9bb4f391c33da5676d1133f23a1d3df219e",
+    "rule_freeze_sha256": "ba2527bebf6f9b50272ab8859e46017897c130fa6b7ea418c367d40730167f43",
+    "historical_replay": true
+  },
+  "winner": "lr-1-plain",
+  "model_sha256": "5d791476f6f56996c6e2f9e9a8a127839efe136295ff4f25b8f823704b1c98f5",
+  "frozen_sha256": "869bd295e03c417dbf09ef59bab3307e6776ea057559d2b6f0295d5b9ea8ba49",
+  "validation_sha256": "4acdefbb804938f1e82807921971af24d1428dff76538b153dc8149ef2fc99f4",
+  "test": {
+    "model": {
+      "mrr_at_5": 0.5846774193548387,
+      "labeled_entries": 248,
+      "reciprocal_rank_sum": 145.0,
+      "manual": {
+        "mrr_at_5": 0.5375,
+        "labeled_entries": 80,
+        "reciprocal_rank_sum": 43.0
+      },
+      "automatic": {
+        "mrr_at_5": 0.6071428571428571,
+        "labeled_entries": 168,
+        "reciprocal_rank_sum": 102.0
+      },
+      "matched_only": {
+        "mrr_at_5": 0.9931506849315068,
+        "labeled_entries": 146,
+        "reciprocal_rank_sum": 145.0,
+        "manual": {
+          "mrr_at_5": 0.9772727272727273,
+          "labeled_entries": 44,
+          "reciprocal_rank_sum": 43.0
+        },
+        "automatic": {
+          "mrr_at_5": 1.0,
+          "labeled_entries": 102,
+          "reciprocal_rank_sum": 102.0
+        }
+      }
+    },
+    "baseline": {
+      "mrr_at_5": 0.5846774193548387,
+      "labeled_entries": 248,
+      "reciprocal_rank_sum": 145.0,
+      "manual": {
+        "mrr_at_5": 0.5375,
+        "labeled_entries": 80,
+        "reciprocal_rank_sum": 43.0
+      },
+      "automatic": {
+        "mrr_at_5": 0.6071428571428571,
+        "labeled_entries": 168,
+        "reciprocal_rank_sum": 102.0
+      },
+      "matched_only": {
+        "mrr_at_5": 0.9931506849315068,
+        "labeled_entries": 146,
+        "reciprocal_rank_sum": 145.0,
+        "manual": {
+          "mrr_at_5": 0.9772727272727273,
+          "labeled_entries": 44,
+          "reciprocal_rank_sum": 43.0
+        },
+        "automatic": {
+          "mrr_at_5": 1.0,
+          "labeled_entries": 102,
+          "reciprocal_rank_sum": 102.0
+        }
+      }
+    }
+  },
+  "scope": "Historical real-corpus replay",
+  "completed_at": "2026-11-29T13:02:46.233840+00:00",
+  "predictions_by_split": {
+    "train": 90171,
+    "valid": 542,
+    "test": 360
+  },
+  "files": [
+    {
+      "path": "predictions/predictions.parquet",
+      "table": "predictions",
+      "rows": 91073,
+      "sha256": "76bfa6e3945883a5627d37bd26a22f100afde7c7d3584018a9f987dfb2632ac0"
+    }
+  ]
+}
