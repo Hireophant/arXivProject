@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import http.client
 import json
 import math
 import os
+import random
 import re
 import shutil
 import tarfile
@@ -25,6 +27,7 @@ from xml.etree import ElementTree
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -45,6 +48,19 @@ _CHUNK = 64 * 1024
 _URL = "https://export.arxiv.org/src/"
 _TEX = re.compile(rb"\\(?:documentclass|documentstyle|begin|input|include|section|def|bye)\b")
 _KINDS = {"tex", "tar", "pdf", "docx", "gzip-tex", "gzip-tar", "gzip-pdf", "gzip-docx"}
+
+RETRY_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+HTTP_WAITS = (15.0, 30.0, 60.0, 120.0, 240.0)
+RETRY_AFTER_MAX = 900.0
+MIN_SPEED = 10_000
+MIN_BUDGET = 600.0
+UNKNOWN_SIZE_BUDGET = 3600.0
+MAX_ATTEMPTS = 60
+
+
+def download_budget(total: int | None) -> float:
+    """Total seconds for one resumable file: large files get time by size at MIN_SPEED."""
+    return UNKNOWN_SIZE_BUDGET if total is None else max(MIN_BUDGET, total / MIN_SPEED)
 
 
 class _SourceError(Exception):
@@ -430,32 +446,84 @@ def _validate_policy(policy: HttpPolicy) -> None:
         raise ValueError("Invalid HttpPolicy.") from None
 
 
-def _retry_delay(header: str | None, attempt: int, policy: HttpPolicy) -> float:
-    delay = min(2.0 ** min(attempt - 1, 30), policy["backoff_cap_seconds"])
-    if header:
+def _header(headers: Any, name: str) -> str | None:
+    if not headers or not hasattr(headers, "items"):
+        return None
+    target = name.lower()
+    for key, value in headers.items():
+        if str(key).lower() == target:
+            return str(value) if value is not None else None
+    return None
+
+
+def _parse_retry_after(header: str | None) -> float | None:
+    if not header:
+        return None
+    text = str(header).strip()
+    if not text:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
         try:
-            value = float(header)
-        except ValueError:
-            try:
-                date = parsedate_to_datetime(header)
-                value = (date - datetime.now(timezone.utc)).total_seconds()
-            except (ValueError, TypeError, OverflowError):
-                value = -1
-        if math.isfinite(value) and value >= 0:
-            delay = value  # Retry-After takes precedence over the backoff cap.
+            date = parsedate_to_datetime(text)
+            if date.tzinfo is None:
+                date = date.replace(tzinfo=timezone.utc)
+            value = (date - datetime.now(timezone.utc)).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            return None
+    return max(0.0, value) if math.isfinite(value) else None
+
+
+def _status_backoff_delay(server_wait: float | None, failure_idx: int, policy: HttpPolicy) -> float:
+    if server_wait is not None:
+        return server_wait
+    idx = min(max(failure_idx, 1), len(HTTP_WAITS)) - 1
+    capped = min(HTTP_WAITS[idx], policy["backoff_cap_seconds"])
+    return capped * random.uniform(0.8, 1.2)
+
+
+def _transport_backoff_delay(failure_idx: int, policy: HttpPolicy) -> float:
+    return min(60.0, 2.0 ** max(failure_idx - 1, 0), policy["backoff_cap_seconds"])
+
+
+def _emit_telemetry(cb, record: dict) -> None:
+    if cb is None:
+        return
+    try:
+        cb(record)
+    except Exception:
+        pass
+
+
+def _emit_http_event(cb, arxiv_id: str, version: int, event: dict) -> None:
+    if cb is None:
+        return
+    try:
+        cb({"arxiv_id": arxiv_id, "version": version, **event})
+    except Exception:
+        pass
+
+
+def _retry_delay(header: str | None, attempt: int, policy: HttpPolicy) -> float:
+    server_wait = _parse_retry_after(header)
+    delay = _status_backoff_delay(server_wait, attempt, policy)
     return max(3.0, policy["arxiv_delay_seconds"], delay)
 
 
 def download_version(
     arxiv_id: str, version: int, version_dir: Path, *, policy: HttpPolicy,
     use_cache: bool = True,
+    telemetry_cb=None,
+    event_cb=None,
 ) -> DownloadResult:
     """Download the exact version from export.arxiv.org and commit a receipt.
 
     The HTTP body is read without automatic Content-Encoding decompression so
-    archive_bytes measures downloaded payload bytes. Retries cover transient
-    HTTP/transport errors. Redirects are rejected to avoid unversioned sources
-    or an unpaced request to another host. No good output is replaced on error.
+    archive_bytes measures downloaded payload bytes. Resumable Range downloads
+    continue truncated 200/206 payloads within download_budget(total) and
+    MAX_ATTEMPTS. Redirects are rejected to avoid unversioned sources or an
+    unpaced request to another host. No good output is replaced on error.
     """
     target = _validate(arxiv_id, version, version_dir)
     _validate_policy(policy)
@@ -466,36 +534,231 @@ def download_version(
         cached["elapsed_seconds"] = time.monotonic() - started
         return cached
     url = f"{_URL}{arxiv_id}v{version}"
-    wait = max(3.0, policy["arxiv_delay_seconds"])
+    floor = max(3.0, policy["arxiv_delay_seconds"])
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".khang-", dir=target.parent) as temp:
             work = Path(temp)
             payload = work / "payload"
-            for attempt in range(1, policy["max_attempts"] + 1):
-                time.sleep(wait)
+            buf = bytearray()
+            total: int | None = None
+            can_range = False
+            validator: str | None = None
+            best = 0
+            failures = 0
+            for attempt in range(1, MAX_ATTEMPTS + 1):
+                elapsed_dl = time.monotonic() - started
+                if elapsed_dl > download_budget(total):
+                    _emit_http_event(event_cb, arxiv_id, version, {
+                        "event": "gave_up", "reason": "time_budget",
+                        "received": len(buf), "total": total, "seconds": round(elapsed_dl, 1),
+                    })
+                    result["error"] = f"Source download time budget exceeded after {elapsed_dl:.0f}s."
+                    break
+                time.sleep(floor)
                 result["attempts"] = attempt
-                retry_after = None
+                resuming = can_range and bool(buf)
+                req_headers = {"User-Agent": policy["user_agent"], "Accept-Encoding": "identity"}
+                if resuming:
+                    req_headers["Range"] = f"bytes={len(buf)}-"
+                    if validator:
+                        req_headers["If-Range"] = validator
+                deadline = started + download_budget(total)
+                req_started = time.monotonic()
                 try:
-                    with requests.get(url, headers={"User-Agent": policy["user_agent"],
-                                                   "Accept-Encoding": "identity"},
-                                      stream=True, allow_redirects=False,
-                                      timeout=policy["timeout_seconds"]) as response:
+                    with requests.get(
+                        url, headers=req_headers, stream=True, allow_redirects=False,
+                        timeout=policy["timeout_seconds"],
+                    ) as response:
                         status = response.status_code
-                        if status != 200:
+                        resp_headers = getattr(response, "headers", None) or {}
+                        if status != 200 and not (status == 206 and resuming):
+                            _emit_telemetry(telemetry_cb, {
+                                "service": "arxiv", "event": "request", "endpoint": "src",
+                                "method": "GET", "range": resuming, "paced": round(floor, 3),
+                                "status": status, "bytes": 0,
+                                "seconds": round(time.monotonic() - req_started, 3),
+                            })
                             result["error"] = f"Source HTTP {status}."
-                            if status not in {408, 429, 500, 502, 503, 504}:
+                            if status not in RETRY_STATUSES:
                                 break
-                            retry_after = response.headers.get("Retry-After")
-                        else:
-                            length = response.headers.get("Content-Length")
-                            if length is not None and (not length.isdigit() or int(length) > _MAX_ARCHIVE_BYTES):
+                            server_wait = _parse_retry_after(_header(resp_headers, "retry-after"))
+                            if server_wait is not None and server_wait > RETRY_AFTER_MAX:
+                                result["error"] = f"Source HTTP {status} (Retry-After > {RETRY_AFTER_MAX:.0f}s)."
+                                break
+                            failures += 1
+                            if failures >= policy["max_attempts"]:
+                                break
+                            delay = _status_backoff_delay(server_wait, failures, policy)
+                            _emit_http_event(event_cb, arxiv_id, version, {
+                                "event": "retry", "status": status, "delay": round(delay, 1), "received": len(buf),
+                            })
+                            _emit_telemetry(telemetry_cb, {
+                                "service": "arxiv", "event": "backoff", "status": status,
+                                "error": None, "delay": round(delay, 3),
+                            })
+                            time.sleep(delay)
+                            continue
+
+                        content_type = (_header(resp_headers, "content-type") or "").lower()
+                        if "text/html" in content_type or "application/json" in content_type:
+                            _emit_telemetry(telemetry_cb, {
+                                "service": "arxiv", "event": "request", "endpoint": "src",
+                                "method": "GET", "range": resuming, "paced": round(floor, 3),
+                                "status": status, "bytes": 0,
+                                "seconds": round(time.monotonic() - req_started, 3),
+                            })
+                            raise _SourceError("Source endpoint returned an error document.")
+
+                        length_hdr = _header(resp_headers, "content-length")
+                        if length_hdr is not None:
+                            if not length_hdr.isdigit():
                                 raise _SourceError("Invalid or oversized HTTP Content-Length.")
-                            with payload.open("wb") as stream:
-                                response.raw.decode_content = False
-                                received = _bounded_copy(response.raw, stream, _MAX_ARCHIVE_BYTES)
-                            if length is not None and received != int(length):
-                                raise _SourceError("Truncated HTTP payload.")
+                            expected_part = int(length_hdr)
+                            projected = (len(buf) + expected_part) if (status == 206 and resuming) else expected_part
+                            if expected_part > _MAX_ARCHIVE_BYTES or projected > _MAX_ARCHIVE_BYTES:
+                                raise _SourceError("Invalid or oversized HTTP Content-Length.")
+                        else:
+                            expected_part = None
+
+                        attempt_buf = bytearray()
+                        partial_error = False
+                        exc_name: str | None = None
+                        budget_exceeded = False
+                        limit_remaining = _MAX_ARCHIVE_BYTES - (len(buf) if (status == 206 and resuming) else 0)
+                        try:
+                            raw = getattr(response, "raw", None)
+                            if raw is not None:
+                                try:
+                                    raw.decode_content = False
+                                except AttributeError:
+                                    pass
+                                while chunk := raw.read(min(_CHUNK, limit_remaining - len(attempt_buf) + 1)):
+                                    attempt_buf.extend(chunk)
+                                    if len(attempt_buf) > limit_remaining:
+                                        raise _SourceError("Source exceeds the configured byte limit.")
+                                    if time.monotonic() > deadline:
+                                        budget_exceeded = True
+                                        break
+                            elif hasattr(response, "iter_content"):
+                                for chunk in response.iter_content(chunk_size=_CHUNK):
+                                    if not chunk:
+                                        continue
+                                    attempt_buf.extend(chunk)
+                                    if len(attempt_buf) > limit_remaining:
+                                        raise _SourceError("Source exceeds the configured byte limit.")
+                                    if time.monotonic() > deadline:
+                                        budget_exceeded = True
+                                        break
+                            else:
+                                body_bytes = getattr(response, "content", b"") or b""
+                                if len(body_bytes) > limit_remaining:
+                                    raise _SourceError("Source exceeds the configured byte limit.")
+                                attempt_buf.extend(body_bytes)
+                        except (requests.RequestException, requests.packages.urllib3.exceptions.HTTPError,
+                                TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+                            partial_error = True
+                            exc_name = type(exc).__name__
+
+                        if budget_exceeded:
+                            elapsed_dl = time.monotonic() - started
+                            _emit_telemetry(telemetry_cb, {
+                                "service": "arxiv", "event": "request", "endpoint": "src",
+                                "method": "GET", "range": resuming, "paced": round(floor, 3),
+                                "status": status, "bytes": len(attempt_buf),
+                                "seconds": round(time.monotonic() - req_started, 3), "error": "TimeoutError",
+                            })
+                            _emit_http_event(event_cb, arxiv_id, version, {
+                                "event": "gave_up", "reason": "time_budget",
+                                "received": len(buf) + len(attempt_buf), "total": total, "seconds": round(elapsed_dl, 1),
+                            })
+                            result["error"] = f"Source download time budget exceeded after {elapsed_dl:.0f}s."
+                            break
+
+                        req_record = {
+                            "service": "arxiv", "event": "request", "endpoint": "src",
+                            "method": "GET", "range": resuming, "paced": round(floor, 3),
+                            "status": status, "bytes": len(attempt_buf),
+                            "seconds": round(time.monotonic() - req_started, 3),
+                        }
+                        if exc_name is not None:
+                            req_record["error"] = exc_name
+                        _emit_telemetry(telemetry_cb, req_record)
+
+                        if partial_error and len(attempt_buf) == 0:
+                            failures += 1
+                            result["error"] = (
+                                "Source transport stream failed."
+                                if exc_name and "HTTPError" in exc_name
+                                else "Source transport request failed."
+                            )
+                            if failures >= policy["max_attempts"]:
+                                break
+                            delay = _transport_backoff_delay(failures, policy)
+                            _emit_http_event(event_cb, arxiv_id, version, {
+                                "event": "retry", "error": exc_name, "delay": round(delay, 1), "received": len(buf),
+                            })
+                            _emit_telemetry(telemetry_cb, {
+                                "service": "arxiv", "event": "backoff", "status": status,
+                                "error": exc_name, "delay": round(delay, 3),
+                            })
+                            time.sleep(delay)
+                            continue
+
+                        if status == 206 and resuming:
+                            cr_match = re.fullmatch(
+                                r"bytes (\d+)-(\d+)/(\d+)",
+                                (_header(resp_headers, "content-range") or "").strip(),
+                            )
+                            if (not cr_match or int(cr_match[1]) != len(buf)
+                                    or (total is not None and int(cr_match[3]) != total)):
+                                buf.clear()
+                                total, can_range, validator = None, False, None
+                                best = 0
+                                failures += 1
+                                result["error"] = "Source HTTP 206 Content-Range mismatch."
+                                _emit_http_event(event_cb, arxiv_id, version, {
+                                    "event": "restart", "reason": "content_range_mismatch",
+                                })
+                                if failures >= policy["max_attempts"]:
+                                    break
+                                delay = _transport_backoff_delay(failures, policy)
+                                _emit_telemetry(telemetry_cb, {
+                                    "service": "arxiv", "event": "backoff", "status": 206,
+                                    "error": "content_range_mismatch", "delay": round(delay, 3),
+                                })
+                                time.sleep(delay)
+                                continue
+                            total = int(cr_match[3])
+                            _emit_http_event(event_cb, arxiv_id, version, {
+                                "event": "resume", "offset": len(buf), "total": total,
+                            })
+                            buf.extend(attempt_buf)
+                            is_truncated = (
+                                partial_error
+                                or (expected_part is not None and len(attempt_buf) != expected_part)
+                                or len(buf) != total
+                            )
+                        else:
+                            if resuming:
+                                _emit_http_event(event_cb, arxiv_id, version, {
+                                    "event": "restart", "reason": "server_ignored_range",
+                                })
+                            buf = bytearray(attempt_buf)
+                            total = expected_part
+                            can_range = (_header(resp_headers, "accept-ranges") or "").lower() == "bytes"
+                            etag = _header(resp_headers, "etag")
+                            validator = etag if etag and not etag.startswith("W/") else None
+                            is_truncated = partial_error or (
+                                expected_part is not None and len(attempt_buf) != expected_part
+                            )
+
+                        if len(buf) > _MAX_ARCHIVE_BYTES:
+                            raise _SourceError("Source exceeds the configured byte limit.")
+
+                        if not is_truncated:
+                            payload.write_bytes(bytes(buf))
+                            received = len(buf)
                             result["archive_bytes"] = received
                             prepared = prepare_source(payload, work / "prepared", arxiv_id=arxiv_id, version=version)
                             result.update({k: v for k, v in prepared.items()
@@ -520,13 +783,49 @@ def download_version(
                                     result=dict(result), files_sha256=hashes)
                                 _publish(work / "prepared", target, work, version, receipt)
                             break
-                except requests.RequestException:
-                    result["error"] = "Source transport request failed."
-                # urllib3 raw reads raise errors outside requests' exception hierarchy.
-                except requests.packages.urllib3.exceptions.HTTPError:
-                    result["error"] = "Source transport stream failed."
-                if attempt < policy["max_attempts"]:
-                    wait = _retry_delay(retry_after, attempt, policy)
+
+                        if len(buf) > best:
+                            best, failures = len(buf), 0
+                        else:
+                            failures += 1
+                        result["error"] = "Truncated HTTP payload."
+                        _emit_http_event(event_cb, arxiv_id, version, {
+                            "event": "partial", "received": len(buf), "total": total, "attempt": attempt,
+                        })
+                        if failures >= policy["max_attempts"]:
+                            break
+                        delay = _transport_backoff_delay(max(failures, 1), policy)
+                        _emit_telemetry(telemetry_cb, {
+                            "service": "arxiv", "event": "backoff", "status": status,
+                            "error": "partial", "delay": round(delay, 3),
+                        })
+                        time.sleep(delay)
+                except (requests.RequestException, requests.packages.urllib3.exceptions.HTTPError,
+                        TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+                    exc_name = type(exc).__name__
+                    _emit_telemetry(telemetry_cb, {
+                        "service": "arxiv", "event": "request", "endpoint": "src",
+                        "method": "GET", "range": resuming, "paced": round(floor, 3),
+                        "status": None, "bytes": 0,
+                        "seconds": round(time.monotonic() - req_started, 3), "error": exc_name,
+                    })
+                    failures += 1
+                    result["error"] = (
+                        "Source transport stream failed."
+                        if isinstance(exc, requests.packages.urllib3.exceptions.HTTPError)
+                        else "Source transport request failed."
+                    )
+                    if failures >= policy["max_attempts"]:
+                        break
+                    delay = _transport_backoff_delay(failures, policy)
+                    _emit_http_event(event_cb, arxiv_id, version, {
+                        "event": "retry", "error": exc_name, "delay": round(delay, 1), "received": len(buf),
+                    })
+                    _emit_telemetry(telemetry_cb, {
+                        "service": "arxiv", "event": "backoff", "status": None,
+                        "error": exc_name, "delay": round(delay, 3),
+                    })
+                    time.sleep(delay)
     except (_SourceError, OSError, EOFError, tarfile.TarError, UnicodeError) as exc:
         result.update(status="failed", source_bytes_before=None, source_bytes_after=None,
                       file_count=None, error=str(exc) if isinstance(exc, _SourceError)

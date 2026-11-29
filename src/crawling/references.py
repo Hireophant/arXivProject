@@ -25,6 +25,18 @@ import requests
 from . import CrawledReference, DateLookup, HttpPolicy, ReferenceResult
 from .discover import METADATA_PREFIX, METADATA_SOURCE, OAI_ENDPOINT
 from .dates import HYBRID_SOURCE, validate_evidence, _digest
+from .download import (
+    RETRY_AFTER_MAX,
+    RETRY_STATUSES,
+    _emit_telemetry,
+    _header,
+    _parse_retry_after,
+    _status_backoff_delay,
+    _transport_backoff_delay,
+)
+
+_ORIG_REQUESTS_GET = requests.get
+_ORIG_REQUESTS_POST = requests.post
 
 _API = "https://api.semanticscholar.org/graph/v1/paper"
 # This /references endpoint accepts flat fields. citedPaper is a response
@@ -32,12 +44,19 @@ _API = "https://api.semanticscholar.org/graph/v1/paper"
 _FIELDS = (
     "title,authors,externalIds,publicationDate,year,venue"
 )
+_BATCH_FIELDS = (
+    "references.paperId,references.externalIds,references.title,"
+    "references.authors,references.publicationDate,references.year,references.venue"
+)
 _PAGE_SIZE = 100
+BATCH_SIZE = 100
+BATCH_ROW_LIMIT = 1000
 
 
 def _request_s2(
     arxiv_id: str, *, offset: int, policy: HttpPolicy,
     _with_attempts: bool = False,
+    telemetry_cb=None,
 ) -> dict[str, Any] | tuple[dict[str, Any], int]:
     """Lấy một trang references, retry lỗi tạm thời theo HttpPolicy."""
     url = f"{_API}/ARXIV:{arxiv_id}/references"
@@ -49,7 +68,12 @@ def _request_s2(
     for attempt in range(1, policy["max_attempts"] + 1):
         # Unauthenticated pool: at most 100 requests per five-minute window.
         minimum = 1.0 if api_key else 3.1
-        time.sleep(max(minimum, policy["s2_delay_seconds"]))
+        paced = max(minimum, policy["s2_delay_seconds"])
+        time.sleep(paced)
+        req_started = time.monotonic()
+        status_code: int | None = None
+        server_wait: float | None = None
+        exc_name: str | None = None
         try:
             response = requests.get(
                 url,
@@ -57,6 +81,7 @@ def _request_s2(
                 headers=headers,
                 timeout=policy["timeout_seconds"],
             )
+            status_code = getattr(response, "status_code", None)
             response.raise_for_status()
             payload = response.json()
             if (
@@ -65,30 +90,171 @@ def _request_s2(
                 or any(not isinstance(row, dict) for row in payload["data"])
             ):
                 raise ValueError("Semantic Scholar returned an invalid references page.")
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "GET", "range": False, "paced": round(paced, 3),
+                "status": status_code, "bytes": len(getattr(response, "content", b"") or b""),
+                "seconds": round(time.monotonic() - req_started, 3),
+            })
             return (payload, attempt) if _with_attempts else payload
         except requests.HTTPError as exc:
             last_error = exc
-            status = exc.response.status_code if exc.response is not None else None
-            if status is not None and status < 500 and status not in {408, 429}:
+            exc_name = type(exc).__name__
+            status = exc.response.status_code if exc.response is not None else status_code
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "GET", "range": False, "paced": round(paced, 3),
+                "status": status, "bytes": 0,
+                "seconds": round(time.monotonic() - req_started, 3),
+                "error": exc_name,
+            })
+            if status is not None and status not in RETRY_STATUSES:
                 exc._attempts = attempt
                 raise
-            retry_after = exc.response.headers.get("Retry-After") if exc.response is not None else None
+            resp_headers = getattr(exc.response, "headers", None) if exc.response is not None else None
+            server_wait = _parse_retry_after(_header(resp_headers, "retry-after"))
+            if server_wait is not None and server_wait > RETRY_AFTER_MAX:
+                err = requests.HTTPError(
+                    f"HTTP {status} (Retry-After > {RETRY_AFTER_MAX:.0f}s)",
+                    response=exc.response,
+                )
+                err._attempts = attempt
+                raise err from exc
+            status_code = status
         except (requests.RequestException, ValueError) as exc:
             last_error = exc
-            retry_after = None
+            exc_name = type(exc).__name__
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "GET", "range": False, "paced": round(paced, 3),
+                "status": status_code, "bytes": 0,
+                "seconds": round(time.monotonic() - req_started, 3),
+                "error": exc_name,
+            })
+            status_code = None
+            server_wait = None
 
         if attempt < policy["max_attempts"]:
-            try:
-                wait = float(retry_after) if retry_after is not None else 0.0
-            except ValueError:
-                try:
-                    wait = (parsedate_to_datetime(retry_after) - datetime.now(timezone.utc)).total_seconds()
-                except (ValueError, TypeError, OverflowError):
-                    wait = 0.0
-            if not math.isfinite(wait):
-                wait = 0.0
-            wait = max(wait, min(2 ** (attempt - 1), policy["backoff_cap_seconds"]))
-            time.sleep(wait)  # A server cooldown is never shortened by our backoff cap.
+            wait = (
+                _status_backoff_delay(server_wait, attempt, policy)
+                if status_code is not None
+                else _transport_backoff_delay(attempt, policy)
+            )
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "backoff",
+                "status": status_code, "error": exc_name,
+                "delay": round(wait, 3),
+            })
+            time.sleep(wait)
+
+    assert last_error is not None
+    last_error._attempts = policy["max_attempts"]
+    raise last_error
+
+
+def _request_s2_batch(
+    arxiv_ids: list[str], *, policy: HttpPolicy, telemetry_cb=None,
+) -> tuple[dict[str, list[dict[str, Any]] | None], int]:
+    """Fetch reference lists for 1..500 arXiv IDs in one POST /paper/batch call."""
+    ids = [re.sub(r"v\d+$", "", str(i).strip()) for i in arxiv_ids]
+    if not ids or len(ids) > 500 or len(set(ids)) != len(ids):
+        raise ValueError("Batch must hold 1..500 distinct arXiv IDs.")
+    for identifier in ids:
+        if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/\d{7})", identifier):
+            raise ValueError(f"Invalid arXiv ID: {identifier!r}")
+
+    url = f"{_API}/batch"
+    headers = {"User-Agent": policy["user_agent"]}
+    if api_key := os.getenv("S2_API_KEY"):
+        headers["x-api-key"] = api_key
+
+    last_error: Exception | None = None
+    for attempt in range(1, policy["max_attempts"] + 1):
+        minimum = 1.0 if api_key else 3.1
+        paced = max(minimum, policy["s2_delay_seconds"])
+        time.sleep(paced)
+        req_started = time.monotonic()
+        status_code: int | None = None
+        server_wait: float | None = None
+        exc_name: str | None = None
+        try:
+            response = requests.post(
+                url,
+                params={"fields": _BATCH_FIELDS},
+                json={"ids": [f"ARXIV:{i}" for i in ids]},
+                headers=headers,
+                timeout=policy["timeout_seconds"],
+            )
+            status_code = getattr(response, "status_code", None)
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, list) or len(payload) != len(ids):
+                raise ValueError("Invalid Semantic Scholar batch.")
+            result: dict[str, list[dict[str, Any]] | None] = {}
+            for identifier, paper in zip(ids, payload):
+                if paper is None:
+                    result[identifier] = None
+                    continue
+                rows = paper.get("references") if isinstance(paper, dict) else None
+                if not isinstance(rows, list) or any(row is not None and not isinstance(row, dict) for row in rows):
+                    raise ValueError("Invalid Semantic Scholar batch entry.")
+                result[identifier] = [{"citedPaper": row} for row in rows]
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "POST", "range": False, "paced": round(paced, 3),
+                "status": status_code, "bytes": len(getattr(response, "content", b"") or b""),
+                "seconds": round(time.monotonic() - req_started, 3),
+            })
+            return result, attempt
+        except requests.HTTPError as exc:
+            last_error = exc
+            exc_name = type(exc).__name__
+            status = exc.response.status_code if exc.response is not None else status_code
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "POST", "range": False, "paced": round(paced, 3),
+                "status": status, "bytes": 0,
+                "seconds": round(time.monotonic() - req_started, 3),
+                "error": exc_name,
+            })
+            if status is not None and status not in RETRY_STATUSES:
+                exc._attempts = attempt
+                raise
+            resp_headers = getattr(exc.response, "headers", None) if exc.response is not None else None
+            server_wait = _parse_retry_after(_header(resp_headers, "retry-after"))
+            if server_wait is not None and server_wait > RETRY_AFTER_MAX:
+                err = requests.HTTPError(
+                    f"HTTP {status} (Retry-After > {RETRY_AFTER_MAX:.0f}s)",
+                    response=exc.response,
+                )
+                err._attempts = attempt
+                raise err from exc
+            status_code = status
+        except (requests.RequestException, ValueError) as exc:
+            last_error = exc
+            exc_name = type(exc).__name__
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "request", "endpoint": "graph",
+                "method": "POST", "range": False, "paced": round(paced, 3),
+                "status": status_code, "bytes": 0,
+                "seconds": round(time.monotonic() - req_started, 3),
+                "error": exc_name,
+            })
+            status_code = None
+            server_wait = None
+
+        if attempt < policy["max_attempts"]:
+            wait = (
+                _status_backoff_delay(server_wait, attempt, policy)
+                if status_code is not None
+                else _transport_backoff_delay(attempt, policy)
+            )
+            _emit_telemetry(telemetry_cb, {
+                "service": "s2", "event": "backoff",
+                "status": status_code, "error": exc_name,
+                "delay": round(wait, 3),
+            })
+            time.sleep(wait)
 
     assert last_error is not None
     last_error._attempts = policy["max_attempts"]
@@ -189,26 +355,10 @@ def _arxiv_key(arxiv_id: str) -> str:
     return arxiv_id if "/" in arxiv_id else arxiv_id.replace(".", "-")
 
 
-def collect_references(
-    arxiv_id: str, paper_dir: Path, date_lookup: DateLookup, *,
-    policy: HttpPolicy, use_cache: bool = True,
-) -> ReferenceResult:
-    """Giữ mọi references local và pool arXiv riêng; cache xác minh cả hai file."""
-    if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/\d{7})(?:v\d+)?", arxiv_id):
-        raise ValueError(f"Invalid arXiv ID: {arxiv_id!r}")
-    if (
-        policy["timeout_seconds"] <= 0 or policy["max_attempts"] < 1
-        or policy["s2_delay_seconds"] < 0 or policy["backoff_cap_seconds"] < 0
-    ):
-        raise ValueError("Invalid HTTP policy.")
-
-    started = time.monotonic()
-    paper_dir = Path(paper_dir)
-    if use_cache and (cached := _cached_result(arxiv_id, paper_dir)) is not None:
-        cached["elapsed_seconds"] = time.monotonic() - started
-        return cached
-
-    retrieved_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+def _fetch_s2_paginated(
+    arxiv_id: str, *, policy: HttpPolicy, telemetry_cb=None,
+) -> tuple[list[dict[str, Any]], int, bool, str | None, bool]:
+    """Fetch paginated S2 references over HTTP without touching local SQLite or files."""
     pages: list[dict[str, Any]] = []
     attempts = 0
     offset = 0
@@ -218,9 +368,10 @@ def collect_references(
 
     while True:
         try:
-            page, page_attempts = _request_s2(
-                arxiv_id, offset=offset, policy=policy, _with_attempts=True
-            )
+            kwargs: dict[str, Any] = {"offset": offset, "policy": policy, "_with_attempts": True}
+            if telemetry_cb is not None:
+                kwargs["telemetry_cb"] = telemetry_cb
+            page, page_attempts = _request_s2(arxiv_id, **kwargs)
             assert isinstance(page, dict)
             attempts += page_attempts
         except requests.HTTPError as exc:
@@ -253,6 +404,16 @@ def collect_references(
             break
         offset = next_offset
 
+    return pages, attempts, pagination_complete, error, not_found
+
+
+def _build_and_commit_references(
+    arxiv_id: str, paper_dir: Path, date_lookup: DateLookup, *,
+    pages: list[dict[str, Any]], attempts: int, pagination_complete: bool,
+    error: str | None, not_found: bool, started: float,
+) -> ReferenceResult:
+    """Main-thread-only: resolve v1 dates, validate evidence, write JSON & receipt."""
+    retrieved_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     raw_refs: dict[str, dict[str, Any]] = {}
     all_references: list[CrawledReference] = []
     conflicts = False
@@ -409,3 +570,32 @@ def collect_references(
         _atomic_json(paper_dir / f"references_all{suffix}.json", all_references)
 
     return result
+
+
+def collect_references(
+    arxiv_id: str, paper_dir: Path, date_lookup: DateLookup, *,
+    policy: HttpPolicy, use_cache: bool = True, telemetry_cb=None,
+) -> ReferenceResult:
+    """Giữ mọi references local và pool arXiv riêng; cache xác minh cả hai file."""
+    if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/\d{7})(?:v\d+)?", arxiv_id):
+        raise ValueError(f"Invalid arXiv ID: {arxiv_id!r}")
+    if (
+        policy["timeout_seconds"] <= 0 or policy["max_attempts"] < 1
+        or policy["s2_delay_seconds"] < 0 or policy["backoff_cap_seconds"] < 0
+    ):
+        raise ValueError("Invalid HTTP policy.")
+
+    started = time.monotonic()
+    paper_dir = Path(paper_dir)
+    if use_cache and (cached := _cached_result(arxiv_id, paper_dir)) is not None:
+        cached["elapsed_seconds"] = time.monotonic() - started
+        return cached
+
+    pages, attempts, pagination_complete, error, not_found = _fetch_s2_paginated(
+        arxiv_id, policy=policy, telemetry_cb=telemetry_cb,
+    )
+    return _build_and_commit_references(
+        arxiv_id, paper_dir, date_lookup,
+        pages=pages, attempts=attempts, pagination_complete=pagination_complete,
+        error=error, not_found=not_found, started=started,
+    )

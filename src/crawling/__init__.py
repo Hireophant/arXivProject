@@ -354,6 +354,8 @@ class RunResult(TypedDict):
     summary: CorpusSummary
     benchmark: BenchmarkResult
     metadata_stats: MetadataStats
+    stopped: NotRequired[bool]
+    stop_reason: NotRequired[str | None]
 
 
 class DownloadCallable(Protocol):

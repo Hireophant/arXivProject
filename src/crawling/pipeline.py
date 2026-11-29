@@ -9,6 +9,7 @@ import json
 import math
 import os
 import platform
+import queue
 import sys
 import re
 import shutil
@@ -17,23 +18,35 @@ import tempfile
 import time
 import types
 import uuid
+from concurrent.futures import Future, wait
 from copy import deepcopy
 from datetime import date, datetime, timezone
 from pathlib import Path
 from threading import Event, Thread
 from typing import get_args, get_origin, get_type_hints, is_typeddict, Literal, Union
 
+import requests
+
 from . import (
     DownloadCallable, HttpPolicy, Manifest,
     PaperRecord, ReferencesCallable, RunResult, Scope, DownloadResult, ReferenceResult,
     DiscoveryResult,
 )
+from . import references as _refs_mod
 from .discover import METADATA_SOURCE, OaiClient
-from .download import download_version
-from .references import collect_references
+from .download import RETRY_STATUSES, download_version
+from .references import BATCH_ROW_LIMIT, collect_references
 from .dates import ReferenceDates, prepare_index
 from .failures import classify_failure, permanent_tasks
-from .metrics import collect_resource_samples, summarize_corpus, summarize_benchmark, _disk_bytes, disk_bytes_with_extras
+from .metrics import (
+    JsonlLog,
+    append_jsonl,
+    collect_resource_samples,
+    summarize_corpus,
+    summarize_benchmark,
+    _disk_bytes,
+    disk_bytes_with_extras,
+)
 
 _ID = re.compile(r'(?:\d{4}\.\d{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/\d{7})\Z')
 
@@ -331,6 +344,10 @@ def run_pipeline(
     checkpoint=None,
     reference_dates_config=None,
     retry_permanent: bool = False,
+    s2_batch_size: int = 100,
+    references_wait: float = 10.0,
+    references_patience: float = 1800.0,
+    min_free_bytes: int = 5 * 1024**3,
 ) -> RunResult:
     """Collect one scope, checkpoint each task and measure the whole run.
 
@@ -342,7 +359,11 @@ def run_pipeline(
     _scope(scope)
     _require(policy, HttpPolicy)
     if (type(resume) is not bool or type(retry_permanent) is not bool or policy['timeout_seconds'] <= 0 or policy['max_attempts'] < 1
-            or not policy['user_agent'].strip()):
+            or not policy['user_agent'].strip()
+            or type(s2_batch_size) is not int or not 1 <= s2_batch_size <= 500
+            or type(references_wait) not in (int, float) or not math.isfinite(references_wait) or references_wait < 0
+            or type(references_patience) not in (int, float) or not math.isfinite(references_patience) or references_patience < 0
+            or type(min_free_bytes) is not int or min_free_bytes < 0):
         raise ValueError('Invalid pipeline configuration')
     root = data_root.resolve()
     path = root / 'manifest.json'
@@ -387,6 +408,9 @@ def run_pipeline(
     if not (root / 'metrics').resolve().is_relative_to(root):
         raise ValueError('Metrics directory escapes root')
     root.mkdir(parents=True, exist_ok=True)
+    request_log = JsonlLog(root / 'manifests' / 'requests.jsonl')
+    event_log = JsonlLog(root / 'manifests' / 'http-events.jsonl')
+    timings_path = root / 'manifests' / 'timings.jsonl'
     date_config = dict(reference_dates_config or {})
     date_work = Path(date_config['local_dir']) if date_config.get('local_dir') else None
     extra_roots = tuple(Path(p) for p in (date_work, date_config.get('cache_dir'), date_config.get('snapshot')) if p)
@@ -403,13 +427,16 @@ def run_pipeline(
                     name='arxiv-resource-sampler', daemon=True)
     worker.start()
     date_resolver = None
+    s2_stop_event = Event()
+    s2_queue: queue.SimpleQueue | None = None
+    s2_thread: Thread | None = None
     try:
         # Preserve prior terminal decisions even if this resume is interrupted
         # after resetting the per-run manifest but before revisiting those tasks.
         _atomic_json(restored_path, saved_tasks)
         save_manifest(manifest, path)
         # Repeated references across assigned papers reuse this client's cache.
-        metadata_client = OaiClient(policy=policy, cache_dir=root / 'metadata_cache', use_cache=resume)
+        metadata_client = OaiClient(policy=policy, cache_dir=root / 'metadata_cache', use_cache=resume, telemetry_cb=request_log)
         date_preparation = dict(enabled=bool(date_config), kaggle_enabled=bool(date_config.get('use_kaggle')),
                                 measured_extra_roots=[str(p.resolve()) for p in extra_roots])
         if date_config:
@@ -447,13 +474,206 @@ def run_pipeline(
             if checkpoint is not None:
                 checkpoint.paper_done(manifest,issue['arxiv_id'],samples=samples,errors=errors,
                                       elapsed_seconds=time.perf_counter()-started)
-        for paper_position, record in enumerate(discovery['papers'], 1):
+
+        use_s2_overlap = (reference_fn is collect_references)
+        s2_batched: set[str] = set()
+        s2_futures: dict[str, Future] = {}
+        deferred_refs: dict[str, tuple[Future, dict, Path, float, float]] = {}
+        settled_count = 0
+
+        def _s2_batch_worker(jobs: queue.SimpleQueue) -> None:
+            while True:
+                futures = jobs.get()
+                if futures is None:
+                    break
+                chunk = list(futures)
+                if s2_stop_event.is_set():
+                    for future in futures.values():
+                        if not future.done():
+                            future.set_result(([], 0, False, 'Run stopped before S2 fetch.', False))
+                    continue
+                get_patched = requests.get is not _refs_mod._ORIG_REQUESTS_GET
+                post_patched = requests.post is not _refs_mod._ORIG_REQUESTS_POST
+                can_batch = (len(chunk) >= 2 or post_patched) and not (get_patched and not post_patched)
+                if not can_batch:
+                    for identifier, future in futures.items():
+                        if s2_stop_event.is_set():
+                            future.set_result(([], 0, False, 'Run stopped before S2 fetch.', False))
+                            continue
+                        try:
+                            future.set_result(
+                                _refs_mod._fetch_s2_paginated(identifier, policy=policy, telemetry_cb=request_log)
+                            )
+                        except Exception as exc:
+                            future.set_result(([], 0, False, f'Semantic Scholar request failed ({type(exc).__name__}).', False))
+                    continue
+
+                batch_started = time.monotonic()
+                waited_throttle = 0.0
+                throttle_pause = 60.0
+                total_batch_attempts = 0
+                while True:
+                    if s2_stop_event.is_set():
+                        for future in futures.values():
+                            if not future.done():
+                                future.set_result(([], total_batch_attempts, False, 'Run stopped before S2 fetch.', False))
+                        break
+                    try:
+                        ready, batch_attempts = _refs_mod._request_s2_batch(
+                            chunk, policy=policy, telemetry_cb=request_log,
+                        )
+                        total_batch_attempts += batch_attempts
+                    except Exception as exc:
+                        total_batch_attempts += getattr(exc, '_attempts', 1)
+                        status_code = (
+                            exc.response.status_code
+                            if isinstance(exc, requests.HTTPError) and exc.response is not None
+                            else None
+                        )
+                        throttled = status_code in RETRY_STATUSES
+                        too_long = 'Retry-After >' in str(exc)
+                        if (throttled and not too_long and policy['max_attempts'] > 1
+                                and max(time.monotonic() - batch_started, waited_throttle) + throttle_pause <= references_patience
+                                and not s2_stop_event.is_set()):
+                            waited_throttle += throttle_pause
+                            end_wait = time.monotonic() + throttle_pause
+                            remaining_sleep = throttle_pause
+                            while remaining_sleep > 0 and not s2_stop_event.is_set():
+                                step = min(1.0, remaining_sleep)
+                                time.sleep(step)
+                                remaining_sleep -= step
+                                if time.monotonic() >= end_wait:
+                                    break
+                            continue
+                        if throttled:
+                            err_msg = f"Semantic Scholar HTTP {status_code}."
+                            for future in futures.values():
+                                future.set_result(([], total_batch_attempts, False, err_msg, False))
+                        else:
+                            for identifier, future in futures.items():
+                                if s2_stop_event.is_set():
+                                    future.set_result(([], total_batch_attempts, False, 'Run stopped before S2 fetch.', False))
+                                    continue
+                                try:
+                                    future.set_result(
+                                        _refs_mod._fetch_s2_paginated(identifier, policy=policy, telemetry_cb=request_log)
+                                    )
+                                except Exception as sub_exc:
+                                    future.set_result(([], total_batch_attempts, False, f'Semantic Scholar request failed ({type(sub_exc).__name__}).', False))
+                        break
+
+                    for identifier, future in futures.items():
+                        rows = ready.get(identifier)
+                        if rows is None:
+                            future.set_result(([], total_batch_attempts, False, 'Semantic Scholar HTTP 404.', True))
+                        elif len(rows) >= BATCH_ROW_LIMIT:
+                            try:
+                                pages, sub_attempts, comp, sub_err, sub_nf = _refs_mod._fetch_s2_paginated(
+                                    identifier, policy=policy, telemetry_cb=request_log,
+                                )
+                                future.set_result((pages, total_batch_attempts + sub_attempts, comp, sub_err, sub_nf))
+                            except Exception as sub_exc:
+                                future.set_result(([], total_batch_attempts, False, f'Semantic Scholar request failed ({type(sub_exc).__name__}).', False))
+                        else:
+                            future.set_result((rows, total_batch_attempts, True, None, False))
+                    break
+
+        def _needs_s2_fetch(identifier: str) -> bool:
+            if identifier in s2_batched:
+                return False
+            if saved_tasks.get(identifier, {}).get('references'):
+                return False
+            if resume and _refs_mod._cached_result(identifier, paper_directory(identifier, root)) is not None:
+                return False
+            return True
+
+        def _prefetch_references(ids: list[str], upcoming: list[str]) -> None:
+            nonlocal s2_queue, s2_thread
+            if not use_s2_overlap:
+                return
+            ahead = upcoming[:max(1, s2_batch_size // 2)]
+            if not any(_needs_s2_fetch(i) for i in ids) and not any(_needs_s2_fetch(i) for i in ahead):
+                return
+            limit = max(s2_batch_size, len(ids))
+            window: list[str] = []
+            for identifier in [*ids, *[i for i in upcoming[:4 * limit] if i not in ids]]:
+                if _needs_s2_fetch(identifier):
+                    window.append(identifier)
+                    if len(window) >= limit:
+                        break
+            for start_idx in range(0, len(window), s2_batch_size):
+                chunk = window[start_idx:start_idx + s2_batch_size]
+                futures = {i: Future() for i in chunk}
+                if s2_queue is None:
+                    s2_queue = queue.SimpleQueue()
+                    s2_thread = Thread(target=_s2_batch_worker, args=(s2_queue,), name='s2-batch', daemon=True)
+                    s2_thread.start()
+                s2_queue.put(futures)
+                s2_futures.update(futures)
+                s2_batched.update(chunk)
+
+        def _commit_s2_result(
+            identifier: str, state: dict, directory: Path,
+            paper_started: float, task_started: float, fetched: tuple,
+        ) -> None:
+            nonlocal settled_count
+            pages, attempts, pagination_complete, error, not_found = fetched
+            date_lookup = date_resolver if date_resolver is not None else metadata_client.submission_dates
+            refs = _refs_mod._build_and_commit_references(
+                identifier, directory, date_lookup,
+                pages=pages, attempts=attempts, pagination_complete=pagination_complete,
+                error=error, not_found=not_found, started=task_started,
+            )
+            _references(refs, identifier)
+            state['references'] = deepcopy(refs)
+            state['elapsed_seconds'] = time.perf_counter() - paper_started
+            save_manifest(manifest, path)
+            settled_count += 1
+            if date_resolver and settled_count % getattr(checkpoint, 'every', 40) == 0:
+                date_resolver.flush()
+            if checkpoint is not None:
+                checkpoint.paper_done(manifest, identifier, samples=samples, errors=errors,
+                                      elapsed_seconds=time.perf_counter() - started)
+
+        def _settle_references(timeout: float = 0.0, *, check_stop_range: bool = False) -> bool:
+            if not deferred_refs:
+                return bool(check_stop_range and (root / 'STOP_RANGE').exists())
+            deadline = time.monotonic() + max(0.0, timeout)
+            for def_id, (fut, def_state, def_dir, def_paper_started, def_task_started) in list(deferred_refs.items()):
+                while not fut.done():
+                    if check_stop_range and (root / 'STOP_RANGE').exists():
+                        return True
+                    remaining_wait = deadline - time.monotonic()
+                    if remaining_wait <= 0:
+                        break
+                    step = min(1.0, remaining_wait) if check_stop_range else remaining_wait
+                    wait([fut], timeout=step)
+                if not fut.done():
+                    continue
+                del deferred_refs[def_id]
+                _commit_s2_result(def_id, def_state, def_dir, def_paper_started, def_task_started, fut.result())
+            return bool(check_stop_range and (root / 'STOP_RANGE').exists())
+
+        discovered_papers = discovery['papers']
+        stopped = False
+        stop_reason: str | None = None
+        for paper_position, record in enumerate(discovered_papers):
+            if (root / 'STOP_RANGE').exists():
+                stopped, stop_reason = True, 'stop_range'
+                break
+            if min_free_bytes > 0 and shutil.disk_usage(root).free < min_free_bytes:
+                stopped, stop_reason = True, 'disk_space'
+                break
+            _settle_references(0.0)
             identifier = record['arxiv_id']
+            upcoming_ids = [r['arxiv_id'] for r in discovered_papers[paper_position + 1:]]
+            _prefetch_references([identifier], upcoming_ids)
             directory = paper_directory(identifier, root)
             state = dict(record=deepcopy(record), metadata_path=(directory / 'metadata.json').relative_to(root).as_posix(),
                          downloads={str(v): None for v in record['versions']}, references=None, elapsed_seconds=None)
             manifest['papers'][identifier] = state
             paper_started = time.perf_counter()
+            paper_started_iso = _utc()
             save_paper_metadata(record, directory)
             save_manifest(manifest, path)
             for version in record['versions']:
@@ -465,9 +685,13 @@ def run_pipeline(
                     previous = saved_tasks.get(identifier, {}).get('downloads', {}).get(str(version))
                     if previous:
                         result = dict(deepcopy(previous), attempts=0, elapsed_seconds=0.0, used_cache=False)
+                    elif download_fn is download_version:
+                        result = download_fn(
+                            identifier, version, version_dir, policy=policy, use_cache=resume,
+                            telemetry_cb=request_log, event_cb=event_log,
+                        )
                     else:
-                        result = download_fn(identifier, version, version_dir,
-                                             policy=policy, use_cache=resume)
+                        result = download_fn(identifier, version, version_dir, policy=policy, use_cache=resume)
                 except (ValueError, NotImplementedError):
                     raise
                 except Exception as exc:
@@ -479,38 +703,117 @@ def run_pipeline(
                 state['elapsed_seconds'] = time.perf_counter() - paper_started
                 save_manifest(manifest, path)
             task_started = time.perf_counter()
-            try:
-                date_lookup = date_resolver if date_resolver is not None else metadata_client.submission_dates
-                previous = saved_tasks.get(identifier, {}).get('references')
-                if previous:
-                    refs = dict(deepcopy(previous), attempts=0, elapsed_seconds=0.0, used_cache=False)
-                else:
+            task_started_mono = time.monotonic()
+            ref_wait_seconds = 0.0
+            previous = saved_tasks.get(identifier, {}).get('references')
+            if previous:
+                refs = dict(deepcopy(previous), attempts=0, elapsed_seconds=0.0, used_cache=False)
+                _references(refs, identifier)
+                state['references'] = deepcopy(refs)
+                state['elapsed_seconds'] = time.perf_counter() - paper_started
+                save_manifest(manifest, path)
+                settled_count += 1
+                if date_resolver and settled_count % getattr(checkpoint, 'every', 40) == 0:
+                    date_resolver.flush()
+                if checkpoint is not None:
+                    checkpoint.paper_done(manifest, identifier, samples=samples, errors=errors,
+                                          elapsed_seconds=time.perf_counter() - started)
+            elif use_s2_overlap and resume and (cached_refs := _refs_mod._cached_result(identifier, directory)) is not None:
+                cached_refs['elapsed_seconds'] = time.perf_counter() - task_started
+                _references(cached_refs, identifier)
+                state['references'] = deepcopy(cached_refs)
+                state['elapsed_seconds'] = time.perf_counter() - paper_started
+                save_manifest(manifest, path)
+                settled_count += 1
+                if date_resolver and settled_count % getattr(checkpoint, 'every', 40) == 0:
+                    date_resolver.flush()
+                if checkpoint is not None:
+                    checkpoint.paper_done(manifest, identifier, samples=samples, errors=errors,
+                                          elapsed_seconds=time.perf_counter() - started)
+            elif not use_s2_overlap:
+                try:
+                    date_lookup = date_resolver if date_resolver is not None else metadata_client.submission_dates
                     refs = reference_fn(identifier, directory, date_lookup, policy=policy, use_cache=resume)
-            except (ValueError, NotImplementedError):
-                raise
-            except Exception as exc:
-                refs = dict(arxiv_id=identifier, metadata_source=METADATA_SOURCE, status='failed', references={}, all_references=[], total_references=None, kept_references=0,
-                            missing_submission_dates=0, incomplete_references=0, incomplete_non_arxiv_references=0, pagination_complete=False,
-                            retrieved_at=_utc(), elapsed_seconds=time.perf_counter() - task_started, attempts=0, used_cache=False,
-                            error=f'Reference dependency raised {type(exc).__name__}')
-            _references(refs, identifier)
-            state['references'] = deepcopy(refs)
-            state['elapsed_seconds'] = time.perf_counter() - paper_started
+                except (ValueError, NotImplementedError):
+                    raise
+                except Exception as exc:
+                    refs = dict(arxiv_id=identifier, metadata_source=METADATA_SOURCE, status='failed', references={}, all_references=[], total_references=None, kept_references=0,
+                                missing_submission_dates=0, incomplete_references=0, incomplete_non_arxiv_references=0, pagination_complete=False,
+                                retrieved_at=_utc(), elapsed_seconds=time.perf_counter() - task_started, attempts=0, used_cache=False,
+                                error=f'Reference dependency raised {type(exc).__name__}')
+                _references(refs, identifier)
+                state['references'] = deepcopy(refs)
+                state['elapsed_seconds'] = time.perf_counter() - paper_started
+                save_manifest(manifest, path)
+                settled_count += 1
+                if date_resolver and settled_count % getattr(checkpoint, 'every', 40) == 0:
+                    date_resolver.flush()
+                if checkpoint is not None:
+                    checkpoint.paper_done(manifest, identifier, samples=samples, errors=errors,
+                                          elapsed_seconds=time.perf_counter() - started)
+            else:
+                future = s2_futures.pop(identifier, None)
+                if future is None:
+                    fetched = _refs_mod._fetch_s2_paginated(identifier, policy=policy, telemetry_cb=request_log)
+                    _commit_s2_result(identifier, state, directory, paper_started, task_started_mono, fetched)
+                else:
+                    if not future.done() and not deferred_refs:
+                        wait_start = time.perf_counter()
+                        wait([future], timeout=references_wait)
+                        ref_wait_seconds = time.perf_counter() - wait_start
+                    if future.done():
+                        _commit_s2_result(identifier, state, directory, paper_started, task_started_mono, future.result())
+                    else:
+                        deferred_refs[identifier] = (future, state, directory, paper_started, task_started_mono)
+            append_jsonl(timings_path, {
+                "arxiv_id": identifier,
+                "started_at": paper_started_iso,
+                "discovery_seconds": round(discovery['elapsed_seconds'], 3) if paper_position == 0 else 0.0,
+                "references_wait_seconds": round(ref_wait_seconds, 3),
+                "seconds": round(time.perf_counter() - paper_started, 3),
+            })
+
+        if stopped:
+            s2_stop_event.set()
+            _settle_references(0.0)
+        else:
+            if _settle_references(references_patience, check_stop_range=True):
+                stopped, stop_reason = True, 'stop_range'
+                s2_stop_event.set()
+
+        for def_id, (fut, def_state, def_dir, def_paper_started, def_task_started) in list(deferred_refs.items()):
+            del deferred_refs[def_id]
+            if fut.done():
+                _commit_s2_result(def_id, def_state, def_dir, def_paper_started, def_task_started, fut.result())
+            elif checkpoint is not None:
+                checkpoint.paper_done(manifest, def_id, samples=samples, errors=errors,
+                                      elapsed_seconds=time.perf_counter() - started)
+
+        unvisited_added = False
+        for record in discovered_papers:
+            identifier = record['arxiv_id']
+            if identifier not in manifest['papers']:
+                directory = paper_directory(identifier, root)
+                manifest['papers'][identifier] = dict(
+                    record=deepcopy(record),
+                    metadata_path=(directory / 'metadata.json').relative_to(root).as_posix(),
+                    downloads={str(v): None for v in record['versions']},
+                    references=None,
+                    elapsed_seconds=None,
+                )
+                unvisited_added = True
+        if unvisited_added:
             save_manifest(manifest, path)
-            if date_resolver and paper_position % getattr(checkpoint, 'every', 40) == 0:
-                date_resolver.flush()
-            if checkpoint is not None:
-                checkpoint.paper_done(manifest,identifier,samples=samples,errors=errors,
-                                      elapsed_seconds=time.perf_counter()-started)
+
         if date_resolver:
             date_resolver.flush()
         summary = summarize_corpus(manifest)
-        complete = (discovery['status'] == 'success' and discovery['scope_complete'] and not discovery['issues']
+        complete = (not stopped and discovery['status'] == 'success' and discovery['scope_complete'] and not discovery['issues']
                     and not any(summary[k] for k in ('versions_failed', 'versions_pending', 'reference_jobs_partial',
                                                      'reference_jobs_failed', 'reference_jobs_not_found', 'reference_jobs_pending')))
         progressed = summary['versions_success'] + summary['versions_no_tex'] + summary['reference_jobs_success']
         operational_failure = summary['versions_failed'] + summary['reference_jobs_failed']
-        status = 'success' if complete else ('failed' if not progressed and (operational_failure or discovery['status'] == 'failed') else 'partial')
+        status = 'success' if complete else ('failed' if not progressed and (operational_failure or discovery['status'] == 'failed' or stop_reason == 'disk_space') else 'partial')
         cache_results = [d for s in manifest['papers'].values() for d in [*s['downloads'].values(), s['references']] if d]
         cache_mode = 'mixed' if any(d['used_cache'] for d in cache_results) and any(not d['used_cache'] for d in cache_results) else ('resume' if had_manifest or any(d['used_cache'] for d in cache_results) else 'cold')
         if date_preparation.get('reused_index') or (date_resolver and date_resolver.counts['persistent_hits']):
@@ -520,16 +823,24 @@ def run_pipeline(
                                         environment=f'{platform.system()} {platform.machine()}; Python {platform.python_version()}; ' + ('Colab' if 'COLAB_RELEASE_TAG' in os.environ or 'google.colab' in sys.modules else 'local development'),
                                         cpu_only=cpu_only, cache_mode=cache_mode, sampling_interval_seconds=interval)
         output = dict(status=status, run_id=manifest['run_id'], manifest_path='manifest.json', metrics_path='metrics/run_summary.json',
-                      summary=summary, benchmark=benchmark, metadata_stats=metadata_client.stats())
+                      summary=summary, benchmark=benchmark, metadata_stats=metadata_client.stats(),
+                      stopped=stopped, stop_reason=stop_reason)
         _atomic_json(root / 'metrics' / 'run_summary.json', output)
         _atomic_json(root / 'metrics' / 'reference_date_stats.json', dict(date_preparation,
                      lookups=date_resolver.counts if date_resolver else {},
                      discovery_source=METADATA_SOURCE, preparation_included_in_benchmark=True))
     finally:
         try:
+            s2_stop_event.set()
+            if s2_queue is not None:
+                s2_queue.put(None)
+            if s2_thread is not None:
+                s2_thread.join(timeout=2.0)
             if checkpoint is not None:
                 checkpoint.close()  # Flush last group and measure upload wait/RSS.
         finally:
+            request_log.close()
+            event_log.close()
             if date_resolver is not None:
                 date_resolver.close()
             stop.set()

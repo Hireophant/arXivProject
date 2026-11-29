@@ -27,6 +27,15 @@ import xml.etree.ElementTree as ET
 import requests
 
 from . import DateLookupResult, DiscoveryResult, HttpPolicy, PaperRecord, Scope
+from .download import (
+    RETRY_AFTER_MAX,
+    RETRY_STATUSES,
+    _emit_telemetry,
+    _header,
+    _parse_retry_after,
+    _status_backoff_delay,
+    _transport_backoff_delay,
+)
 
 OAI_ENDPOINT = 'https://oaipmh.arxiv.org/oai'
 METADATA_PREFIX = 'arXivRaw'
@@ -215,7 +224,7 @@ def _atomic_bytes(path: Path, value: bytes) -> None:
 
 class OaiClient:
     """One sequential client shared by discovery and reference-date lookup."""
-    def __init__(self, *, policy: HttpPolicy, cache_dir: Path | None = None, use_cache: bool = True):
+    def __init__(self, *, policy: HttpPolicy, cache_dir: Path | None = None, use_cache: bool = True, telemetry_cb=None):
         for key in ('timeout_seconds', 'arxiv_delay_seconds', 'backoff_cap_seconds'):
             if type(policy[key]) not in (int, float) or not math.isfinite(policy[key]) or policy[key] < 0:
                 raise ValueError('Invalid OAI HTTP policy.')
@@ -225,6 +234,7 @@ class OaiClient:
         self.policy = dict(policy)
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self.use_cache = use_cache
+        self.telemetry_cb = telemetry_cb
         self._records = {}
         self._retrieved = {}
         self._stats = dict(metadata_source=METADATA_SOURCE, network_requests=0, disk_cache_hits=0, memory_cache_hits=0)
@@ -288,32 +298,51 @@ class OaiClient:
         for attempt in range(1, policy['max_attempts'] + 1):
             time.sleep(delay)
             self._stats['network_requests'] += 1
-            cooldown = None
+            server_wait = None
+            status_code = None
+            exc_name = None
+            req_started = time.monotonic()
             try:
                 with requests.get(OAI_ENDPOINT, params=params, timeout=policy['timeout_seconds'],
                                   headers={'User-Agent': policy['user_agent']}, allow_redirects=False) as response:
-                    if response.status_code == 200:
+                    status_code = response.status_code
+                    body_bytes = getattr(response, 'content', b'') or b''
+                    _emit_telemetry(self.telemetry_cb, {
+                        'service': 'arxiv', 'event': 'request', 'endpoint': 'oai',
+                        'method': 'GET', 'range': False, 'paced': round(delay, 3),
+                        'status': status_code, 'bytes': len(body_bytes),
+                        'seconds': round(time.monotonic() - req_started, 3),
+                    })
+                    if status_code == 200:
                         return response.content
-                    if response.status_code not in {408, 429, 500, 502, 503, 504}:
-                        raise RuntimeError(f'OAI endpoint HTTP {response.status_code}; paper absence is unverified.')
-                    error = f'OAI endpoint HTTP {response.status_code} after {attempt} attempts.'
-                    cooldown = response.headers.get('Retry-After')
+                    if status_code not in RETRY_STATUSES:
+                        raise RuntimeError(f'OAI endpoint HTTP {status_code}; paper absence is unverified.')
+                    server_wait = _parse_retry_after(_header(getattr(response, 'headers', None), 'retry-after'))
+                    if server_wait is not None and server_wait > RETRY_AFTER_MAX:
+                        raise RuntimeError(f'OAI endpoint HTTP {status_code} (Retry-After > {RETRY_AFTER_MAX:.0f}s).')
+                    error = f'OAI endpoint HTTP {status_code} after {attempt} attempts.'
             except requests.RequestException as exc:
-                error = f'OAI transport failed ({type(exc).__name__}) after {attempt} attempts.'
+                exc_name = type(exc).__name__
+                _emit_telemetry(self.telemetry_cb, {
+                    'service': 'arxiv', 'event': 'request', 'endpoint': 'oai',
+                    'method': 'GET', 'range': False, 'paced': round(delay, 3),
+                    'status': None, 'bytes': 0,
+                    'seconds': round(time.monotonic() - req_started, 3),
+                    'error': exc_name,
+                })
+                error = f'OAI transport failed ({exc_name}) after {attempt} attempts.'
             if attempt == policy['max_attempts']:
                 raise RuntimeError(error)
-            wait = min(2.0 ** min(attempt - 1, 30), policy['backoff_cap_seconds'])
-            if cooldown:
-                try:
-                    server_wait = float(cooldown)
-                except ValueError:
-                    try:
-                        timestamp = parsedate_to_datetime(cooldown)
-                        server_wait = (timestamp - datetime.now(timezone.utc)).total_seconds()
-                    except (ValueError, TypeError, OverflowError):
-                        server_wait = 0.0
-                if math.isfinite(server_wait):
-                    wait = max(wait, server_wait)
+            wait = (
+                _status_backoff_delay(server_wait, attempt, policy)
+                if status_code is not None
+                else _transport_backoff_delay(attempt, policy)
+            )
+            _emit_telemetry(self.telemetry_cb, {
+                'service': 'arxiv', 'event': 'backoff',
+                'status': status_code, 'error': exc_name,
+                'delay': round(wait, 3),
+            })
             time.sleep(max(0.0, wait))
         raise RuntimeError('OAI request failed.')
 

@@ -8,13 +8,43 @@ documented in docs/milestone1/KE_HOACH_MILESTONE_1.md.
 import csv
 import json
 import os
+import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 from statistics import mean
 
 from . import BenchmarkResult, CorpusSummary, Manifest, ResourceSample
 from .failures import failure_rows
+
+
+def append_jsonl(path: str | Path, record: dict) -> None:
+    """Append one JSON line to a JSONL log file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
+
+
+class JsonlLog:
+    """Thread-safe JSONL writer with UTC ISO millisecond 'at' timestamp and close() fence."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def __call__(self, record: dict) -> None:
+        line = {"at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), **record}
+        with self._lock:
+            if self._closed:
+                return
+            append_jsonl(self.path, line)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
 
 
 def _disk_bytes(root: Path) -> int:
