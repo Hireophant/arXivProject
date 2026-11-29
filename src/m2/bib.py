@@ -124,13 +124,19 @@ def _clean_field(value: str | None) -> str | None:
 # ---------------------------------------------------------------------------
 
 _DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;{}\\\"<>]+", re.IGNORECASE)
-_ARXIV_NEW_RE = re.compile(
-    r"(?:arxiv(?:\.org/(?:abs|pdf)/|\s*(?:preprint)?\s*(?:e-print)?\s*:?\s*(?:arxiv\s*:)?\s*)|abs/)"
-    r"(\d{4}\.\d{4,5})(?:v\d+)?",
+_ARXIV_PREFIX = (
+    r"(?:https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
+    r"|(?<![\w./-])(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
+    r"|(?:(?<![\w./-])(?:https?://)?(?:www\.|dx\.)?doi\.org/|(?<![\w/.-]))10\.48550/arxiv\."
+    r"|(?<![\w./-])arxiv(?:\s*(?:preprint|e-print))?\s*[.:]?\s*(?:arxiv\s*:\s*)?)"
+)
+_ARXIV_TAIL = r"(?:v[1-9]\d*)?(?:\.pdf(?![\w/.-]))?(?![\w/-]|\.\w)"
+_ARXIV_NEW_RE = re.compile(_ARXIV_PREFIX + r"(\d{4}\.\d{4,5})" + _ARXIV_TAIL, re.IGNORECASE)
+_ARXIV_OLD_RE = re.compile(
+    _ARXIV_PREFIX + r"([a-z\-]+(?:\.[A-Z]{2})?/\d{7})" + _ARXIV_TAIL,
     re.IGNORECASE,
 )
-_ARXIV_OLD_RE = re.compile(r"arxiv(?:\.org/abs/|\s*:\s*)([a-z\-]+(?:\.[A-Z]{2})?/\d{7})", re.IGNORECASE)
-_ARXIV_BARE_RE = re.compile(r"^(?:\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?$", re.IGNORECASE)
+_ARXIV_BARE_RE = re.compile(r"^(?:\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(?:v[1-9]\d*)?$", re.IGNORECASE)
 _URL_RE = re.compile(r"\\url\s*\{([^{}]+)\}|\\href\s*\{([^{}]+)\}|(https?://[^\s{}\\]+)")
 _YEAR_RE = re.compile(r"(?<![\d./-])((?:19|20)\d{2})(?![\d/])")
 
