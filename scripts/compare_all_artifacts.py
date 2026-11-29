@@ -1,11 +1,23 @@
+import argparse
 import os
 import sys
 import json
 import hashlib
 from pathlib import Path
+import tempfile
 
-BASE_DIR = Path("/private/tmp/true_bench_base_1")
-NEW_DIR = Path("/private/tmp/m2_full_corpus_schema20")
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Compare M2 artifacts between two output directories.")
+    tmp_root = Path(tempfile.gettempdir())
+    parser.add_argument("--base-dir", type=Path, default=tmp_root / "true_bench_base_1", help="Baseline output directory")
+    parser.add_argument("--new-dir", type=Path, default=tmp_root / "m2_full_corpus_schema20", help="New output directory")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path.cwd() / "output" / "artifact_diff_summary.json",
+        help="Output JSON summary path",
+    )
+    return parser.parse_args(argv)
 
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
@@ -14,9 +26,12 @@ def sha256_file(p: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
-def main():
-    base_papers = sorted([p.name for p in BASE_DIR.iterdir() if p.is_dir() and (p / "stats.json").is_file()])
-    new_papers = sorted([p.name for p in NEW_DIR.iterdir() if p.is_dir() and (p / "stats.json").is_file()])
+def main(argv=None):
+    args = parse_args(argv)
+    base_dir = args.base_dir
+    new_dir = args.new_dir
+    base_papers = sorted([p.name for p in base_dir.iterdir() if p.is_dir() and (p / "stats.json").is_file()])
+    new_papers = sorted([p.name for p in new_dir.iterdir() if p.is_dir() and (p / "stats.json").is_file()])
 
     assert base_papers == new_papers, f"Mismatch in publications: len(base)={len(base_papers)}, len(new)={len(new_papers)}"
     print(f"Comparing {len(base_papers)} publications across base and new...")
@@ -28,8 +43,8 @@ def main():
     gate_changes = []
 
     for pid in base_papers:
-        b_pdir = BASE_DIR / pid
-        n_pdir = NEW_DIR / pid
+        b_pdir = base_dir / pid
+        n_pdir = new_dir / pid
 
         # Compare stats / gate
         b_st = json.loads((b_pdir / "stats.json").read_text(encoding="utf-8"))
@@ -85,7 +100,7 @@ def main():
         "gate_changes": gate_changes
     }
 
-    out_file = Path("/Users/danhtruongnguyenthanh/Documents/arXivProject/output/artifact_diff_summary.json")
+    out_file = args.output
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Artifact Comparison Complete:")
