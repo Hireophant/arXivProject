@@ -125,9 +125,10 @@ def _clean_field(value: str | None) -> str | None:
 
 _DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;{}\\\"<>]+", re.IGNORECASE)
 _ARXIV_PREFIX = (
-    r"(?:https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
-    r"|(?<![\w./-])(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
+    r"(?:https?://(?:www\.|export\.)?arxiv\.\s*org/(?:abs|pdf)/"
+    r"|(?<![\w./-])(?:www\.|export\.)?arxiv\.\s*org/(?:abs|pdf)/"
     r"|(?:(?<![\w./-])(?:https?://)?(?:www\.|dx\.)?doi\.org/|(?<![\w/.-]))10\.48550/arxiv\."
+    r"|(?<![\w./-])abs/"
     r"|(?<![\w./-])arxiv(?:\s*(?:preprint|e-print))?\s*[.:]?\s*(?:arxiv\s*:\s*)?)"
 )
 _ARXIV_TAIL = r"(?:v[1-9]\d*)?(?:\.pdf(?![\w/.-]))?(?![\w/-]|\.\w)"

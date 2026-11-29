@@ -17,6 +17,10 @@ def test_normalize_arxiv_period_and_preprint_forms():
     assert normalize_arxiv("http://export.arxiv.org/pdf/2512.12231v2.pdf") == "2512.12231"
     assert normalize_arxiv("https://doi.org/10.48550/arXiv.2512.12231") == "2512.12231"
     assert normalize_arxiv("10.48550/arXiv.2512.12231") == "2512.12231"
+    # DBLP CoRR format: volume = {abs/2310.00749} and wrapped URL: arxiv. org/abs/
+    assert normalize_arxiv("abs/2310.00749") == "2310.00749"
+    assert normalize_arxiv("CoRR abs/2310.00749") == "2310.00749"
+    assert normalize_arxiv("URL https://arxiv. org/abs/2312.02120") == "2312.02120"
 
 
 def test_normalize_arxiv_rejects_non_arxiv_hosts_and_truncated_tokens():
