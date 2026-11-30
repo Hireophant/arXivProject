@@ -15,7 +15,7 @@ Phụ trách nội dung giúp người xem hiểu một mục BibTeX trở thàn
 
 ## 3. Chuẩn bị điểm nổi bật của poster
 
-- [ ] Lập bảng với các cột **nguồn nhãn, số bài, số mục BibTeX có nhãn**. Số tham chiếu từ bản bàn giao chạy thử là **20 bài / 400 mục gán tay**, **1.998 bài / 90.000 mục tự động**, tổng **2.018 bài / 90.400 mục**. Đối chiếu 20 mục trở lên mỗi bài manual, 400 mục toàn nhóm và coverage mọi mục của từng bài automatic. Với inventory 20.000 bài và 20 bài manual, ngưỡng 10% là 1.998 bài.
+- [ ] Dùng số liệu gói READY. Manual có **20 bài / 1.299 mục**, gồm **858 MATCH và 441 NO_MATCH**. Cả 20 bài đạt ít nhất 20 cặp đúng, thấp nhất 26. Auto có **1.998 bài / 90.000 mục**. Tổng **2.018 bài / 91.299 mục**. [Tổng hợp nhãn](../../output/m3_submission_rebuild_20261130/submission/labels/summary.json)
 - [ ] Xác nhận bản nhãn được phép dùng cho số liệu cuối. Manifest automatic v3 lưu trong repo ghi `pending_count = 0` và `REVIEW_REQUIRED`. Ghi rõ tình trạng review và phạm vi đã kiểm nếu vẫn dùng số từ bản này. Chỉ mô tả các nhãn đã được kiểm chéo trong phạm vi có bằng chứng.
 - [ ] Chọn **một ca MATCH đã xác minh**, ưu tiên ca có bằng chứng dễ đọc. Viết nội dung theo thứ tự **mục BibTeX gốc → dấu hiệu nhận diện → arXiv ID đúng**. Kèm ID bài trích dẫn, citation key, nguồn nhãn, trường đối chiếu và vị trí của dòng nhãn trong bản đã chốt. Trao đổi trực tiếp với Nguyên nếu hai phần dùng chung ví dụ.
 - [ ] Chuẩn bị một ca `NO_MATCH` đã xác minh để minh họa định dạng nhãn. Giải thích ngắn vì sao ứng viên trong bài không khớp. Nếu chọn đưa thống kê audit lên poster, ghi số mẫu và cách chọn mẫu.

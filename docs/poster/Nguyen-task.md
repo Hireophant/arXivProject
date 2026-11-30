@@ -1,5 +1,7 @@
 # Nguyên — Bảy đặc trưng và phân tích minh họa
 
+Dùng [kết quả gói READY](Khang-task.md#kết-quả-chính-trên-test) khi liên hệ feature với điểm test. Cả 7 feature được giữ và model hòa baseline. Các lượt ablation là bằng chứng thử nghiệm riêng.
+
 Tự viết và kiểm phần giải thích nhóm tính tín hiệu gì từ một cặp trích dẫn–ứng viên và vì sao từng tín hiệu có ích. Đề yêu cầu giải thích **từng feature**, kèm phân tích dữ liệu minh họa.
 
 ## 1. Viết đoạn giới thiệu đầu vào

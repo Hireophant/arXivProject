@@ -1,5 +1,7 @@
 # Danh — Nội dung tổng quan và đối chiếu đề
 
+Poster tập trung vào chất lượng xếp hạng M3. Sơ đồ chỉ dùng M1 và M2 để giải thích đầu vào. Dùng [bảng điểm test gói READY](Khang-task.md#kết-quả-chính-trên-test) cho kết quả chung.
+
 Phụ trách phần mở đầu, sơ đồ pipeline và thông tin sản phẩm. Mỗi người tự viết và kiểm phần mình trước buổi thiết kế. Đến buổi đó, cả nhóm đưa trực tiếp từng phần đã chuẩn bị vào poster chung.
 
 ## 1. Viết mở đầu và mô tả pipeline
