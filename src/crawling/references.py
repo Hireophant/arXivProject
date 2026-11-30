@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -23,8 +24,12 @@ from typing import Any
 import requests
 
 from . import CrawledReference, DateLookup, HttpPolicy, ReferenceResult
-from .discover import METADATA_PREFIX, METADATA_SOURCE, OAI_ENDPOINT
+from .discover import METADATA_PREFIX, METADATA_SOURCE, OAI_ENDPOINT, _base_id
 from .dates import HYBRID_SOURCE, validate_evidence, _digest
+
+_LOG = logging.getLogger(__name__)
+_DOI_ARXIV_RE = re.compile(r"10\.48550/arxiv\.(.+)", re.IGNORECASE)
+_VERSION_SUFFIX_RE = re.compile(r"v([1-9]\d*|0\d*)$")
 
 _API = "https://api.semanticscholar.org/graph/v1/paper"
 # This /references endpoint accepts flat fields. citedPaper is a response
@@ -115,6 +120,89 @@ def _atomic_json(path: Path, value: Any) -> bytes:
     return content
 
 
+def _validate_arxiv_id(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return None
+    version_match = _VERSION_SUFFIX_RE.search(stripped)
+    if version_match and version_match.group(1).startswith("0"):
+        return None
+    try:
+        return _base_id(stripped)
+    except ValueError:
+        return None
+
+
+def _arxiv_id_from_doi(doi: Any) -> str | None:
+    if not isinstance(doi, str):
+        return None
+    match = _DOI_ARXIV_RE.fullmatch(doi.strip())
+    if not match:
+        return None
+    return _validate_arxiv_id(match.group(1))
+
+
+def _resolve_reference_id(
+    external_ids: dict[str, Any], *, paper_arxiv_id: str,
+) -> tuple[str | None, str | None, dict[str, str] | None]:
+    raw_arxiv = external_ids.get("ArXiv")
+    raw_doi = external_ids.get("DOI")
+    arxiv_id = _validate_arxiv_id(raw_arxiv)
+    doi_id = _arxiv_id_from_doi(raw_doi)
+    doi_text = raw_doi.strip() if isinstance(raw_doi, str) else ""
+
+    if arxiv_id is not None:
+        conflict = None
+        if doi_id is not None and doi_id != arxiv_id:
+            conflict = {"arxiv_id": arxiv_id, "doi_arxiv_id": doi_id, "doi": doi_text}
+            _LOG.warning(
+                "Paper %s: keeping externalIds.ArXiv=%s over conflicting DOI=%s (%s)",
+                paper_arxiv_id, arxiv_id, doi_text, doi_id,
+            )
+        return arxiv_id, "arxiv", conflict
+
+    raw_arxiv_text = raw_arxiv.strip() if isinstance(raw_arxiv, str) else ""
+    if raw_arxiv_text:
+        _LOG.warning(
+            "Paper %s: ignoring invalid externalIds.ArXiv=%r",
+            paper_arxiv_id, raw_arxiv_text,
+        )
+    if doi_id is not None:
+        conflict = None
+        if raw_arxiv_text:
+            conflict = {"raw_arxiv": raw_arxiv_text, "doi_arxiv_id": doi_id, "doi": doi_text}
+        _LOG.info(
+            "Paper %s: recovered arXiv ID %s from DOI %s",
+            paper_arxiv_id, doi_id, doi_text,
+        )
+        return doi_id, "doi_fallback", conflict
+
+    return None, None, None
+
+
+def _has_unapplied_doi_recovery(all_references: list[dict[str, Any]], result: dict[str, Any]) -> bool:
+    for row in all_references:
+        if not isinstance(row, dict):
+            continue
+        ext = row.get("external_ids")
+        if not isinstance(ext, dict):
+            continue
+        doi_id = _arxiv_id_from_doi(ext.get("DOI"))
+        if doi_id is None:
+            continue
+        if row.get("arxiv_id") is None:
+            return True
+        if "id_conflicts" not in result:
+            arx_id = _validate_arxiv_id(ext.get("ArXiv"))
+            if arx_id is not None and arx_id != doi_id:
+                return True
+        if "id_sources" not in result and _validate_arxiv_id(ext.get("ArXiv")) is None:
+            return True
+    return False
+
+
 def _cached_result(arxiv_id: str, paper_dir: Path, *, require_fresh=True) -> ReferenceResult | None:
     data_path = paper_dir / "references.json"
     all_path = paper_dir / "references_all.json"
@@ -173,6 +261,8 @@ def _cached_result(arxiv_id: str, paper_dir: Path, *, require_fresh=True) -> Ref
                 for item in references.values()
             )
         ):
+            return None
+        if require_fresh and _has_unapplied_doi_recovery(all_references, result):
             return None
         # Use the same typed/invariant checks as the manifest boundary.
         from .pipeline import _references
@@ -253,34 +343,108 @@ def collect_references(
             break
         offset = next_offset
 
+    return _finalize_references(
+        arxiv_id,
+        paper_dir,
+        [_entry_from_s2(row) for row in pages],
+        date_lookup,
+        retrieved_at=retrieved_at,
+        started=started,
+        attempts=attempts,
+        pagination_complete=pagination_complete,
+        error=error,
+        not_found=not_found,
+    )
+
+def _entry_from_s2(row: dict[str, Any]) -> dict[str, Any]:
+    cited = row.get("citedPaper")
+    cited = cited if isinstance(cited, dict) else {}
+    ext = cited.get("externalIds")
+    ext = ext if isinstance(ext, dict) else {}
+    authors = cited.get("authors") or []
+    clean_authors = [
+        a["name"].strip()
+        for a in authors
+        if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip()
+    ]
+    return {
+        "title": cited.get("title") if isinstance(cited.get("title"), str) else None,
+        "authors": clean_authors,
+        "semantic_scholar_id": cited.get("paperId") if isinstance(cited.get("paperId"), str) else None,
+        "publication_date": cited.get("publicationDate") if isinstance(cited.get("publicationDate"), str) else None,
+        "year": cited.get("year") if type(cited.get("year")) is int and cited["year"] >= 0 else None,
+        "venue": cited.get("venue") if isinstance(cited.get("venue"), str) else None,
+        "external_ids": {k: v for k, v in ext.items() if isinstance(k, str) and (v is None or type(v) in (str, int))},
+    }
+
+
+def _entry_from_saved(row: dict[str, Any]) -> dict[str, Any]:
+    ext = row.get("external_ids")
+    ext = ext if isinstance(ext, dict) else {}
+    authors = row.get("authors") or []
+    clean_authors = [a.strip() for a in authors if isinstance(a, str) and a.strip()]
+    return {
+        "title": row.get("title") if isinstance(row.get("title"), str) else None,
+        "authors": clean_authors,
+        "semantic_scholar_id": row.get("semantic_scholar_id") if isinstance(row.get("semantic_scholar_id"), str) else None,
+        "publication_date": row.get("publication_date") if isinstance(row.get("publication_date"), str) else None,
+        "year": row.get("year") if type(row.get("year")) is int and row["year"] >= 0 else None,
+        "venue": row.get("venue") if isinstance(row.get("venue"), str) else None,
+        "external_ids": {k: v for k, v in ext.items() if isinstance(k, str) and (v is None or type(v) in (str, int))},
+    }
+
+
+def _finalize_references(
+    arxiv_id: str,
+    paper_dir: Path,
+    entries: list[dict[str, Any]],
+    date_lookup: DateLookup,
+    *,
+    retrieved_at: str,
+    started: float,
+    attempts: int,
+    pagination_complete: bool,
+    error: str | None = None,
+    not_found: bool = False,
+    metadata_source_default: str = METADATA_SOURCE,
+    write_reference_result: bool = False,
+) -> ReferenceResult:
     raw_refs: dict[str, dict[str, Any]] = {}
     all_references: list[CrawledReference] = []
     conflicts = False
     requested_ids: dict[str, str] = {}
-    for row in pages:
-        cited = row.get("citedPaper")
-        cited = cited if isinstance(cited, dict) else {}
-        ext = cited.get("externalIds")
-        ext = ext if isinstance(ext, dict) else {}
-        cited_id = ext.get("ArXiv")
-        cited_id = re.sub(r"v\d+$", "", cited_id.strip()) if isinstance(cited_id, str) and cited_id.strip() else None
-        authors = cited.get("authors") or []
-        authors = [a["name"].strip() for a in authors if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip()]
+    id_sources: dict[str, str] = {}
+    id_conflicts: list[dict[str, str]] = []
+    seen_conflicts: set[tuple[str, ...]] = set()
+
+    for entry in entries:
+        ext = entry["external_ids"]
+        cited_id, id_source, conflict = _resolve_reference_id(ext, paper_arxiv_id=arxiv_id)
+        if conflict is not None:
+            sig = tuple(sorted(conflict.items()))
+            if sig not in seen_conflicts:
+                seen_conflicts.add(sig)
+                id_conflicts.append(conflict)
         item = {
-            "title": cited.get("title") if isinstance(cited.get("title"), str) else None,
-            "authors": authors,
-            "semantic_scholar_id": cited.get("paperId") if isinstance(cited.get("paperId"), str) else None,
-            "publication_date": cited.get("publicationDate") if isinstance(cited.get("publicationDate"), str) else None,
+            "title": entry["title"],
+            "authors": list(entry["authors"]),
+            "semantic_scholar_id": entry["semantic_scholar_id"],
+            "publication_date": entry["publication_date"],
         }
         all_references.append(dict(
-            item, arxiv_id=cited_id, submission_date=None,
-            year=cited.get("year") if type(cited.get("year")) is int and cited["year"] >= 0 else None,
-            venue=cited.get("venue") if isinstance(cited.get("venue"), str) else None,
-            external_ids={k: v for k, v in ext.items() if isinstance(k, str) and (v is None or type(v) in (str, int))},
+            item,
+            arxiv_id=cited_id,
+            submission_date=None,
+            year=entry["year"],
+            venue=entry["venue"],
+            external_ids=dict(ext),
         ))
         if cited_id is None:
             continue
         requested_ids[cited_id] = cited_id
+        assert id_source is not None
+        if cited_id not in id_sources or id_source == "arxiv":
+            id_sources[cited_id] = id_source
         key = _arxiv_key(cited_id)
         previous = raw_refs.get(key)
         if previous is None:
@@ -295,7 +459,7 @@ def collect_references(
 
     dates: dict[str, str | None] = {}
     date_errors: dict[str, str] = {}
-    date_source = METADATA_SOURCE
+    date_source = metadata_source_default
     date_evidence = {}
     if requested_ids:
         try:
@@ -346,7 +510,7 @@ def collect_references(
         for item in all_references
     )
 
-    if not pages and error:
+    if not entries and error:
         status = "not_found" if not_found else "failed"
     elif not pagination_complete or error or incomplete or conflicts or date_errors:
         status = "partial"
@@ -354,7 +518,7 @@ def collect_references(
         status = "success"
 
     partial_reasons = []
-    if not pagination_complete and pages:
+    if not pagination_complete and entries:
         partial_reasons.append("references pagination is incomplete")
     if incomplete:
         partial_reasons.append(f"{incomplete} references have missing required metadata")
@@ -370,7 +534,7 @@ def collect_references(
         "status": status,
         "references": references,
         "all_references": all_references,
-        "total_references": len(pages) if pagination_complete else None,
+        "total_references": len(entries) if pagination_complete else None,
         "kept_references": len(references),
         "missing_submission_dates": missing_dates,
         "incomplete_references": incomplete,
@@ -381,12 +545,16 @@ def collect_references(
         "attempts": attempts,
         "used_cache": False,
         "error": error or ("; ".join(partial_reasons) if partial_reasons else None),
+        "id_sources": id_sources,
+        "id_conflicts": id_conflicts,
     }
 
     # Only a complete success can replace prior data and become a cache entry.
     if status == "success":
         data_bytes = _atomic_json(paper_dir / "references.json", references)
         all_bytes = _atomic_json(paper_dir / "references_all.json", all_references)
+        if write_reference_result:
+            _atomic_json(paper_dir / "reference_result.json", result)
         receipt = {
             "schema_version": "3.0",
             "metadata_source": date_source,
@@ -407,5 +575,63 @@ def collect_references(
         suffix = ".partial" if has_complete else ""
         _atomic_json(paper_dir / f"references{suffix}.json", references)
         _atomic_json(paper_dir / f"references_all{suffix}.json", all_references)
+        if write_reference_result:
+            _atomic_json(paper_dir / f"reference_result{suffix}.json", result)
 
     return result
+
+
+def rebuild_references_from_saved(
+    arxiv_id: str,
+    paper_dir: Path,
+    date_lookup: DateLookup,
+    *,
+    write_reference_result: bool | None = None,
+) -> ReferenceResult:
+    """Re-apply M1 reference parsing, DOI fallback, dedup, and date validation from saved references_all.json."""
+    if not re.fullmatch(r"(?:\d{4}\.\d{4,5}|[a-zA-Z][a-zA-Z0-9.-]*/\d{7})(?:v\d+)?", arxiv_id):
+        raise ValueError(f"Invalid arXiv ID: {arxiv_id!r}")
+    started = time.monotonic()
+    paper_dir = Path(paper_dir)
+    all_path = paper_dir / "references_all.json"
+    saved_all = json.loads(all_path.read_text(encoding="utf-8"))
+    if not isinstance(saved_all, list):
+        raise ValueError(f"Invalid saved references_all.json in {paper_dir}")
+
+    prior_result: dict[str, Any] = {}
+    ref_res_path = paper_dir / "reference_result.json"
+    receipt_path = paper_dir / ".references_receipt.json"
+    if receipt_path.is_file():
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if isinstance(receipt, dict) and isinstance(receipt.get("result"), dict):
+            prior_result = receipt["result"]
+    elif ref_res_path.is_file():
+        loaded = json.loads(ref_res_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            prior_result = loaded
+
+    retrieved_at = prior_result.get("retrieved_at")
+    if not isinstance(retrieved_at, str) or not retrieved_at:
+        retrieved_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    prior_status = prior_result.get("status")
+    pagination_complete = bool(prior_result.get("pagination_complete", True))
+    not_found = prior_status == "not_found"
+    prior_error = prior_result.get("error") if prior_status in ("not_found", "failed") or not pagination_complete else None
+    source_default = prior_result.get("metadata_source") if prior_result.get("metadata_source") in (METADATA_SOURCE, HYBRID_SOURCE) else METADATA_SOURCE
+    should_write_res = ref_res_path.is_file() if write_reference_result is None else write_reference_result
+
+    entries = [_entry_from_saved(row) for row in saved_all if isinstance(row, dict)]
+    return _finalize_references(
+        arxiv_id,
+        paper_dir,
+        entries,
+        date_lookup,
+        retrieved_at=retrieved_at,
+        started=started,
+        attempts=0,
+        pagination_complete=pagination_complete,
+        error=prior_error,
+        not_found=not_found,
+        metadata_source_default=source_default,
+        write_reference_result=should_write_res,
+    )

@@ -199,6 +199,8 @@ class ReferenceResult(TypedDict):
     attempts: int
     used_cache: bool
     error: str | None
+    id_sources: NotRequired[dict[str, Literal["arxiv", "doi_fallback"]]]
+    id_conflicts: NotRequired[list[dict[str, str]]]
 
 
 class SourceReceipt(TypedDict):
