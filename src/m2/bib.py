@@ -1191,7 +1191,7 @@ def _authors_end_surname_first(text: str) -> int:
 _INITIAL = r"(?:Ch|Th|Sh|Zh|Kh|Ph|Gh|Ts|Yu|Ya|Ye|Yo|Ju|[A-Z])\."
 _PARTICLE = r"(?:[Vv]an|[Vv]on|[Dd]er|[Dd]en|[Dd]e|[Dd]el|[Dd]ella|[Dd]a|[Dd]i|[Dd]u|[Ll]a|[Ll]e|dos|das|ter|zu)"
 _SURNAME = (
-    r"(?:" + _PARTICLE + r"\s+)*(?:[A-Z]|\\['`^\"~=.uvHckrbd]|\{)[^\s,;:]*"
+    r"(?:" + _PARTICLE + r"\s+)*(?:[A-Z]|[^\W\d_a-z]|\\['`^\"~=.uvHckrbd]|\{)[^\s,;:]*"
     r"(?:\s+" + _PARTICLE + r"\s+[A-Z][^\s,;:]*)*"  # "L. Beirão da Veiga"
 )
 _INITIALS_NAME_RE = re.compile(r"(?:" + _INITIAL + r"\s*-?\s*)+" + _SURNAME)
@@ -1199,6 +1199,7 @@ _INITIALS_NAME_RE = re.compile(r"(?:" + _INITIAL + r"\s*-?\s*)+" + _SURNAME)
 # is directly followed by a separator, so a title such as "A Survey of" is not.
 _BARE_INITIAL_NAME_RE = re.compile(r"[A-Z]\s+" + _SURNAME + r"(?=\s*(?:,|;|&|\\&|\band\b))")
 _NAME_SEPARATOR_RE = re.compile(r"\s*(?:,\s*and\s+|,\s*&\s*|\s+and\s+|\\&\s*|&\s*|[,;]\s*)")
+_COMPOUND_SURNAME_TAIL_RE = re.compile(r"(?:[ \t]+[A-Z][^\W\d_]+)+(?=\s*[,;])")
 _ET_AL_RE = re.compile(
     r"\s*,?\s*(?:\\(?:textit|emph)\s*\{\s*et\s+al\.?\s*\}|\{\\(?:em|it)\s+et\s+al\.?\s*\}|et\s+al\.?|and\s+others)"
 )
@@ -1233,7 +1234,14 @@ def _initials_first_authors(body: str) -> tuple[int, int, int | None] | None:
     if match is None or not re.search(r"[a-z]", match.group(0)):
         return None
     end = _name_end(match)
+    used_compound_tail = False
     while True:
+        compound_tail = _COMPOUND_SURNAME_TAIL_RE.match(body, end)
+        if compound_tail and _NAME_SEPARATOR_RE.match(body, end) is None:
+            separator = _NAME_SEPARATOR_RE.match(body, compound_tail.end())
+            if separator and _INITIALS_NAME_RE.match(body, separator.end()):
+                end = compound_tail.end()
+                used_compound_tail = True
         separator = _NAME_SEPARATOR_RE.match(body, end)
         if separator is None:
             break
@@ -1253,6 +1261,8 @@ def _initials_first_authors(body: str) -> tuple[int, int, int | None] | None:
         year = int(lead_year.group(1))
         rest = lead_year.end()
     after = body[rest:].lstrip(" \t\n,.:")
+    if used_compound_tail and not _ITALIC_RE.match(after):
+        return None
     if year is None and not body[end:].lstrip(" \t\n").startswith((",", ".", ":", "\\emph", "\\textit", "{")):
         return None
     return end, len(body) - len(after), year

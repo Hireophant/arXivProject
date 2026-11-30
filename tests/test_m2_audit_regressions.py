@@ -1,10 +1,49 @@
 """Regression tests from M1-M3 audit on master @ 16d4c62."""
 from __future__ import annotations
 
-from src.m2.bib import dedup, normalize_arxiv, parse_bibitems
+from src.m2.bib import _initials_first_authors, dedup, normalize_arxiv, parse_bibitems
 from src.m2.gather import flatten
 from src.matching.cleaning import clean_entry, clean_reference
 from src.matching.features import build_features
+
+
+def test_bibitem_preserves_compound_and_accented_surnames():
+    tex = r"""
+    \begin{thebibliography}{9}
+    \bibitem{CaNeGui09} A.H. Castro Neto, F. Guinea, N.M.R. Peres,
+    K.S. Novoselov, A.K. Geim, \emph{The electronic properties of graphene},
+    Rev. Mod. Phys. \textbf{81}, 109--162 (2009)
+    \bibitem{NZHFB25} S.S. Nair, G. Žlabys, W.-B. He, T. Fogarty and T. Busch,
+    \emph{Quench dynamics in topologically nontrivial quantum many-body systems},
+    Phys. Rev. A \textbf{111}, 033313 (2025)
+    \end{thebibliography}
+    """
+    graphene, quench = parse_bibitems(tex)
+    assert graphene.title == "The electronic properties of graphene"
+    assert graphene.authors == ["A.H. Castro Neto", "F. Guinea", "N.M.R. Peres", "K.S. Novoselov", "A.K. Geim"]
+    assert graphene.journal == "Rev. Mod. Phys"
+    assert quench.title == "Quench dynamics in topologically nontrivial quantum many-body systems"
+    assert quench.authors == ["S.S. Nair", "G. Žlabys", "W.-B. He", "T. Fogarty", "T. Busch"]
+    assert quench.journal == "Phys. Rev. A"
+
+
+def test_bibitem_preserves_accented_lead_surname_and_compound_guard():
+    tex = r"""
+    \begin{thebibliography}{9}
+    \bibitem{Smejkal2022_0} L. Šmejkal, J. Sinova, and T. Jungwirth,
+    Beyond conventional ferromagnetism and antiferromagnetism: a phase with nonrelativistic spin and crystal rotation symmetry,
+    Phys. Rev. X \textbf{12}, 031042 (2022), \url{https://doi.org/10.1103/PhysRevX.12.031042}.
+    \end{thebibliography}
+    """
+    (entry,) = parse_bibitems(tex)
+    assert entry.authors == ["L. Šmejkal", "J. Sinova", "T. Jungwirth"]
+    assert entry.title == (
+        "Beyond conventional ferromagnetism and antiferromagnetism: "
+        "a phase with nonrelativistic spin and crystal rotation symmetry"
+    )
+    assert entry.journal == "Phys. Rev. X"
+    assert entry.year == 2022
+    assert _initials_first_authors("J. Smith Alpha Beta, K. Doe, Plain Title, J. Phys. 10 (2020).") is None
 
 
 def test_normalize_arxiv_period_and_preprint_forms():
