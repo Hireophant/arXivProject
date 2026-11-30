@@ -762,6 +762,87 @@ class M2RecoveryStoreIntegrationTests(unittest.TestCase):
             with self.assertRaises(Exception):
                 process_paper(str(paper), str(out), recovery_manifest=str(m_path))
 
+    def test_v2_without_recovery_bbl_does_not_alias_v1_bbl_dedup_rename(self) -> None:
+        """2606.16395/v2 regression: v1.bbl dedup rename does not fabricate a v2 alias without v2 recovery."""
+        import io, tarfile, hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            out = root / "out"
+            bundle = root / "bundle"
+            aid = "2606.16395"
+            paper = raw / "2606-16395"
+            v1 = paper / "sources" / "v1"
+            v2 = paper / "sources" / "v2"
+            v1.mkdir(parents=True)
+            v2.mkdir(parents=True)
+
+            v1_tex = r"\documentclass{article}\begin{document}See \cite{CBM:2025voh} and \cite{cbmSTS2025}.\end{document}"
+            v2_tex = r"\documentclass{article}\begin{document}See \cite{CBM:2025voh} and \cite{cbmSTS2025} and \cite{Du:2024wjm}.\end{document}"
+            (v1 / "CBM-overview.tex").write_text(v1_tex, encoding="utf-8")
+            (v2 / "CBM-overview.tex").write_text(v2_tex, encoding="utf-8")
+            v1_sha = hashlib.sha256(v1_tex.encode("utf-8")).hexdigest()
+            v2_sha = hashlib.sha256(v2_tex.encode("utf-8")).hexdigest()
+            (paper / "sources" / ".v1.receipt.json").write_text(
+                json.dumps({"arxiv_id": aid, "version": 1, "files_sha256": {"CBM-overview.tex": v1_sha}, "result": {"source_paths": {}}}),
+                encoding="utf-8",
+            )
+            (paper / "sources" / ".v2.receipt.json").write_text(
+                json.dumps({"arxiv_id": aid, "version": 2, "files_sha256": {"CBM-overview.tex": v2_sha}, "result": {"source_paths": {}}}),
+                encoding="utf-8",
+            )
+            (paper / "metadata.json").write_text(
+                json.dumps({"arxiv_id": aid, "versions": [{"version": "v1", "source_status": "ok"}, {"version": "v2", "source_status": "ok"}]}),
+                encoding="utf-8",
+            )
+
+            bbl_content = (
+                "\\begin{thebibliography}{2}\n"
+                "\\bibitem{CBM:2025voh} A. Agarwal et al.: Performance of the prototype Silicon Tracking System of the CBM experiment tested with heavy-ion beams at SIS18. (2026) arXiv:2505.20517\n"
+                "\\bibitem{cbmSTS2025} T.C. Collaboration: Performance of the prototype Silicon Tracking System of the CBM experiment tested with heavy-ion beams at SIS18 (2025). \\url{https://arxiv.org/abs/2505.20517}\n"
+                "\\end{thebibliography}\n"
+            )
+            bundle.mkdir(parents=True)
+            (bundle / "bibliographies").mkdir()
+            (bundle / "archives").mkdir()
+            bbl_bytes = bbl_content.encode("utf-8")
+            (bundle / "bibliographies" / f"{aid}v1.bbl").write_bytes(bbl_bytes)
+            bbl_sha = hashlib.sha256(bbl_bytes).hexdigest()
+
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w") as tf:
+                for name, data in (("CBM-overview.tex", v1_tex.encode("utf-8")), ("CBM-overview.bbl", bbl_bytes)):
+                    info = tarfile.TarInfo(name=name)
+                    info.size = len(data)
+                    tf.addfile(info, io.BytesIO(data))
+            ab = buf.getvalue()
+            (bundle / "archives" / f"{aid}v1.source").write_bytes(ab)
+            fp = hashlib.sha256(
+                json.dumps(dict(status="success", files={"CBM-overview.tex": v1_sha}), ensure_ascii=False, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+            m_path = bundle / "manifest.json"
+            m_path.write_bytes(json.dumps({
+                "kind": "m2-bibliography-recovery-1.0",
+                "entries": {
+                    f"{aid}v1": {
+                        "source_url": f"https://export.arxiv.org/src/{aid}v1",
+                        "source_fingerprint": fp,
+                        "source_hashes": {"CBM-overview.tex": v1_sha},
+                        "archive": f"archives/{aid}v1.source",
+                        "archive_sha256": hashlib.sha256(ab).hexdigest(),
+                        "known_files": ["CBM-overview.bbl", "CBM-overview.tex"],
+                        "artifacts": [{"path": f"bibliographies/{aid}v1.bbl", "member": "CBM-overview.bbl", "sha256": bbl_sha, "role": "bibliography"}],
+                    }
+                },
+            }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+
+            res = process_paper(str(paper), str(out), recovery_manifest=str(m_path))
+            stats = json.loads((out / "2606-16395" / "stats.json").read_text(encoding="utf-8"))
+            self.assertEqual(res["bibtex_entries_after_dedup"], 1)
+            self.assertEqual(stats["version_status"], {"1": "parsed", "2": "partial"})
+            self.assertFalse(stats["export_ready"])
+            self.assertEqual(stats["unresolved_citation_keys"]["v2"], ["Du:2024wjm", "cbmSTS2025"])
+
 
 if __name__ == "__main__":
     unittest.main()

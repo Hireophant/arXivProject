@@ -446,34 +446,21 @@ def _relative(path: Path, base: Path) -> str:
         return path.as_posix()
 
 
-class _Flattener:
-    """Expand includes for one root file inside one version directory."""
+class _IncludeResolver:
+    """Share filesystem lookups across compilation paths in one version."""
 
-    def __init__(
-        self, version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
-    ) -> None:
+    def __init__(self, version_dir: Path, tex_files: list[Path]) -> None:
         self.version_dir = version_dir
-        self.tex_files = tex_files
-        self.cache = cache
-        self.used: list[Path] = []
-        self.missing: list[str] = []
-        self.cyclic: list[str] = []
-        self.include_only: set[str] | None = None
-        self.size = 0
+        self._resolved_version_dir = version_dir.resolve()
         self._by_lower = {_relative(path, version_dir).lower(): path for path in tex_files}
         self._by_name: dict[str, list[Path]] = {}
         for path in tex_files:
             self._by_name.setdefault(path.name.lower(), []).append(path)
-
-    def load(self, path: Path) -> str:
-        if path not in self.cache:
-            raw, encoding = read_tex(path)
-            self.cache[path] = (preprocess(raw), encoding)
-        return self.cache[path][0]
+        self._targets: dict[tuple[str, tuple[str, ...]], Path | None] = {}
 
     def _inside(self, path: Path) -> bool:
         try:
-            path.resolve().relative_to(self.version_dir.resolve())
+            path.resolve().relative_to(self._resolved_version_dir)
         except (OSError, ValueError):
             return False
         return True
@@ -482,6 +469,12 @@ class _Flattener:
         name = name.strip().strip('"').strip()
         if not name:
             return None
+        key = name, tuple(str(base) for base in bases)
+        if key not in self._targets:
+            self._targets[key] = self._resolve(name, bases)
+        return self._targets[key]
+
+    def _resolve(self, name: str, bases: list[Path]) -> Path | None:
         candidates = [name]
         if Path(name).suffix.lower() not in TEX_SUFFIXES:
             candidates.insert(0, name + ".tex")
@@ -494,7 +487,7 @@ class _Flattener:
         # cover archives packed on case-insensitive or flattened file systems.
         for base in bases:
             for candidate in candidates:
-                key = _relative((base / candidate).resolve(), self.version_dir.resolve()).lower()
+                key = _relative((base / candidate).resolve(), self._resolved_version_dir).lower()
                 if key in self._by_lower:
                     return self._by_lower[key]
         for candidate in candidates:
@@ -502,6 +495,26 @@ class _Flattener:
             if len(matches) == 1:
                 return matches[0]
         return None
+
+
+class _Flattener:
+    """Expand includes for one root, keeping its TeX state private."""
+
+    def __init__(self, resolver: _IncludeResolver, cache: dict[Path, tuple[str, str]]) -> None:
+        self.version_dir = resolver.version_dir
+        self.resolve = resolver.resolve
+        self.cache = cache
+        self.used: list[Path] = []
+        self.missing: list[str] = []
+        self.cyclic: list[str] = []
+        self.include_only: set[str] | None = None
+        self.size = 0
+
+    def load(self, path: Path) -> str:
+        if path not in self.cache:
+            raw, encoding = read_tex(path)
+            self.cache[path] = (preprocess(raw), encoding)
+        return self.cache[path][0]
 
     def _resolve_conditional_includes(self, text: str, bases: list[Path]) -> str:
         """Resolve \\IfFileExists{filename}{true_branch}{false_branch} constructs.
@@ -723,26 +736,38 @@ def _is_named_secondary(path: Path, version_dir: Path) -> bool:
 
 
 def _choose_root(
-    version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]]
+    version_dir: Path, tex_files: list[Path], cache: dict[Path, tuple[str, str]],
+    *, resolver: _IncludeResolver | None = None,
+    selected_expansion: list[tuple[str, _Flattener]] | None = None,
 ) -> tuple[Path | None, list[Path], list[str]]:
     if not tex_files:
         return None, [], []
     diagnostics: list[str] = []
-    probe = _Flattener(version_dir, tex_files, cache)
+    resolver = resolver or _IncludeResolver(version_dir, tex_files)
+    probe = _Flattener(resolver, cache)
     reachable: dict[Path, set[Path]] = {}
     expanded: dict[Path, str] = {}
+    root_states: dict[Path, _Flattener] = {}
     for candidate in tex_files:
-        flattener = _Flattener(version_dir, tex_files, cache)
+        flattener = _Flattener(resolver, cache)
         exp = flattener.expand(candidate, (candidate,), candidate.parent, True)
         reachable[candidate] = set(flattener.used) - {candidate}
         expanded[candidate] = exp
+        if selected_expansion is not None:
+            root_states[candidate] = flattener
         if flattener.cyclic:
             for c in flattener.cyclic:
                 diag = f"cyclic_include: {c}"
                 if diag not in diagnostics:
                     diagnostics.append(diag)
 
-    in_degree = {p: sum(1 for o, u in reachable.items() if o != p and p in u) for p in tex_files}
+    included_files = set().union(*reachable.values())
+
+    def finish(root: Path, candidates: list[Path]) -> tuple[Path, list[Path], list[str]]:
+        # Reuse the winning traversal, including its ordered files and diagnostics.
+        if selected_expansion is not None:
+            selected_expansion.append((expanded[root], root_states[root]))
+        return root, candidates, diagnostics
 
     def _rank_candidate(p: Path) -> tuple:
         stem = p.stem
@@ -752,7 +777,7 @@ def _choose_root(
         has_root = bool(_ROOT_RE.search(exp))
         body_len = len(_document_body(exp)) if has_begin else 0
         return (
-            in_degree[p] == 0,
+            p not in included_files,
             has_begin and has_root,
             not _SUBFILES_CLASS_RE.search(exp),
             not _SECONDARY_NAME_RE.search(stem),
@@ -807,7 +832,7 @@ def _choose_root(
         best = max(active, key=_rank_candidate)
         if len(distinct_candidates) > 1:
             diagnostics.append(f"multiple_root_candidates: {', '.join(p.name for p in distinct_candidates)}")
-        return best, independent, diagnostics
+        return finish(best, independent)
 
     # 2. LaTeX declarations present, but no \begin{document} in any compilation path
     has_any_root = any(_ROOT_RE.search(expanded[p]) for p in tex_files)
@@ -819,10 +844,10 @@ def _choose_root(
             if not any(p in reachable[other] for other in cands if other != p)
         ] or cands
         best = max(independent, key=_rank_candidate)
-        return best, independent, diagnostics
+        return finish(best, independent)
 
     # 3. Plain TeX fallback
-    independent = [p for p in tex_files if in_degree[p] == 0] or tex_files
+    independent = [p for p in tex_files if p not in included_files] or tex_files
     best = max(independent, key=lambda p: (
         not _SECONDARY_NAME_RE.search(p.stem),
         bool(_MAIN_NAME_RE.search(p.stem)),
@@ -830,7 +855,7 @@ def _choose_root(
         bool(re.search(r"\\(?:bye|end)\b", expanded[p])),
         len(expanded[p]),
     ))
-    return best, independent, diagnostics
+    return finish(best, independent)
 
 
 def flatten(version_dir: str | Path) -> GatherResult:
@@ -838,13 +863,18 @@ def flatten(version_dir: str | Path) -> GatherResult:
 
     version_dir = Path(version_dir)
     tex_files = _list_tex_files(version_dir) if version_dir.is_dir() else []
+    if not tex_files:
+        return GatherResult(None, [], [], "")
     cache: dict[Path, tuple[str, str]] = {}
-    root, candidates, root_diags = _choose_root(version_dir, tex_files, cache)
+    resolver = _IncludeResolver(version_dir, tex_files)
+    selected_expansion: list[tuple[str, _Flattener]] = []
+    root, candidates, root_diags = _choose_root(
+        version_dir, tex_files, cache, resolver=resolver, selected_expansion=selected_expansion,
+    )
     if root is None:
         return GatherResult(None, [], [], "")
 
-    flattener = _Flattener(version_dir, tex_files, cache)
-    text = flattener.expand(root, (root,), root.parent, True)
+    text, flattener = selected_expansion[0]
     used = set(flattener.used)
     diags = list(root_diags)
     for m in flattener.missing:

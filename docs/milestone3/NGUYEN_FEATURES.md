@@ -56,3 +56,20 @@ python -c "from pathlib import Path; import json,hashlib; from src.matching.inpu
 ```
 
 Bạn chạy lại các bước trên và xem output có khớp expected không. Nếu lỗi, gửi lệnh, traceback/output và môi trường (bỏ secrets); mình sẽ sửa rồi hướng dẫn kiểm lại.
+
+## Đối chiếu tín hiệu trên snapshot đã khóa
+
+Phép kiểm dùng lại nhãn và pool ứng viên của lần chạy nhóm ngày 26/11/2026. Validation có 315 entry đã gán nhãn, gồm 140 match và 175 no-match. Test có 248 entry, gồm 146 match và 102 no-match. Mỗi hàng dưới đây xếp hạng trên cùng ứng viên. MRR@5 dùng toàn bộ nhãn, với mỗi no-match đóng góp 0.
+
+| Cách xếp hạng | Validation top-1 | Validation MRR@5 | Test top-1 | Test MRR@5 |
+|---|---:|---:|---:|---:|
+| Model đã khóa trên Drive | 140/140 | 0,444444 | 145/146 | 0,584677 |
+| `blob_partial` so title ứng viên với chuỗi thô `title + journal + authors` | 140/140 | 0,444444 | 146/146 | 0,588710 |
+| `tfidf_cos` trên cùng chuỗi ghép | 140/140 | 0,444444 | 146/146 | 0,588710 |
+| `title_contain` | 139/140 | 0,442857 | 144/146 | 0,584677 |
+| `auth_hit` | 124/140 | 0,417460 | 134/146 | 0,557594 |
+| Model đã khóa, dùng `blob_partial` chỉ khi tất cả ứng viên có cùng vector bảy feature | 140/140 | 0,444444 | 146/146 | 0,588710 |
+
+Biến thể phá hòa đổi thứ tự 10 entry Test, gồm một match và chín no-match. Match ở `2606.18172 / Büyükçolaka` có tiêu đề bị lẫn vào `authors`. Chuỗi thô đưa đáp án `2512.12231` từ hạng 11 lên hạng 1. MRR không phản ánh việc đổi thứ tự chín entry no-match, nên điểm tăng ở đây đo được đúng một ca xếp hạng.
+
+Kết quả được ghi ở `data/group8-improvements/m3-feature-experiment.json` trong workspace, cùng script đối chiếu `compare_m3.py`. Test này đã được xem trước khi chọn biến thể. Pipeline chính tiếp tục dùng bảy feature và split đã khóa. Để đánh giá có nên áp dụng tín hiệu phá hòa, cần đo trên tập gán tay độc lập, báo số ca cứu được, số ca tụt hạng, chi phí tạo đặc trưng và sự thay đổi ở nhóm no-match.

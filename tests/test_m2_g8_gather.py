@@ -3,8 +3,9 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from src.m2.gather import find_root, flatten, remove_iffalse, strip_comments
+from src.m2.gather import _Flattener, find_root, flatten, remove_iffalse, strip_comments
 
 
 def write(directory: Path, name: str, text: str, encoding: str = "utf-8") -> None:
@@ -76,6 +77,48 @@ class FlattenTests(unittest.TestCase):
         write(self.dir, "main.tex", "\\documentclass{article}\\begin{document}Main\\end{document}")
         self.assertEqual(find_root(self.dir).name, "main.tex")
 
+    def test_same_include_is_resolved_once_across_root_probes(self) -> None:
+        for name in ("main.tex", "SI.tex"):
+            write(self.dir, name, "\\documentclass{article}\\begin{document}"
+                  "\\input{body.tex}\\end{document}")
+        write(self.dir, "body.tex", "Shared article text.")
+        is_file = Path.is_file
+        body_checks = 0
+
+        def count_body_checks(path: Path) -> bool:
+            nonlocal body_checks
+            if path == self.dir / "body.tex":
+                body_checks += 1
+            return is_file(path)
+
+        with patch.object(Path, "is_file", count_body_checks):
+            result = flatten(self.dir)
+
+        self.assertEqual(result.root, "main.tex")
+        self.assertIn("Shared article text.", result.text)
+        self.assertLessEqual(body_checks, 2)  # Initial inventory plus one include lookup.
+
+    def test_winning_root_expansion_is_reused_with_its_diagnostics(self) -> None:
+        write(self.dir, "main.tex", "\\input{preamble}\\begin{document}"
+              "Main body. \\input{missing}\\end{document}")
+        write(self.dir, "preamble.tex", "\\documentclass{article}")
+        expand = _Flattener.expand
+        root_probes = []
+
+        def track_root(flattener, path, stack, import_dir, is_root):
+            if is_root:
+                root_probes.append(path.name)
+            return expand(flattener, path, stack, import_dir, is_root)
+
+        with patch.object(_Flattener, "expand", track_root):
+            result = flatten(self.dir)
+
+        self.assertEqual(result.root, "main.tex")
+        self.assertEqual(result.used_files, ["main.tex", "preamble.tex"])
+        self.assertEqual(result.missing_files, ["missing"])
+        self.assertIn("missing_include: missing", result.diagnostics)
+        self.assertEqual(root_probes, ["main.tex", "preamble.tex"])
+
     def test_subfile_body_only_and_import(self) -> None:
         write(self.dir, "main.tex", "\\documentclass{article}\\usepackage{subfiles}\\begin{document}"
               "\\subfile{chap/one}\\import{parts/}{two}\\end{document}")
@@ -87,6 +130,20 @@ class FlattenTests(unittest.TestCase):
         self.assertIn("Chapter one.", result.text)
         self.assertNotIn("[../main]", result.text)
         self.assertIn("Part two and three.", result.text)
+
+    def test_same_include_name_keeps_each_import_directory(self) -> None:
+        write(self.dir, "main.tex", "\\documentclass{article}\\begin{document}"
+              "\\import{left/}{part}\\import{right/}{part}\\end{document}")
+        for directory in ("left", "right"):
+            write(self.dir, f"{directory}/part.tex", "\\input{shared.tex}")
+            write(self.dir, f"{directory}/shared.tex", f"Text from {directory}. ")
+
+        result = flatten(self.dir)
+
+        self.assertIn("Text from left. Text from right.", result.text)
+        self.assertEqual(result.used_files, [
+            "main.tex", "left/part.tex", "left/shared.tex", "right/part.tex", "right/shared.tex",
+        ])
 
     def test_latin1_file_and_plain_tex_input(self) -> None:
         write(self.dir, "paper.tex", "\\input macros\n\\documentclass{article}\\begin{document}Caf\xe9\\end{document}",
@@ -110,6 +167,34 @@ class FlattenTests(unittest.TestCase):
         result = flatten(self.dir)
         self.assertIsNone(result.root)
         self.assertEqual(result.text, "")
+
+    def test_preamble_in_separate_file_selects_main_without_extra_candidates(self) -> None:
+        write(self.dir, "main.tex", "\\input{preamble}\\begin{document}\\input{sec1}\\end{document}")
+        write(self.dir, "preamble.tex", "\\documentclass{article}")
+        write(self.dir, "sec1.tex", "Body text.")
+        result = flatten(self.dir)
+        self.assertEqual(result.root, "main.tex")
+        self.assertEqual(result.used_files, ["main.tex", "preamble.tex", "sec1.tex"])
+        self.assertEqual(result.root_candidates, ["main.tex"])
+        self.assertEqual(result.diagnostics, [])
+
+    def test_parallel_roots_both_diagnosed(self) -> None:
+        write(self.dir, "main.tex", "\\documentclass{article}\\begin{document}\\input{sec1}\\end{document}")
+        write(self.dir, "sec1.tex", "Main body.")
+        write(self.dir, "companion.tex", "\\documentclass{article}\\begin{document}Parallel paper.\\end{document}")
+        result = flatten(self.dir)
+        self.assertEqual(result.root, "main.tex")
+        self.assertEqual(set(result.root_candidates), {"main.tex", "companion.tex"})
+        self.assertTrue(any(d.startswith("multiple_root_candidates:") for d in result.diagnostics))
+
+    def test_conditional_include_expands_present_branch(self) -> None:
+        write(self.dir, "main.tex",
+              "\\documentclass{article}\\begin{document}\\IfFileExists{sec1.tex}{\\input{sec1}}{Fallback.}\\end{document}")
+        write(self.dir, "sec1.tex", "Included branch.")
+        result = flatten(self.dir)
+        self.assertEqual(result.root, "main.tex")
+        self.assertIn("Included branch.", result.text)
+        self.assertEqual(result.used_files, ["main.tex", "sec1.tex"])
 
 
 if __name__ == "__main__":
