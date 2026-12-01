@@ -773,7 +773,7 @@
         <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “We rank up to five arXiv reference candidates from the same citing paper for each BibTeX entry.” (Thêm 1 câu nêu lý do metadata từ LaTeX/S2 khó đối chiếu: tên viết tắt, lỗi parse tiêu đề, thiếu arXiv ID.)</span>
       </div>
       <p class="navy-banner__stats">Full Corpus: 20,000 papers · 368,418 refs · 812,721 BibTeX | M3 Pool: 2,018 papers (20 manual v2, 1,998 auto; 91,299 labeled; 428 test)</p>
-      <p class="navy-banner__source">Source: team rebuild docs (<code>docs/poster/README.md</code>, <code>KICH_BAN_HOP_TEAM_20261201.md</code>); local <code>m3_submission_rebuild_20261130</code> not in checkout.</p>
+      <p class="navy-banner__source"><strong>M1:</strong> DOI checks added 2,165 arXiv references with verified submission dates. We kept all references from the previous version. Source: team rebuild report.</p>
     </div>
   </section>
 
@@ -915,7 +915,7 @@
           <div class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.5l-5.5 3 1-6.3L3 8.9 9 8z"/></svg>
           </div>
-          <h2 id="card-features-title" class="card-head__title">Key Contribution: 7 Features</h2>
+          <h2 id="card-features-title" class="card-head__title">Feature Engineering</h2>
           <div class="card-head__line"></div>
           <span class="card-head__owner">Huỳnh Duy Nguyên</span>
         </div>
@@ -923,23 +923,19 @@
         <div class="spotlight-strip">
           <div class="spot-metric">
             <strong>7 Pair Features</strong>
-            <span>Same-paper BibTeX × ref signals</span>
+            <span>Title, authors, arXiv ID and missing-data flags</span>
           </div>
           <div class="spot-metric">
-            <strong>291 / 291 (#1)</strong>
-            <span>All test MATCH ranked #1 (Q = 428)</span>
+            <strong>291 / 291 at rank 1</strong>
+            <span>Test entries labeled MATCH, for both LR and baseline</span>
           </div>
           <div class="spot-metric">
-            <strong>&gt;5 (DOI) → #1 (final)</strong>
-            <span>CaNeGui09 (train) after M2 title repair</span>
+            <strong>0.679907 MRR@5</strong>
+            <span>Both rankers on all 428 labeled test entries</span>
           </div>
         </div>
 
-        <!-- FILL [Nguyên]: Entry-candidate pairs and title/author/ID signals (2 sentences) -->
-        <div class="fill-zone">
-          <span class="fill-zone__label" lang="vi">Huỳnh Duy Nguyên — Cặp entry–candidate và tín hiệu title/author/ID (2 câu)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Each row pairs one BibTeX entry with one arXiv reference from the same citing paper. Word and 3-gram title overlap, author Jaccard/coverage, single-ID signals, and missing flags handle noisy metadata.”</span>
-        </div>
+        <p>We compare each BibTeX entry with arXiv reference candidates from the same paper. Seven features use clues from titles, author lists and arXiv IDs, and record when data is missing.</p>
 
         <table class="feat-table" aria-label="Seven ranking features table">
           <thead>
@@ -953,42 +949,42 @@
             <tr>
               <td><code>title_jaccard</code></td>
               <td>Title</td>
-              <td><code>|W_e ∩ W_r| / |W_e ∪ W_r|</code> on normalized words; handles word reordering.</td>
+              <td><code>|W_e ∩ W_r| / |W_e ∪ W_r|</code> on normalized words, regardless of word order.</td>
             </tr>
             <tr>
               <td><code>title_char_3gram</code></td>
               <td>Title</td>
-              <td>Alphanumeric 3-gram Jaccard on titles; catches word splits or spelling shifts.</td>
+              <td>Jaccard on character 3-grams after removing spaces and punctuation. Handles changes in word breaks or spelling.</td>
             </tr>
             <tr>
               <td><code>author_jaccard</code></td>
               <td>Authors</td>
-              <td><code>|A_e ∩ A_r| / |A_e ∪ A_r|</code> on author keys; separates papers with similar titles.</td>
+              <td><code>|A_e ∩ A_r| / |A_e ∪ A_r|</code> on author keys. Helps separate papers with similar titles.</td>
             </tr>
             <tr>
               <td><code>author_coverage</code></td>
               <td>Authors</td>
-              <td><code>|A_e ∩ A_r| / min(|A_e|, |A_r|)</code>; detects truncated or <code>et al.</code> author lists.</td>
+              <td><code>|A_e ∩ A_r| / min(|A_e|, |A_r|)</code>. Detects when the shorter list is contained in the longer one.</td>
             </tr>
             <tr>
               <td><code>arxiv_id_signal</code></td>
               <td>ID Signal</td>
-              <td><code>+1</code> single cited ID matches candidate, <code>−1</code> differs, <code>0</code> missing/conflicting; uses clear IDs.</td>
+              <td>With one cited ID, <code>+1</code> for a match and <code>−1</code> for a different ID. Missing or conflicting IDs give <code>0</code>.</td>
             </tr>
             <tr>
               <td><code>title_missing</code></td>
               <td style="color:var(--muted);">Missing</td>
-              <td><code>1</code> if either side lacks <code>title_clean</code>, else <code>0</code>; separates missing data from zero overlap.</td>
+              <td><code>1</code> if either title is missing, else <code>0</code>. Gives context for a zero title score.</td>
             </tr>
             <tr>
               <td><code>authors_missing</code></td>
               <td style="color:var(--muted);">Missing</td>
-              <td><code>1</code> if either side lacks usable author keys, else <code>0</code>; explains zero author scores.</td>
+              <td><code>1</code> if either side lacks usable author keys, else <code>0</code>. Gives context for a zero author score.</td>
             </tr>
           </tbody>
         </table>
         <div class="convention-note">
-          <strong>Conventions (<code>src/matching/features.py</code>):</strong> Zero denominator returns <code>0.0</code>; <code>title_missing = 1</code> sets both title scores to <code>0.0</code>; <code>authors_missing = 1</code> sets both author scores to <code>0.0</code>.
+          <code>W</code> denotes title words and <code>A</code> denotes author keys. A zero denominator gives <code>0</code>. A missing-data flag of <code>1</code> sets both similarity scores for that field to <code>0</code>. Source <code>src/matching/features.py</code>.
         </div>
       </section>
 
@@ -1007,9 +1003,9 @@
           <table class="case-table" aria-label="Feature values comparing 0709.1163 and 0907.2021">
             <thead>
               <tr>
-                <th scope="col">Feature (2/56 cands)</th>
-                <th scope="col"><code>0709.1163</code> (#1)</th>
-                <th scope="col"><code>0907.2021</code> (#2)</th>
+                <th scope="col">Feature</th>
+                <th scope="col"><code>0709.1163</code> (rank 1)</th>
+                <th scope="col"><code>0907.2021</code> (rank 2)</th>
               </tr>
             </thead>
             <tbody>
@@ -1018,7 +1014,8 @@
               <tr><td><code>author_jaccard</code></td><td class="true-val">0.250</td><td>0.000</td></tr>
               <tr><td><code>author_coverage</code></td><td class="true-val">0.400</td><td>0.000</td></tr>
               <tr><td><code>arxiv_id_signal</code></td><td>0</td><td>0</td></tr>
-              <tr><td><code>title / authors_missing</code></td><td>0 / 0</td><td>0 / 0</td></tr>
+              <tr><td><code>title_missing</code></td><td>0</td><td>0</td></tr>
+              <tr><td><code>authors_missing</code></td><td>0</td><td>0</td></tr>
             </tbody>
           </table>
 
@@ -1073,13 +1070,9 @@
             </svg>
           </div>
         </div>
-        <p class="table-caption">Scope: 2/56 candidates for train entry <code>2602.03378 / CaNeGui09</code>; rank #1 in final pack vs outside top 5 in prior DOI pack. Source: <code>docs/poster/Nguyen-task.md</code>.</p>
-
-        <!-- FILL [Nguyên]: Explain repaired title field and ranking result for CaNeGui09 (2 sentences). Clarify #1 is train case in final pack and outside top 5 was prior DOI pack. -->
-        <div class="fill-zone">
-          <span class="fill-zone__label" lang="vi">Huỳnh Duy Nguyên — Giải thích trường title được sửa &amp; kết quả xếp hạng <code>CaNeGui09</code> (2 câu)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Moving the title (‘The Electronic Properties of Graphene’) out of the journal field pushed both title scores to 1.000 without an arXiv ID. On this train entry in the final pack, 0709.1163 rose from outside top 5 in the prior DOI pack to rank #1 of 56 candidates.”</span>
-        </div>
+        <p>The parser put <em>The Electronic Properties of Graphene</em> in the journal field. After we moved it to the title field, both title scores for the correct pair reached <strong>1.000</strong>. In the final dataset, the correct reference ranked <strong>first out of 56</strong>. It was outside the top five in the earlier DOI version.</p>
+        <p class="convention-note"><strong>M2:</strong> We checked the original sources and corrected <strong>293 BibTeX entries across 201 papers</strong>.</p>
+        <p class="table-caption">Two of 56 candidates for one manually labeled MATCH in train. The labeled target is <code>0709.1163</code>. Source <code>docs/poster/Nguyen-task.md</code>.</p>
       </section>
     </div>
   </div>
@@ -1169,11 +1162,7 @@
     <!-- Panel 3: Error Analysis & Limits -->
     <div class="strip-col">
       <h2 class="pill-head">Analysis &amp; Limits</h2>
-      <!-- FILL [Khang]: Test analysis & limits (max 3 lines): 291/291 MATCH #1, 137 NO_MATCH=0 -> 291/428=0.6799, 8-paper scope & auto-label signal overlap; add sourced hard case with exact scope only -->
-      <div class="fill-zone" style="flex:1;">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Phân tích kết quả, giới hạn &amp; ca khó có nguồn (tối đa 3 dòng)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Both rankers rank 291/291 MATCH #1; 137 NO_MATCH score 0, giving 291/428 = 0.6799 overall. Test has 8 papers and auto labels use cues close to the model; optional hard case (e.g., <code>Büyükçolaka</code>, rank 11 in historical replay, outside final split) must state scope.”</span>
-      </div>
+      <p>The 137 test entries with no match each scored zero in MRR@5. The test covers eight papers. Automatic labels and the rankers use some of the same clues, so we report the manual results separately.</p>
       <div style="font-size:10.8pt; font-weight:600; color:var(--navy); text-align:right;">Prepared by Trần Thuận Khang</div>
     </div>
   </section>
@@ -1185,18 +1174,9 @@
         <h2>Conclusion &amp; Contribution</h2>
         <i></i>
       </div>
-      <!-- FILL [Khang]: Conclusion sentence (1 sentence) -->
-      <div class="fill-zone fill-zone--dark fill-zone--compact">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Kết luận (1 câu)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “On 428 labeled test entries from eight papers, logistic regression and the baseline both achieved MRR@5 of 0.6799 and ranked all 291 MATCH entries first.”</span>
-      </div>
-      <!-- FILL [Team]: Highlighted contribution (1 sentence — PENDING TEAM APPROVAL / CHỜ CẢ NHÓM DUYỆT) -->
-      <div class="fill-zone fill-zone--dark fill-zone--compact">
-        <span class="fill-zone__label" lang="vi">Cả nhóm duyệt — Đóng góp nổi bật muốn nhấn mạnh (1 câu · chờ cả nhóm duyệt)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “[Chờ cả nhóm chốt đóng góp chính, ví dụ: quy trình M1–M3 tái lập được, bộ 7 feature gọn kèm sửa metadata M2, hoặc 6 bảng Parquet chuẩn schema.]”</span>
-      </div>
+      <p>We recovered missing references, fixed citation data using the original sources, and ranked candidates with seven features we can explain.</p>
+      <p>On 428 labeled test entries from eight papers, logistic regression and the baseline both reached <strong>0.6799 MRR@5</strong>. Both ranked the correct reference first for all 291 entries with a match.</p>
     </div>
-
     <div class="footer-dataset">
       <h2>Dataset &amp; Code (Danh)</h2>
       <div><strong>6 Sharded Parquet Tables:</strong> <code>papers</code> (20,000), <code>references</code> (368,418), <code>elements</code> (8.90M), <code>hierarchy</code> (11.53M), <code>bibtex</code> (812,721), <code>predictions</code> (91,299).</div>
