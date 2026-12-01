@@ -10,6 +10,9 @@ Tự viết và kiểm phần giải thích nhóm tính tín hiệu gì từ m�
 
 ## 2. Chuẩn bị bảng bảy feature
 
+**Nhắn Nguyên về điểm nổi bật.** Nhóm mình chọn bộ 7 feature vì nó gọn, dễ giải thích và kết quả xếp hạng cho thấy thiết kế này làm được gì. Bảy feature gom vào ba nguồn tín hiệu dễ hiểu là tiêu đề, tác giả và arXiv ID, có cả cách báo khi thiếu dữ liệu. Ở phần của bạn, giải thích vì sao nhóm cần từng tín hiệu và dùng ví dụ cặp đúng/sai bên dưới để người xem thấy điểm feature thay đổi thế nào trên dữ liệu thật.
+
+- [ ] Viết 1–2 câu cạnh bảng feature để nối ý trên với kết quả của Khang. Nếu nhóm dùng gói rebuild, có thể dẫn **291/291 mục có đáp án được xếp đúng hạng 1** và **MRR@5 = 0,6799 trên toàn bộ 428 mục test**. Baseline đạt cùng điểm. Nếu nhóm dùng phiên Drive ở đầu task, lấy số từ bảng test của phiên đó. [Kết quả gói rebuild](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào)
 - [ ] Viết lại mỗi dòng thành một mô tả đủ ngắn để vừa poster. Giữ công thức đầy đủ và cách xử lý dữ liệu thiếu trong ghi chú nguồn để tự đối chiếu khi đưa lên poster.
 
 | Feature | Cách tính cần mô tả | Lý do cần giải thích |
@@ -37,6 +40,6 @@ Tự viết và kiểm phần giải thích nhóm tính tín hiệu gì từ m�
 - [ ] Chuẩn bị bảng bảy feature có lý do từng dòng, ít nhất một bảng cặp đúng/sai có điểm thật và 2–3 câu đọc bảng; mỗi bảng có key, caption, cỡ mẫu và nguồn. Giữ công thức dài trong ghi chú nếu không vừa poster.
 - [ ] Chuẩn bị lời trình bày 1–2 phút, trả lời được Jaccard khác coverage thế nào, vì sao cần missing flags, ID xung đột xử lý thế nào và dữ liệu minh họa hỗ trợ nhận định gì. Tự đặt phần này vào poster chung và kiểm bản A2 cuối.
 
-**Nguyên mang vào buổi thiết kế** đoạn giới thiệu đơn vị đầu vào, bảng đủ bảy feature, bảng điểm thật và lời giải thích, kèm nguồn cho dữ liệu, nhãn và feature. Trao đổi trực tiếp với Khang để thống nhất tên feature và snapshot.
+**Nguyên mang vào buổi thiết kế** đoạn giới thiệu đơn vị đầu vào, ô điểm nổi bật, bảng đủ bảy feature, bảng điểm thật và lời giải thích, kèm nguồn cho dữ liệu, nhãn và feature. Trao đổi trực tiếp với Khang để thống nhất tên feature và snapshot.
 
 Xem [đề M3 – Feature Engineering](../../ARXIV_PROJECT_FULL.md#feature-engineering), [hợp đồng dữ liệu](../milestone3/HOP_DONG_DU_LIEU_M3.md) và [tài liệu feature](../milestone3/NGUYEN_FEATURES.md).

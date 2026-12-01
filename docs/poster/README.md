@@ -55,7 +55,7 @@ Theo manifest dataset: `papers` **20.000**, `references` **366.253**, `elements`
 - Định dạng nhãn phải được trình bày trên poster và tài liệu repo: Khánh.
 - Ý tưởng của **từng feature** phải có giải thích và phân tích dữ liệu minh họa trên poster/repo: Nguyên.
 - Model và MRR@5 trên test cần đúng mẫu số, split và có phân tích: Khang. Nhóm 4 người: valid/test mỗi tập 4 manual + 4 automatic; train là các bài đã gán còn lại.
-- Chọn phần chất lượng, kết quả nổi bật và điểm riêng của nhóm. Bảng/hình và ca lỗi trong task là cách nhóm chuẩn bị, không phải số lượng hình bắt buộc của đề.
+- Đề yêu cầu chọn phần chất lượng, kết quả nổi bật và điểm riêng của nhóm. **Nhóm chưa chốt nội dung này; để cả nhóm bàn sau, chưa giao Danh chuẩn bị thông điệp đóng góp.** Bảng/hình và ca lỗi trong task là cách nhóm chuẩn bị, không phải số lượng hình bắt buộc của đề.
 - **Một file PPTX, một trang A2 dọc 420 × 594 mm**, ngôn ngữ chính thức của chương trình; nộp theo nhóm trên Moodle cùng link dataset Hugging Face công khai và repo GitHub công khai. Dataset gồm sáu bảng sharded Parquet, schema đúng đề, có dataset card. In và trình bày sau khi được duyệt; không nộp muộn.
 
 - [ ] Mỗi người có nội dung ngắn đặt lên poster và ghi chú chi tiết để kiểm số/trả lời câu hỏi.
