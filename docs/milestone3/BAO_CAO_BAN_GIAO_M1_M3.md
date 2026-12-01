@@ -1,6 +1,6 @@
 # Báo cáo bàn giao tự kiểm M1–M3 trên nhánh `audit/m3-qa-and-pool`
 
-> **Mốc lịch sử.** Số liệu replay trong tài liệu phục vụ truy vết. Dùng [kết quả M3 gói READY ngày 30/11](../poster/Khang-task.md#kết-quả-chính-trên-test) cho poster và báo cáo hiện tại.
+> **Mốc lịch sử.** Số liệu replay trong tài liệu phục vụ truy vết. Dùng [kết quả M3 gói READY ngày 30/11](KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào) cho poster và báo cáo hiện tại.
 
 - **Baseline đối chiếu:** `master` @ `16d4c62`
 - **HEAD hiện tại:** `e68250f` trên nhánh `audit/m3-qa-and-pool` (gồm 2 commit M2 cục bộ: `13b9f13` và `e68250f`; chưa merge, chưa push, chưa đụng vào các file khóa trong `data-M3/` hay `master`).
@@ -16,7 +16,7 @@
 | **Vá M2 `normalize_arxiv()`** (`src/m2/bib.py`, commits `13b9f13` + `e68250f`) | Đầy đủ **1.667 bài / 2.189 version / 60.128 dòng BibTeX** của `Danh/acc02` (`snapshot e7f39a7ea...`, SHA-256 transport ZIP `fb1403c7...`) | `export_ready`: `1.440 → 1.440`; `unresolved_citation_keys`: `10.130 → 10.130`. Khôi phục đúng **+29 arXiv URL trên 18 bài**, **0 URL bị rớt**, **0 sai khác trường khác**; chặn URL ngoài arXiv, đuôi `.pdfx`/`.pdf.exe`, `v2oops`, `v0`, `2512.122311`, `10.1000/10.48550/...` | **GIỮ** (`13b9f13` + `e68250f`) — tăng độ đầy đủ metadata/URL an toàn trên corpus thật (`0` hồi quy sau khi bảo toàn CoRR `abs/` và `arxiv. org`) |
 | **Bản vá M3 `_CITED`** (`src/matching/cleaning.py`) | Kiểm đối chứng + test âm `v1` | Giữ nguyên bản gốc `16d4c62` (`git diff 16d4c62 -- src/matching/cleaning.py` rỗng) | **BỎ / ĐỂ NGOÀI** — tránh làm `cleaning v1` ném `ValueError` trên chuỗi lỗi; URL chuẩn do M2 sinh đã đủ cho `cleaning.py` |
 | **Truy vết `22/202` ID vắng khỏi pool** (M1 `references_all.json`) | Tất cả **8 bài** thuộc **7 gói `transport`** từ Drive (`NGUON_12_ACC_M3.csv`), `pagination_complete=True` trên cả `8/8` | **`0/22`** mất trong pipeline sau khi S2 trả `ArXiv` ID; **`10/22`** S2 trả về trong `references_all.json` nhưng **thiếu `externalIds.ArXiv`** (4 bài đã link DOI/CorpusId, 6 stub PDF chưa link); **`12/22`** vắng/không nhận diện được trong `/references` của S2 | **GIỮ nguyên filter M1** (chưa sửa code M1 vì dữ liệu S2 tại nguồn thiếu `externalIds.ArXiv`; nếu mở rộng pool sau cần đánh giá riêng) |
-| **Tái lập M3 baseline toàn corpus** (`scripts/run_m3_khang.py --replay-historical`) | Đầy đủ **20.000 bài** trong `m3-khanh-handoff-20261119.zip` (LFS SHA-256 `4fcd41b3...`, `2.018` bài chọn) | Khớp **từng dòng (row-for-row identical)** với `91.073` dòng của `predictions.parquet` đã khóa (`Valid all 0,444444 / match 1,000000`; `Test all 0,584677 / match 0,993151`) | **GIỮ làm baseline chuẩn** (`lr-1-plain`, `7_base`) |
+| **Tái lập M3 baseline toàn corpus** (`scripts/run_m3_khang.py --replay-historical`) | Đầy đủ **20.000 bài** trong `m3-khanh-handoff-20261119.zip` (LFS SHA-256 `4fcd41b3...`, `2.018` bài chọn) | Khớp **từng dòng (row-for-row identical)** với `91.073` dòng của `predictions.parquet` đã khóa (`Valid all 0,444444 / match 1,000000`; `Test all 0,584677 / match 0,993151`) | **Mốc đối chiếu lịch sử** (`lr-1-plain`, `7_base`) |
 | **Ablation đặc trưng M3** (`+ first_author_match`, `+ year`) | Toàn bộ `2.018` bài (`89.837` train = `586.256` cặp mẫu, `315` valid, `248` test), cố định pool/split/sampler (mang tính **thăm dò** trên split hiện tại vì chờ Q&A) | `+ first_author_match`: **+0,000000** trên cả Valid & Test (`lr-1-plain` và `xgb-d3`). `+ year`: **+0,000000** trên Valid (`140/140` đã bão hòa) và `xgb-d3` Test; chỉ `+0,001008` all (`+0,001712` match) trên `lr-1-plain` Test do `1` ca `Büyükçolaka` (trong khi **30,7% valid và 38,6% test `MATCH` bị lệch năm** giữa BibTeX và arXiv v1) | **CHƯA ĐƯA VÀO `FEATURE_COLUMNS`** — giữ `7_base` cho tới khi có tập gán tay mới sau Q&A |
 
 ---
@@ -119,7 +119,7 @@ Lần vết toàn bộ `22` ca (`8` bài thuộc `7` tài khoản trong `NGUON_1
 2. `Full M2 suite` (`TMPDIR=/private/tmp /Users/huynhduynguyen/miniconda3/envs/arxiv-project/bin/python -m pytest -q tests/test_m2_*.py`):
    - **774 passed, 37 skipped, 133 subtests passed, 1 failed** — `TestFiveProvenGroups.test_s18_05_independent_scientific_paper_in_docs_directory` (lỗi có sẵn trên `16d4c62` do quy tắc `docs/` tại `src/m2/gather.py:64`, không do bản vá `src/m2/bib.py`).
 
-### 5.2. Hạng mục còn bị chặn / chờ xác nhận
+### 5.2. Hạng mục còn chờ tại thời điểm audit
 - **Q&A về M3:** cần chốt mẫu số chính thức (`all` vs `match-only`) và việc có phải rà/thay 20 bài manual để đạt `>= 20 MATCH/bài` hay không trước khi xây dựng tập gán tay độc lập mới và đánh giá lại M3 sau sửa M2 toàn 12 account.
 - **Re-run M2 + M3 toàn 12 account:** đã chứng minh thành công quy trình trên 100% bài của `Danh/acc02` (`1.667` bài chạy trong `~29,7 s`). Việc chạy lại toàn bộ 12 account (`11` gói `transport` còn lại) và re-build pack M3 để đo mức tăng MRR@5 toàn cục sau sửa M2 hoàn toàn khả thi về kỹ thuật, chỉ nên chạy sau khi nhóm chốt phạm vi Q&A.
 - **Thử nghiệm `citation sentence` / `*_by_ref`:** chưa chạy ở vòng này vì ưu tiên khóa bản vá M2, audit `22` ca M1 và chạy ablation metadata chuẩn trên toàn corpus (`7_base` đã bão hòa `140/140` valid và `145/146` test).

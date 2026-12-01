@@ -1,5 +1,7 @@
 # Khang — Modeling và evaluation M3
 
+> **Cập nhật 01/12/2026.** Bên dưới là bàn giao KG1–KG4 và kết quả demo F2. Gói cuối dùng split đã khóa với 90.423 mục train, 448 mục validation và 428 mục test. LR và baseline cùng đạt MRR@5 = 0,679907 trên test. [Kết quả gói READY](KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
+
 KG1–KG2 có code và test tự động trên F2. KG3 đã chạy cả ba loại model trên F2. KG4 đã chạy thử luồng ghi cấu hình, lưu model và đánh giá sau khi khóa cấu hình trên split tổng hợp. Khang còn kiểm tay theo hướng dẫn bên dưới. So sánh model, ablation và phân tích lỗi cho báo cáo cuối cần features, nhãn đã audit và split thật từ nhóm. [Phân công KG1–KG4](PHAN_CONG_MILESTONE_3_4_NGUOI.md#8-khang--modeling-và-evaluation)
 
 ## 1. API bàn giao cho Danh

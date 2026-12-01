@@ -1,5 +1,7 @@
 # Nguyên — NG1/NG2: feature engineering
 
+> **Cập nhật 01/12/2026.** Gói cuối dùng đủ bảy đặc trưng bên dưới. LR đưa 291/291 mục MATCH lên hạng nhất trên split test đã khóa. LR và baseline cùng đạt MRR@5 = 0,679907 trên toàn bộ 428 mục test. [Kết quả gói READY](KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào) · [Minh họa từ corpus cuối](../poster/Nguyen-task.md).
+
 **Trạng thái 14/11/2026:** code/tests và kiểm tay NG1–NG2 của Nguyên xong. Nguyên đã gửi log tự chạy 22/22 tests M3 pass, ba dòng demo API khớp expected, ID sai báo đúng `ValueError`, và artifact 23 rows đúng hash bên dưới. Sẵn sàng commit/push để bàn giao; chờ Khang review columns/types và artifact, Khánh review cách dùng clean fields sau khi nhận code. Contract `m3-contract-1.0`. Đầu vào là `CleanEntry`/`CleanReference` từ Khánh; lúc phát triển dùng pack synthetic `data-M3/nguyen/F1_clean` (snapshot `25a7a0ea57a11c8cfbee5cf547697def17b587f16995a780fa811c1ba1950085`). `real_train` vẫn là raw, chưa dùng để nghiệm thu NG3. Python 3.11+; NG1/NG2 chỉ dùng thư viện chuẩn.
 
 `build_features(entries, references)` trong `src/matching/features.py` trả `list[FeatureRow]` theo khóa `(arxiv_id,citation_key,ref_arxiv_id)` tăng dần. Mỗi entry ghép **mọi** candidate cùng publication, kể cả điểm 0; bài không có candidate không tạo feature row. Registry entry rỗng do pipeline giữ. Hàm kiểm schema đầu vào/đầu ra và không sửa input. Không dùng label, partition hay ground truth.
@@ -13,7 +15,7 @@
 | `title_char_3gram` | Bỏ ký tự không phải chữ/số trong `title_clean`, lấy tập cửa sổ 3 ký tự rồi tính Jaccard. |
 | `author_coverage` | Số author keys chung / kích thước tập tác giả ngắn hơn. |
 
-Tập rỗng trả điểm 0. Thiếu title làm cả hai điểm title bằng 0; thiếu authors làm cả hai điểm tác giả bằng 0. ID xung đột cần diagnostic riêng của cleaning/caller, không thêm feature thứ tám. F1 synthetic chỉ chứng minh công thức và interface, chưa chứng minh chất lượng matching hay MRR. NG3 cần cleaner thật, F3 và nhãn train được xác minh; chưa đo hiệu năng, ablation hay kết quả corpus.
+Tập rỗng trả điểm 0. Thiếu title làm cả hai điểm title bằng 0; thiếu authors làm cả hai điểm tác giả bằng 0. ID xung đột cần diagnostic riêng của cleaning/caller, không thêm feature thứ tám. F1 synthetic chỉ chứng minh công thức và interface, chưa chứng minh chất lượng matching hay MRR. Ở mốc NG1–NG2 ngày 14/11, phần NG3 còn cần cleaner thật, F3 và nhãn train đã xác minh để đo trên corpus.
 
 ## Nguyên tự kiểm tay
 

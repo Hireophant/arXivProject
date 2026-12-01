@@ -1,6 +1,6 @@
 # Danh — Mở đầu, tổng quan pipeline và sản phẩm cho poster
 
-Cập nhật 01/12/2026 theo phiên **`20261130T134615Z-08eb9902`**. Đọc [phân công, nguồn và số liệu chung](README.md). Danh chuẩn bị bài toán, tổng quan và thông tin sản phẩm; **cleaning, labeling/gán nhãn và ví dụ nhãn do Khánh phụ trách**. Mỗi người tự viết và kiểm phần mình, cả nhóm cùng đưa nội dung vào poster ở buổi thiết kế.
+Cập nhật 01/12/2026 theo gói cuối **`m3_submission_rebuild_20261130`**. Đọc [phân công, nguồn và số liệu chung](README.md). Danh chuẩn bị bài toán, tổng quan và thông tin sản phẩm; **cleaning, labeling/gán nhãn và ví dụ nhãn do Khánh phụ trách**. Mỗi người tự viết và kiểm phần mình, cả nhóm cùng đưa nội dung vào poster ở buổi thiết kế.
 
 ## 1. Mở đầu và sơ đồ tổng quan
 
@@ -10,8 +10,8 @@ Cập nhật 01/12/2026 theo phiên **`20261130T134615Z-08eb9902`**. Đọc [ph�
 
 ## 2. Quy mô corpus và sản phẩm
 
-- [ ] Chuẩn bị bảng nhỏ từ `dataset-staging-manifest.json` của phiên Drive: 20.000 papers; 366.253 references; 8.900.012 elements; 11.531.959 hierarchy edges; 812.721 BibTeX entries; 91.073 predictions. Chọn vài số có ý nghĩa trên poster, ghi đầy đủ nguồn/phạm vi trong ghi chú.
-- [ ] Phân biệt corpus **20.000 bài** với pool matching **2.018 bài** và **248 labeled entries test**. Thống kê nhãn do Khánh cung cấp, điểm model do Khang cung cấp. Không biến counts thành tỷ lệ dedup hay chất lượng nếu chưa có phép đo.
+- [ ] Chuẩn bị bảng nhỏ từ `staged_release/staging_manifest.json` của gói cuối: 20.000 papers, 368.418 references, 8.900.012 elements, 11.531.959 hierarchy edges, 812.721 BibTeX entries và 91.299 predictions. Chọn vài số có ý nghĩa trên poster, ghi đầy đủ nguồn/phạm vi trong ghi chú.
+- [ ] Phân biệt corpus **20.000 bài** với pool matching **2.018 bài** và **428 mục test có nhãn**. Thống kê nhãn do Khánh cung cấp, điểm model do Khang cung cấp. Không biến counts thành tỷ lệ dedup hay chất lượng nếu chưa có phép đo.
 - [ ] Viết mô tả dataset sáu bảng `papers`, `references`, `elements`, `hierarchy`, `bibtex`, `predictions` dưới dạng sharded Parquet và dataset card. Staging ghi READY; xác nhận trạng thái publish thực tế trước khi ghi dataset đã công khai.
 - [ ] Chuẩn bị URL/QR của dataset Hugging Face và repo GitHub khi có link thật; kiểm mở được khi chưa đăng nhập, trỏ đúng sản phẩm. Ghi hướng dẫn tái lập ở repo, còn tài liệu nhãn và feature do owner tương ứng kiểm nội dung.
 

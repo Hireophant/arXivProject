@@ -1,6 +1,6 @@
 # Audit M3: Quota Manual Pool, Hai Mẫu Số MRR@5 & Chẩn Đoán Candidate Pool
 
-> **Mốc lịch sử.** Số liệu replay trong tài liệu phục vụ truy vết. Dùng [kết quả M3 gói READY ngày 30/11](../poster/Khang-task.md#kết-quả-chính-trên-test) cho poster và báo cáo hiện tại.
+> **Mốc lịch sử.** Số liệu replay trong tài liệu phục vụ truy vết. Dùng [kết quả M3 gói READY ngày 30/11](KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào) cho poster và báo cáo hiện tại.
 
 - **Nhánh thực hiện:** `audit/m3-qa-and-pool` (tách từ `master` @ `16d4c62`)
 - **Artifact đối chiếu (không chỉnh sửa):**

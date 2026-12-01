@@ -1,5 +1,7 @@
 # M3.3 — Khang chạy model và đánh giá chính thức
 
+> **Mốc bàn giao 22/11/2026.** Selection và đầu vào bên dưới thuộc đợt bàn giao trước rebuild. [Split và kết quả gói READY ngày 30/11](../KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
+
 Khang phụ trách nhận nhãn, chạy train, **chấm validation để chọn model tốt nhất**, khóa model rồi mới chấm test. Nhãn tay đã được nhóm gán. Khang dùng các file đã điền làm đầu vào, kiểm import và quota. Nhận nhãn automatic cùng freeze từ Khánh và bàn giao kết quả model cho Nguyên. [Task Khánh](khanh_task_2211.md) · [Task Nguyên](nguyen_task_2211.md)
 
 ## Đầu vào và vấn đề hiện tại

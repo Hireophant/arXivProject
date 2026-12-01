@@ -1,17 +1,17 @@
 # Khánh — Cleaning, labeling/gán nhãn và ví dụ cho poster
 
-Cập nhật 01/12/2026 theo phiên **`20261130T134615Z-08eb9902`**. Đọc [nguồn và số liệu chung](README.md). Khánh phụ trách trọn phần nội dung **làm sạch, labeling/gán nhãn thủ công và tự động, định dạng nhãn, quy mô và ví dụ**. Danh chuẩn bị tổng quan/sản phẩm; phần nghiệp vụ nhãn và giải thích nhãn do Khánh tự viết, kiểm và trình bày.
+Cập nhật 01/12/2026 theo gói cuối **`m3_submission_rebuild_20261130`**. Đọc [nguồn và số liệu chung](README.md). Khánh phụ trách trọn phần nội dung **làm sạch, labeling/gán nhãn thủ công và tự động, định dạng nhãn, quy mô và ví dụ**. Danh chuẩn bị tổng quan/sản phẩm; phần nghiệp vụ nhãn và giải thích nhãn do Khánh tự viết, kiểm và trình bày.
 
 ## 1. Trình bày cleaning thực tế
 
-- [ ] Đọc cleaner và dữ liệu của snapshot dùng trong phiên Drive; viết 2–3 câu mô tả bước thực sự áp dụng cho BibTeX và references: chuẩn hóa title, khóa tác giả, rút arXiv ID từ trường có dấu hiệu arXiv. Không liệt kê bước chưa chạy chỉ vì đề có nêu ví dụ.
+- [ ] Đọc cleaner và dữ liệu của snapshot của gói cuối; viết 2–3 câu mô tả bước thực sự áp dụng cho BibTeX và references: chuẩn hóa title, khóa tác giả, rút arXiv ID từ trường có dấu hiệu arXiv. Không liệt kê bước chưa chạy chỉ vì đề có nêu ví dụ.
 - [ ] Chọn một entry thật, ghi `arxiv_id` bài trích dẫn + `citation_key`, làm bảng trước/sau cho 2–3 trường thay đổi đáng kể. Giữ bản gốc để truy lại; giải thích missing flags và ID xung đột nếu có. Dùng cùng ca với Nguyên khi phù hợp.
 
 ## 2. Giải thích quy trình gán nhãn
 
 - [ ] Viết cách gán manual, bằng chứng đối chiếu và kiểm chéo: người gán xem gì, người kiểm xác nhận thế nào, xử lý bất đồng ra sao. Chỉ ghi tên người trực tiếp gán/kiểm khi có bằng chứng; không suy từ tên CSV sang đóng góp cá nhân.
-- [ ] Tóm tắt cascade automatic thực tế: thứ tự rule, tín hiệu ID/title/author, xử lý ca thiếu bằng chứng và quyết định NO_MATCH. `run_manifest.json` ghi `rule_version=khanh-cascade-m3-v3`; ghi rõ các quyết định cũ được giữ lại nếu mô tả release v3. Ngưỡng cụ thể phải đối chiếu code/rule freeze của phiên, không lấy từ bản khác.
-- [ ] Kiểm tình trạng review của release. Manifest model ghi **historical replay**; staging READY không tự chứng minh mọi nhãn đã được người kiểm độc lập. Manifest automatic v3 trong repo còn ghi REVIEW_REQUIRED: giải thích đúng phạm vi đã audit, số mẫu/cách chọn và phần chưa kiểm, không gọi toàn bộ 90.000 nhãn là nhãn đã kiểm tay.
+- [ ] Tóm tắt cascade của nhãn automatic và bằng chứng xác minh các mục được rà lại khi dựng gói cuối. Đối chiếu phiên bản rule và ngưỡng với artifact của từng lần chạy. Gói cuối giữ 90.000 nhãn automatic, trong đó một nhãn train đổi sang MATCH sau khi URL được xác minh từ source.
+- [ ] Mô tả phạm vi kiểm nhãn. READY xác nhận gói qua validator, còn nhận định về kiểm thủ công cần dựa trên số mục, cách chọn mẫu và provenance. [Nguồn gói cuối](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
 
 ## 3. Định dạng nhãn bắt buộc phải thấy trên poster
 
@@ -23,21 +23,20 @@ Cập nhật 01/12/2026 theo phiên **`20261130T134615Z-08eb9902`**. Đọc [ngu
 
 ## 4. Chuẩn bị bảng quy mô và đối chiếu yêu cầu
 
-Nguồn: labels local giải nén có SHA-256 **khớp phiên Drive**, xem [README](README.md#số-liệu-thống-nhất).
+Nguồn dữ liệu: [Tổng hợp nhãn và split của gói cuối](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
 
-| Pool | Bài | Entries | MATCH | NO_MATCH |
+| Pool | Bài | Mục có nhãn | MATCH | NO_MATCH |
 |---|---:|---:|---:|---:|
-| Manual | 20 | 400 | 198 | 202 |
-| Automatic | 1.998 | 90.000 | 35.159 | 54.841 |
-| Tổng | 2.018 | 90.400 | 35.357 | 55.043 |
+| Manual v2 | 20 | 1.299 | 858 | 441 |
+| Automatic | 1.998 | 90.000 | 35.394 | 54.606 |
+| Tổng | 2.018 | 91.299 | 36.252 | 55.047 |
 
-- [ ] Viết caption: nhóm 4 người cần ≥20 bài manual, ≥400 entries, mỗi bài ≥20 labeled entries. Bộ này có đúng 20 entry/bài manual; sàn đề là số entry được gán, không phải số MATCH. Automatic đạt `1.998/(20.000−20)=10%`, cũng vượt sàn 8 bài.
-- [ ] Đối chiếu mọi BibTeX entry của từng bài automatic đã có nhãn; đếm PENDING/thiếu key/duplicate bằng nguồn cùng snapshot. Không suy “label hết mọi entry” chỉ từ tổng 90.000 hay PENDING=0. Kiểm manual/automatic không giao nhau.
-- [ ] Nếu đưa audit lên poster, ghi cỡ mẫu, cách chọn, người review và kết quả thật; không dùng tên trạng thái READY thay thống kê chất lượng nhãn.
+- [ ] Viết caption về 20 bài gán tay và 1.998 bài gán tự động. Trong gói cuối, cả 20 bài manual có ít nhất 20 MATCH, thấp nhất là 26. Automatic phủ 1.998/19.980 = 10% số bài ngoài nhóm manual.
+- [ ] Đối chiếu coverage, PENDING, key thiếu và trùng bằng nguồn cùng snapshot. Nếu trình bày kết quả audit, ghi cỡ mẫu, cách chọn và nguồn bằng chứng.
 
 ## 5. Chọn ví dụ và hoàn thiện nội dung
 
-- [ ] Chọn một **MATCH đã xác minh**: BibTeX gốc → dấu hiệu đối chiếu → reference có arXiv ID đúng. Ghi bài trích dẫn, key, nguồn nhãn, trường bằng chứng và vị trí dòng trong labels đúng hash. Gửi ca này cho Nguyên tính 7 feature của candidate đúng và một candidate sai.
+- [ ] Chọn một **MATCH đã xác minh**: BibTeX gốc → dấu hiệu đối chiếu → reference có arXiv ID đúng. Ghi bài trích dẫn, key, nguồn nhãn, trường bằng chứng và vị trí dòng trong labels đúng hash. Có thể nối với ca graphene `2602.03378 / CaNeGui09` trong [bảng feature của Nguyên](Nguyen-task.md). Khi mô tả nguồn nhãn của ca này, dùng đúng provenance trong gói cuối.
 - [ ] Chọn một **NO_MATCH đã xác minh**, giải thích vì sao không có reference tương ứng trong candidate pool cùng bài. Không dùng một ca chỉ thiếu metadata làm bằng chứng chắc chắn NO_MATCH.
 - [ ] Chuẩn bị đoạn cleaning, bảng trước/sau, sơ đồ nhãn, bảng quy mô, ca MATCH/NO_MATCH và caption/nguồn; chọn bản rút gọn vừa poster, giữ phần chi tiết làm ghi chú.
 - [ ] Chuẩn bị lời trình bày 1–2 phút: cleaning khác labeling thế nào, nhãn auto khác manual thế nào, một entry có bao nhiêu positive và vì sao có NO_MATCH. Tự đưa phần này vào poster chung và kiểm bản cuối.

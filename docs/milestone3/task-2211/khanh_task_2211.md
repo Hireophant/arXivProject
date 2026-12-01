@@ -1,5 +1,7 @@
 # M3.2 — Khánh chốt nhãn automatic
 
+> **Mốc bàn giao v3.** Số 90.400 nhãn bên dưới thuộc gói nhãn lịch sử. Gói cuối có 91.299 nhãn gồm 1.299 manual v2 và 90.000 automatic. [Nhãn và split gói READY ngày 30/11](../KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
+
 Khánh phụ trách cleaning, matcher, runner, audit và chốt nhãn automatic M3. Khánh tiếp quản đối chiếu và sửa dữ liệu M1/M2, ghi bằng chứng theo từng key. Nhãn tay đã được nhóm gán và là đầu vào cho Khang. Khang cùng xác nhận freeze và giữ split. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md) · [Task Khang](khang_task_2211.md) · [Phân công M1/M2 ban đầu](nguyen_task_2211.md)
 
 ## Gói v3 hoàn tất (PENDING = 0) và freeze nhãn (`frozen-v3`)
