@@ -66,3 +66,59 @@ Nguồn: [Kết quả held-out của gói cuối](../milestone3/KICH_BAN_HOP_TEA
 - [ ] Tự rà số cùng Khánh/Nguyên, đưa phần đã chuẩn bị vào poster chung và kiểm bản A2 cuối. Hoàn thành khi số khớp artifacts, nội dung đọc được và Khang giải thích được kết quả.
 
 Căn cứ: [đề M3](../../ARXIV_PROJECT_FULL.md#milestone-matching), [split và model của gói cuối](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số) và [runner](../../scripts/run_m3_khang.py).
+
+## Nội dung và ghi chú thuyết trình
+
+Phần trình bày ngắn nằm trong [poster A2](../../poster-a2.html). Các bảng và lời thoại dưới đây dùng kết quả gói `m3_submission_rebuild_20261130`, với snapshot và selection hash đầy đủ ở [README](README.md).
+
+### Model và split
+
+Mỗi mẫu là một cặp gồm mục BibTeX và một ứng viên trích dẫn trong cùng bài, biểu diễn bằng bảy đặc trưng metadata. Với mục MATCH, ứng viên đúng là cặp dương và các ứng viên còn lại là cặp âm. Với NO_MATCH, toàn bộ cặp là âm. Logistic Regression học xác suất khớp của từng cặp. Khi dự đoán, mô hình sắp xếp toàn bộ ứng viên của từng mục theo xác suất giảm dần, phá hòa bằng arXiv ID đã chuẩn hóa và giữ tối đa năm ứng viên. Nếu thiếu ứng viên, các cột top 5 còn trống nhận `null`. Ground truth là đáp án dùng để tạo target huấn luyện và chấm điểm.
+
+```mermaid
+flowchart LR
+    A["BibTeX và ứng viên cùng bài"] --> B["7 đặc trưng metadata"]
+    B --> C["LR tính xác suất khớp"]
+    C --> D["Xếp hạng theo mục BibTeX"]
+    D --> E["cand_1 … cand_5"]
+```
+
+**Sơ đồ chấm điểm một mục BibTeX.** Runner tính đặc trưng cho toàn bộ ứng viên trong cùng bài khi xếp hạng. Các bảng dự đoán gán ground truth sau khi đã xếp thứ tự. [Runner](../../scripts/run_m3_khang.py) · [Đặc trưng đầu vào](Nguyen-task.md).
+
+- **Baseline** dùng `2 × I(arxiv_id_signal = 1) + 0,7 × title_jaccard + 0,3 × author_jaccard`. Điểm cộng 2 ưu tiên ứng viên trùng arXiv ID. Tiêu đề và tác giả giúp phân biệt khi tín hiệu ID giống nhau. [Runner](../../scripts/run_m3_khang.py).
+- **Logistic Regression** dùng `lr-1-plain`, `C=1`, L2, `class_weight=None`, `solver=lbfgs`, `max_iter=500` và seed 42. Trong cấu hình này, `C` là nghịch đảo độ mạnh regularization. [Runner](../../scripts/run_m3_khang.py) · [Quy tắc chọn và khóa model](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#52-huấn-luyện-trên-train-chọn-trên-validation).
+- **Split và sampling** dùng số bài và số mục ở bảng mục 2. Đơn vị chia là bài, gồm mọi version của bài, để giữ các mục cùng publication trong cùng tập. Sampler chỉ dùng cho tập train. Nó giữ toàn bộ 35.703 cặp dương, tối đa 4 cặp âm có điểm baseline cao nhất và tối đa 4 cặp âm ngẫu nhiên còn lại mỗi mục. Có 591.800 cặp từ 76.443 mục có cặp được lấy mẫu. Mục có nhãn hợp lệ dù pool rỗng vẫn giữ trong mẫu số khi chấm. [Số liệu gói cuối](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số) · [Evaluator](../../src/matching/evaluation.py).
+
+### Kết quả validation
+
+| Cấu hình | Manual Q=213 | Automatic Q=235 | Tổng Q=448 |
+|---|---:|---:|---:|
+| Baseline theo ID, tiêu đề và tác giả | 0,755869 | 0,412766 | 0,575893 |
+| **`lr-1-plain` (được chọn)** | 0,755869 | 0,412766 | 0,575893 |
+| `lr-1-balanced` | 0,755869 | 0,412766 | 0,575893 |
+| `lr-10-plain` | 0,755869 | 0,412766 | 0,575893 |
+| `xgb-d3` | 0,755869 | 0,412766 | 0,575893 |
+| `xgb-d5` | 0,755869 | 0,412766 | 0,575893 |
+| `lambdamart-d3` | 0,755869 | 0,412766 | 0,575893 |
+| `lambdamart-d5` | 0,755869 | 0,412766 | 0,575893 |
+| `extra-trees-leaf4` | 0,755869 | 0,412766 | 0,575893 |
+| `extra-trees-leaf16` | 0,755869 | 0,412766 | 0,575893 |
+| `hist-gradient` | 0,755869 | 0,412766 | 0,575893 |
+
+**MRR@5 trên 448 mục từ 8 bài validation.** Tổng điểm nghịch đảo lần lượt là 161, 97 và 258 cho manual, automatic và toàn bộ. Khi bằng điểm, runner ưu tiên cấu hình đã fit rồi lấy cấu hình đầu tiên theo thứ tự khai báo. Cấu hình được khóa trước khi chấm test. Nguồn gốc là `model_run/validation.json` và `model_run/frozen.json` trong thư mục `submission/`. [Đối chiếu kết quả validation](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#52-huấn-luyện-trên-train-chọn-trên-validation).
+
+### Chấm test và phân tích lỗi
+
+**MRR@5 trên 428 mục từ 8 bài test.** Baseline và LR cùng đạt 189/260 = 0,726923 trên manual, 102/168 = 0,607143 trên automatic và 291/428 = 0,679907 trên toàn bộ. Mỗi MATCH được cả hai ranker xếp đúng hạng 1, nên trên 291 mục MATCH điểm đạt 1,000000. Trong cách chấm này, 137 mục NO_MATCH đóng góp 0 và vẫn nằm trong mẫu số. PENDING và mục chưa nhãn nằm ngoài mẫu số. Gói nộp có 91.299 dòng predictions, gồm 428 dòng test. [Bảng và mẫu số test](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào).
+
+**Ca khó trong replay lịch sử.** Với bài `2606.18172`, mục `Büyükçolaka` có đáp án `2512.12231` đứng thứ 11 trong 11 ứng viên. Cả 11 vector đặc trưng trùng nhau khi mục BibTeX thiếu tiêu đề và các tín hiệu tương đồng bằng 0, nên thứ tự arXiv ID quyết định hạng. Một thử nghiệm trên đúng corpus lịch sử cho thấy khôi phục URL arXiv đưa đáp án lên hạng 1. Bài này nằm ngoài cả ba tập của gói cuối. Hướng thử tiếp là kiểm tra khả năng khôi phục metadata trên một tập ca khó đã xác minh và khóa theo bài. [Audit ca lỗi](../milestone3/AUDIT_M3_QA_AND_POOL.md#4-phân-tích-ca-lỗi-test-duy-nhất-260618172--büyükçolaka-hạng-1111) · [Thử nghiệm khôi phục URL](../milestone3/BAO_CAO_BAN_GIAO_M1_M3.md) · [Phạm vi ca lịch sử](Nguyen-task.md).
+
+Khi có gói gốc, đối chiếu snapshot và selection hash trong `locked_selection/selection_manifest.json` và `model_run/run_manifest.json`, rồi nhóm `locked_selection/publications.csv` theo tập và nguồn nhãn để kiểm bảng split. Đọc `model_run/validation.json` để dựng lại bảng validation, kiểm model được chọn trong `model_run/frozen.json` và lấy tổng RR cùng Q từ `model_run/heldout_comparison.json` để dựng bảng test. Với kết quả LR, có thể tái tính bằng `evaluate_mrr` trên predictions và nhãn test của đúng selection. Bản điền này đã đối chiếu báo cáo gói cuối và runner trong repo. Các artifact gốc của gói rebuild chưa có trong checkout để kiểm trực tiếp. [Đường dẫn và hash](README.md) · [Cách chấm điểm](../../src/matching/evaluation.py).
+
+### Lời trình bày khoảng 1–2 phút
+
+> Mỗi mục BibTeX được so với các ứng viên trong cùng bài bằng bảy đặc trưng metadata. Logistic Regression cho xác suất khớp để xếp hạng và giữ lại năm ứng viên đầu. Nhóm chia theo bài để các mục và version của một bài luôn ở cùng tập. Tập train có 2.002 bài, còn validation và test mỗi tập có bốn bài gán tay và bốn bài gán tự động. Sampling giảm số cặp âm lúc huấn luyện. Lúc chấm, cả hai ranker đều dùng toàn bộ ứng viên của từng mục.
+>
+> Baseline và mười cấu hình đã fit cùng đạt 0,5759 trên validation. Theo quy tắc phá hòa, nhóm khóa Logistic Regression với C bằng 1 trước khi chấm test. Cả hai ranker cùng đạt 0,6799 trên 428 mục test. Chúng đưa đúng đáp án lên đầu ở cả 291 mục MATCH. 137 mục NO_MATCH vẫn nằm trong mẫu số và đóng góp 0, nên nếu chỉ xét MATCH thì điểm là 1,0.
+>
+> Với tám bài test và nhãn tự động dùng các tín hiệu gần với các đặc trưng xếp hạng, kết quả này chưa cho thấy lợi thế của Logistic Regression. Trong lượt thử cũ, có một mục thiếu tiêu đề khiến 11 ứng viên hòa điểm và đáp án rơi xuống hạng 11. Khôi phục URL đã đưa đáp án lên đầu trong thử nghiệm riêng trên dữ liệu cũ. Ca đó gợi ý nên đánh giá thêm trên một tập ca khó đã xác minh.

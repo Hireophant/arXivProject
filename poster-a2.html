@@ -524,6 +524,11 @@
     padding-left: 3.6mm;
   }
 
+  .strip-copy {
+    font-size: 11pt;
+    line-height: 1.28;
+  }
+
   .pill-head {
     background: var(--teal);
     color: #ffffff;
@@ -565,6 +570,11 @@
     gap: 1.1mm;
     border-right: 1px solid rgba(255, 255, 255, 0.25);
     padding-right: 3.6mm;
+  }
+
+  .footer-conclusion > p {
+    font-size: 11pt;
+    line-height: 1.3;
   }
 
   .footer-head {
@@ -772,7 +782,7 @@
         <span class="fill-zone__label" lang="vi">Trương Nguyễn Thành Danh — Bài toán &amp; lý do metadata khó đối chiếu (1–2 câu)</span>
         <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “We rank up to five arXiv reference candidates from the same citing paper for each BibTeX entry.” (Thêm 1 câu nêu lý do metadata từ LaTeX/S2 khó đối chiếu: tên viết tắt, lỗi parse tiêu đề, thiếu arXiv ID.)</span>
       </div>
-      <p class="navy-banner__stats">Full Corpus: 20,000 papers · 368,418 refs · 812,721 BibTeX | M3 Pool: 2,018 papers (20 manual v2, 1,998 auto; 91,299 labeled; 428 test)</p>
+      <p class="navy-banner__stats">Full Corpus: 20,000 papers · 368,418 refs · 812,721 BibTeX | M3 Pool: 2,018 papers (20 manual, 1,998 auto; 91,299 labeled; 428 test)</p>
       <p class="navy-banner__source">Source: team rebuild docs (<code>docs/poster/README.md</code>, <code>KICH_BAN_HOP_TEAM_20261201.md</code>); local <code>m3_submission_rebuild_20261130</code> not in checkout.</p>
     </div>
   </section>
@@ -795,10 +805,10 @@
         <!-- FILL [Khánh]: Cleaning (title, author keys, arXiv ID) & manual/automatic labeling/QA (max 3 lines) -->
         <div class="fill-zone">
           <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Chuẩn hóa title/author keys/arXiv ID &amp; cách gán/kiểm nhãn manual/automatic (tối đa 3 dòng)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Cleaners unwrap LaTeX titles, map authors to surname-initials keys, and extract arXiv IDs (incl. 10.48550). Manual v2 (20 papers, ≥26 MATCH/paper) and automatic cascade (10% pool) are schema-validated.”</span>
+          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Cleaners unwrap LaTeX titles, map authors to surname-initials keys, and extract arXiv IDs (incl. 10.48550). Manual (20 papers, ≥26 MATCH/paper) and automatic cascade (10% pool) are schema-validated.”</span>
         </div>
 
-        <table class="num-table" aria-label="Label statistics for manual v2 and automatic pools">
+        <table class="num-table" aria-label="Label statistics for manual and automatic pools">
           <thead>
             <tr>
               <th scope="col">Pool</th>
@@ -809,7 +819,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>Manual v2</td><td>20</td><td>1,299</td><td>858 (66.1%)</td><td>441 (33.9%)</td></tr>
+            <tr><td>Manual</td><td>20</td><td>1,299</td><td>858 (66.1%)</td><td>441 (33.9%)</td></tr>
             <tr><td>Automatic</td><td>1,998</td><td>90,000</td><td>35,394 (39.3%)</td><td>54,606 (60.7%)</td></tr>
             <tr class="row-total"><td>Total</td><td>2,018</td><td>91,299</td><td>36,252 (39.7%)</td><td>55,047 (60.3%)</td></tr>
           </tbody>
@@ -888,7 +898,7 @@
         <div class="example-pair">
           <!-- FILL [Khánh]: Verified MATCH example (max 2-3 lines).
                Source to verify: output/m3_submission_rebuild_20261130/submission/model_run/labels.jsonl.gz
-               (e.g., line 189 for 2602.03378 / CaNeGui09 -> 0709.1163, manual v2) & accepted_m2_edits.jsonl (line 265),
+               (e.g., line 189 for 2602.03378 / CaNeGui09 -> 0709.1163, manual) & accepted_m2_edits.jsonl (line 265),
                or docs/poster/Khanh-task.md -->
           <div class="fill-zone">
             <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Ví dụ MATCH đã xác minh (tối đa 2–3 dòng)</span>
@@ -927,7 +937,7 @@
           </div>
           <div class="spot-metric">
             <strong>291 / 291 (#1)</strong>
-            <span>All test MATCH ranked #1 (Q = 428)</span>
+            <span>Correct reference ranked first for all 291 test matches</span>
           </div>
           <div class="spot-metric">
             <strong>&gt;5 (DOI) → #1 (final)</strong>
@@ -1085,35 +1095,43 @@
   </div>
 
   <!-- Row 4: Full-Width 3-Panel Data Strip (Trần Thuận Khang) -->
-  <section class="bottom-strip" aria-label="Modeling, Test Evaluation, and Error Analysis by Trần Thuận Khang">
+  <section class="bottom-strip" aria-label="Modeling, test results and interpretation">
     <!-- Panel 1: Modeling & Split -->
     <div class="strip-col">
       <h2 class="pill-head">Modeling &amp; Split</h2>
-      <!-- FILL [Khang]: LR pair scoring & top-5 ranking, 2,002/8/8 paper split, train-only sampling, and tie-break rule for lr-1-plain (2-3 sentences) -->
-      <div class="fill-zone" style="flex:1;">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Chấm cặp LR &amp; xếp top 5, split 2,002/8/8, sampling chỉ trên train &amp; chọn <code>lr-1-plain</code> (2–3 câu)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Logistic Regression scores each same-paper (entry, candidate) vector by positive probability and ranks top 5 (ties broken by normalized ID). Paper split is 2,002 train (591,800 sampled pairs from 76,443 queries) / 8 valid (448) / 8 test (428); baseline and 10 fitted configs all tied at 258/448 = 0.5759 on valid, selecting <code>lr-1-plain</code> (C=1) by preset order.”</span>
-      </div>
+      <p class="strip-copy">For each BibTeX entry, logistic regression (LR) scores every reference candidate from the same paper using seven metadata features. The five highest match probabilities determine the ranking, with ties broken by normalized arXiv ID.</p>
+      <table class="num-table" aria-label="Publication-level split and labeled entry counts">
+        <thead>
+          <tr><th scope="col">Split by paper</th><th scope="col">Papers</th><th scope="col">Labeled entries</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Train</td><td>2,002</td><td>90,423</td></tr>
+          <tr><td>Validation</td><td>8</td><td>448</td></tr>
+          <tr><td>Test</td><td>8</td><td>428</td></tr>
+        </tbody>
+      </table>
+      <p class="strip-copy"><strong>Training.</strong> We kept every positive pair and sampled up to four high-scoring and four random remaining negatives per entry. This yielded 591,800 pairs from 76,443 entries.</p>
+      <p class="strip-copy"><strong>Selection.</strong> The baseline and all 10 fitted configurations tied on validation (258/448 = 0.5759). Our tie-break rule selected logistic regression (C=1). We then tested both methods on all candidates for each entry.</p>
       <div class="formula-box">
-        <div><strong>Baseline:</strong> 2·I(id=1) + 0.7·title_jac + 0.3·auth_jac</div>
-        <div><strong>MRR@5:</strong> (1/Q) Σ 1/rank<sub>i</sub> (Q = labeled entries; miss &gt;5 or NO_MATCH = 0; PENDING excluded)</div>
+        <div><strong>Baseline</strong> = 2 points for a matching arXiv ID + 0.7 × title similarity + 0.3 × author similarity</div>
+        <div><strong>MRR@5</strong> averages a score over all labeled entries. A correct reference at rank 1 earns 1 point, rank 2 earns ½, and so on through rank 5. All other entries earn 0.</div>
       </div>
     </div>
 
     <!-- Panel 2: Test MRR@5 Results & Charts -->
     <div class="strip-col">
-      <h2 class="pill-head">Test MRR@5 (Q = 428)</h2>
+      <h2 class="pill-head">Test MRR@5 (428 entries)</h2>
       <table class="num-table" aria-label="Held-out test MRR@5 results">
         <thead>
           <tr>
-            <th scope="col">Test (4+4 papers)</th>
-            <th scope="col">Q</th>
+            <th scope="col">Label source</th>
+            <th scope="col">Test entries</th>
             <th scope="col">Baseline</th>
             <th scope="col">LR</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Manual v2</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
+          <tr><td>Human-labeled</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
           <tr><td>Automatic</td><td>168</td><td>0.6071</td><td>0.6071</td></tr>
           <tr class="row-total"><td>Overall</td><td>428</td><td>0.6799</td><td>0.6799</td></tr>
         </tbody>
@@ -1143,7 +1161,7 @@
             <text x="294" y="58">1.0</text>
           </g>
           <g font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">
-            <text x="0" y="12">Manual v2</text>
+            <text x="0" y="12">Manual</text>
             <rect x="74" y="3" width="159.9" height="10" fill="#0e7490"/>
             <text x="299" y="12" font-family="IBM Plex Mono, monospace" font-weight="600">0.7269</text>
 
@@ -1163,18 +1181,14 @@
           <text x="302.5" y="76" font-family="IBM Plex Sans, sans-serif" font-size="9.5" font-weight="700" fill="#0b2a4a" text-anchor="middle">NO_MATCH: 137</text>
         </svg>
       </div>
-      <p class="table-caption">Scope: 8 test papers (4 manual + 4 auto, Q=428); MATCH-only = 291/291 (1.0000). Source: <code>docs/poster/Khang-task.md</code> &amp; team rebuild docs.</p>
+      <p class="table-caption">Four test papers per group. The highest possible MRR@5 was <strong>189/260 = 0.7269</strong> for human labels and <strong>102/168 = 0.6071</strong> for automatic labels. Both methods reached each maximum.</p>
     </div>
 
     <!-- Panel 3: Error Analysis & Limits -->
     <div class="strip-col">
       <h2 class="pill-head">Analysis &amp; Limits</h2>
-      <!-- FILL [Khang]: Test analysis & limits (max 3 lines): 291/291 MATCH #1, 137 NO_MATCH=0 -> 291/428=0.6799, 8-paper scope & auto-label signal overlap; add sourced hard case with exact scope only -->
-      <div class="fill-zone" style="flex:1;">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Phân tích kết quả, giới hạn &amp; ca khó có nguồn (tối đa 3 dòng)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Both rankers rank 291/291 MATCH #1; 137 NO_MATCH score 0, giving 291/428 = 0.6799 overall. Test has 8 papers and auto labels use cues close to the model; optional hard case (e.g., <code>Büyükçolaka</code>, rank 11 in historical replay, outside final split) must state scope.”</span>
-      </div>
-      <div style="font-size:10.8pt; font-weight:600; color:var(--navy); text-align:right;">Prepared by Trần Thuận Khang</div>
+      <p class="strip-copy"><strong>Why is the maximum below 1?</strong> Only 291 of the 428 test entries had a correct reference among their candidates. Both methods ranked it first every time. The other 137 entries each earned zero, so the highest possible overall score was 291/428 = 0.6799.</p>
+      <p class="strip-copy"><strong>How far does this extend?</strong> The test covers eight papers. Automatic labels use arXiv IDs, titles and authors, the same evidence the rankers use. A larger, independently labeled test would help compare the methods on harder cases.</p>
     </div>
   </section>
 
@@ -1185,11 +1199,7 @@
         <h2>Conclusion &amp; Contribution</h2>
         <i></i>
       </div>
-      <!-- FILL [Khang]: Conclusion sentence (1 sentence) -->
-      <div class="fill-zone fill-zone--dark fill-zone--compact">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Kết luận (1 câu)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “On 428 labeled test entries from eight papers, logistic regression and the baseline both achieved MRR@5 of 0.6799 and ranked all 291 MATCH entries first.”</span>
-      </div>
+      <p>On these eight test papers, the ID, title and author baseline matched logistic regression on all 291 entries with a known match and reached the same overall MRR@5 of 0.6799.</p>
       <!-- FILL [Team]: Highlighted contribution (1 sentence — PENDING TEAM APPROVAL / CHỜ CẢ NHÓM DUYỆT) -->
       <div class="fill-zone fill-zone--dark fill-zone--compact">
         <span class="fill-zone__label" lang="vi">Cả nhóm duyệt — Đóng góp nổi bật muốn nhấn mạnh (1 câu · chờ cả nhóm duyệt)</span>
