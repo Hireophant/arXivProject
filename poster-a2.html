@@ -792,11 +792,9 @@
           <span class="card-head__owner">Mai Đăng Khánh</span>
         </div>
 
-        <!-- FILL [Khánh]: Cleaning (title, author keys, arXiv ID) & manual/automatic labeling/QA (max 3 lines) -->
-        <div class="fill-zone">
-          <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Chuẩn hóa title/author keys/arXiv ID &amp; cách gán/kiểm nhãn manual/automatic (tối đa 3 dòng)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Cleaners unwrap LaTeX titles, map authors to surname-initials keys, and extract arXiv IDs (incl. 10.48550). Manual v2 (20 papers, ≥26 MATCH/paper) and automatic cascade (10% pool) are schema-validated.”</span>
-        </div>
+        <p>We unwrap LaTeX in titles, normalize case and spacing, and convert names to surname–initial keys on both sides. In BibTeX, we also extract cited IDs from arXiv links, markers and arXiv DOIs.</p>
+        <p><strong>Manual.</strong> An annotator compares the entry with every reference in the citing paper. A reviewer checks the evidence. Unresolved cases stay pending.</p>
+        <p><strong>Automatic.</strong> The rules check arXiv ID, then exact title and first author, then title similarity and shared authors. Verifying a source URL changed one training label to MATCH.</p>
 
         <table class="num-table" aria-label="Label statistics for manual v2 and automatic pools">
           <thead>
@@ -814,7 +812,7 @@
             <tr class="row-total"><td>Total</td><td>2,018</td><td>91,299</td><td>36,252 (39.7%)</td><td>55,047 (60.3%)</td></tr>
           </tbody>
         </table>
-        <p class="table-caption">Scope: M3 pool (2,018 / 20,000 papers; auto covers 1,998 / 19,980 = 10% non-manual). Source: <code>docs/poster/Khanh-task.md</code> &amp; team rebuild docs.</p>
+        <p class="table-caption">Labeled BibTeX entries in the 30 Nov rebuild. Each manual paper has ≥26 matches. Automatic labeling covers 1,998 of the other 19,980 papers (10%).</p>
       </section>
 
       <!-- Card L2: Label Format & Trace -->
@@ -853,7 +851,7 @@
 
               <text x="185" y="19" font-size="11.5" font-weight="700" fill="#0b2a4a">2. Cleaned Fields</text>
               <text x="185" y="35" font-size="10.5" font-family="IBM Plex Mono, monospace" fill="#475569">title_clean</text>
-              <text x="185" y="50" font-size="10.5" font-family="IBM Plex Mono, monospace" fill="#475569">author_keys, cited_ids</text>
+              <text x="185" y="50" font-size="10.5" font-family="IBM Plex Mono, monospace" fill="#475569">author_keys</text>
 
               <text x="366" y="19" font-size="11.5" font-weight="700" fill="#0b2a4a">3. Pool Label</text>
               <text x="366" y="35" font-size="10.5" fill="#0e7490" font-weight="700">MATCH: [0, 1, 0] → ID(B)</text>
@@ -867,11 +865,9 @@
           <span><code>PENDING</code> excluded from train/eval</span>
         </div>
 
-        <!-- FILL [Khánh]: One real LabelRow line from output/m3_submission_rebuild_20261130/submission/model_run/labels.jsonl.gz (1 line) -->
-        <div class="fill-zone">
-          <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Một dòng nhãn thật từ gói cuối (1 dòng)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> <code>[paper ID] / [citation key] | [status] | [target ID hoặc null] | [label source]</code> (trích từ <code>labels.jsonl.gz</code>; ô chờ xác minh).</span>
-        </div>
+        <p><code>2602.03378 / CaNeGui09 | MATCH | 0709.1163 | manual</code></p>
+        <p class="table-caption">Selected fields from label 189, as documented in the team’s rebuild notes. Each entry has one label and one prediction row. It can generate many entry–candidate pairs.</p>
+        <p class="table-caption"><code>evidence</code> records the reason, <code>annotator</code> and <code>reviewer</code> record attribution, and <code>rule_version</code> identifies the automatic rule.</p>
       </section>
 
       <!-- Card L3: Verified Cases (Balanced 3rd Card on Left) -->
@@ -886,24 +882,23 @@
         </div>
 
         <div class="example-pair">
-          <!-- FILL [Khánh]: Verified MATCH example (max 2-3 lines).
-               Source to verify: output/m3_submission_rebuild_20261130/submission/model_run/labels.jsonl.gz
-               (e.g., line 189 for 2602.03378 / CaNeGui09 -> 0709.1163, manual v2) & accepted_m2_edits.jsonl (line 265),
-               or docs/poster/Khanh-task.md -->
-          <div class="fill-zone">
-            <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Ví dụ MATCH đã xác minh (tối đa 2–3 dòng)</span>
-            <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> Ghi <code>[paper ID] / [citation key]</code>, ID đúng (<code>groundtruth_arxiv_id</code>), nguồn nhãn và bằng chứng đối chiếu (ô chờ — chưa xác minh gói cuối local).</span>
+          <div>
+            <h3>MATCH · <code>CaNeGui09</code></h3>
+            <p>The source gives <i>The electronic properties of graphene</i>. Its title matches reference <code>0709.1163</code> exactly after cleaning, and both records include F. Guinea and A. K. Geim. One of 56 pairs is positive.</p>
           </div>
-
-          <!-- FILL [Khánh]: Verified NO_MATCH example (max 2-3 lines).
-               Source to verify: output/m3_submission_rebuild_20261130/submission/model_run/labels.jsonl.gz
-               + same-paper candidate pool in submission/corpus/tables/references/*.parquet
-               (confirm full same-paper pool checked; do not use missing metadata alone as NO_MATCH proof) -->
-          <div class="fill-zone">
-            <span class="fill-zone__label" lang="vi">Mai Đăng Khánh — Ví dụ NO_MATCH đã xác minh (tối đa 2–3 dòng)</span>
-            <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> Ghi <code>[paper ID] / [citation key]</code>, xác nhận đã rà đủ candidate pool cùng bài và căn cứ xác nhận không có ứng viên tương ứng (ô chờ — chưa xác minh gói cuối local).</span>
+          <div>
+            <h3>NO_MATCH · <code>ReSi78</code></h3>
+            <p>The citation names Reed and Simon’s 1978 book <i>Analysis of Operators</i>. None of the 56 references has its title or either author. All 56 pairs are negative.</p>
           </div>
         </div>
+        <table aria-label="Selected fields of ReSi78 before and after cleaning">
+          <thead><tr><th scope="col">ReSi78</th><th scope="col">Raw BibTeX</th><th scope="col">Cleaned</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Title ending</th><td>vol IV: Analysis of Operators</td><td>vol iv: analysis of operators</td></tr>
+            <tr><th scope="row">Authors</th><td>M. Reed, B. Simon</td><td><code>reed m</code>, <code>simon b</code></td></tr>
+          </tbody>
+        </table>
+        <p class="table-caption">Both examples use paper <code>2602.03378</code>. Source bibliography lines 1216 and 1284, complete M1 candidate pool, and <a href="docs/poster/Khanh-task.md">Khánh’s evidence notes</a>.</p>
       </section>
     </div>
 
