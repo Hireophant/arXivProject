@@ -1,0 +1,44 @@
+{
+  "repository": "https://github.com/K-Dense-AI/scientific-agent-skills",
+  "commit": "4c84072e38c381581b8217a314211d24cc20a4d3",
+  "installed_on": "2026-12-01",
+  "scope": "repository",
+  "skills": [
+    {
+      "source_path": "skills/citation-management",
+      "original_name": "citation-management",
+      "installed_name": "citation-management",
+      "reused_identical_skill": false,
+      "source_sha256": "5128d6bfc4e1ac4e47f85d2d54dc3545bd099e4a2335607e1f80704d12bc0134",
+      "name_adjusted": false,
+      "installed_sha256": "5128d6bfc4e1ac4e47f85d2d54dc3545bd099e4a2335607e1f80704d12bc0134"
+    },
+    {
+      "source_path": "skills/pptx-posters",
+      "original_name": "pptx-posters",
+      "installed_name": "pptx-posters",
+      "reused_identical_skill": false,
+      "source_sha256": "1349c8f281a07ed2502e8336578b5d6a2e705070efa416c452f40157d7682574",
+      "name_adjusted": false,
+      "installed_sha256": "1349c8f281a07ed2502e8336578b5d6a2e705070efa416c452f40157d7682574"
+    },
+    {
+      "source_path": "skills/scientific-visualization",
+      "original_name": "scientific-visualization",
+      "installed_name": "scientific-visualization",
+      "reused_identical_skill": false,
+      "source_sha256": "1fdf6ba30a4a3fd97aacead81db69246ed789ab698c08835d637c6b799da1bb4",
+      "name_adjusted": false,
+      "installed_sha256": "1fdf6ba30a4a3fd97aacead81db69246ed789ab698c08835d637c6b799da1bb4"
+    },
+    {
+      "source_path": "skills/scientific-writing",
+      "original_name": "scientific-writing",
+      "installed_name": "scientific-writing",
+      "reused_identical_skill": false,
+      "source_sha256": "5e5ac2e052d1384d6bef417d21486790c19054cde969c189d7915b788bcc0a78",
+      "name_adjusted": false,
+      "installed_sha256": "5e5ac2e052d1384d6bef417d21486790c19054cde969c189d7915b788bcc0a78"
+    }
+  ]
+}

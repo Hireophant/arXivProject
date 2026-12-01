@@ -107,6 +107,9 @@ Thumbs.db
 Desktop.ini
 
 # Keep source, notebooks, docs and requirements tracked.
+# Local backup of skills outside the poster workflow.
+/.agents/skill-archive/
+
 # Do not ignore all JSON/CSV/TeX/BibTeX/archive files by extension:
 # small deliberate test fixtures may need those formats.
 # Notebook cell outputs must be cleared before commit; .gitignore cannot

@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2 Poster Frame Template — arXiv Reference Matching Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  @page { size: 420mm 594mm; margin: 0; }
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f4f0;
+    --surface-warm: #faf9f6;
+    --ink: #14181f;
+    --muted: #4b5563;
+    --accent: #b31b1b;       /* arXiv archival crimson */
+    --accent-soft: #fdf2f2;
+    --rule: rgba(20, 24, 31, 0.14);
+    --rule-mid: rgba(20, 24, 31, 0.30);
+
+    --font-display: "Source Serif 4", Georgia, serif;
+    --font-text: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #e5e4e0;
+    color: var(--ink);
+    font-family: var(--font-text);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .preview {
+    margin: 16px auto;
+    position: relative;
+  }
+
+  .poster {
+    width: 420mm;
+    height: 594mm;
+    padding: 13mm 16mm;
+    background: var(--bg);
+    transform-origin: top left;
+    display: flex;
+    flex-direction: column;
+    gap: 4.5mm;
+    font-size: 14.6pt;
+    line-height: 1.32;
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  h1, h2, h3, p, dl, dd, dt { margin: 0; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .owner-line {
+    font-size: 12pt;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  /* Open drafting frame for teammates to fill */
+  .fill-zone {
+    border: 1px solid var(--rule-mid);
+    background: var(--surface-warm);
+    padding: 2.4mm 3.2mm;
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+  }
+
+  .fill-zone__head {
+    font-size: 12pt;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .fill-zone__prompt {
+    font-size: 13pt;
+    line-height: 1.34;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* ── Tier 1: Academic Masthead ── */
+  .masthead {
+    display: grid;
+    grid-template-columns: 1.62fr 0.88fr;
+    gap: 8mm;
+    padding-bottom: 3.4mm;
+    border-bottom: 2px solid var(--ink);
+    align-items: end;
+  }
+
+  .masthead__venue {
+    font-size: 12.8pt;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 1.3mm;
+  }
+
+  .masthead h1 {
+    font-family: var(--font-display);
+    font-size: 37pt;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 2.2mm;
+    color: var(--ink);
+  }
+
+  .masthead__lead {
+    font-size: 15pt;
+    line-height: 1.35;
+    color: var(--ink);
+    max-width: 242mm;
+    margin-bottom: 2mm;
+  }
+
+  .masthead__authors {
+    font-size: 13.8pt;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .masthead__spec {
+    background: var(--surface);
+    border-top: 2px solid var(--accent);
+    padding: 2.4mm 3.4mm;
+    font-size: 12.6pt;
+    line-height: 1.4;
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: 26mm 1fr;
+    row-gap: 1mm;
+    column-gap: 2.5mm;
+  }
+
+  .spec-grid dt {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .spec-grid dd {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ── Pipeline Architecture Strip ── */
+  .pipeline-band {
+    background: var(--surface-warm);
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 2.2mm 3mm;
+  }
+
+  .pipeline-band svg {
+    display: block;
+    width: 100%;
+    height: 22.5mm;
+  }
+
+  /* ── Tier 2: Centerpiece (Nguyen's 7 Features) ── */
+  .centerpiece {
+    border: 1.5px solid var(--ink);
+    border-top: 3.5px solid var(--accent);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .centerpiece__header {
+    background: var(--ink);
+    color: #ffffff;
+    padding: 2.8mm 4.5mm;
+    display: grid;
+    grid-template-columns: 1.18fr 1.32fr;
+    gap: 6mm;
+    align-items: center;
+  }
+
+  .centerpiece__eyebrow {
+    font-size: 11.6pt;
+    font-weight: 600;
+    color: #f3b5b5;
+    margin-bottom: 0.7mm;
+    display: block;
+  }
+
+  .centerpiece__title {
+    font-family: var(--font-display);
+    font-size: 22.5pt;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    color: #ffffff;
+  }
+
+  .centerpiece__metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4mm;
+    border-left: 1px solid rgba(255, 255, 255, 0.22);
+    padding-left: 5mm;
+  }
+
+  .hero-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35mm;
+  }
+
+  .hero-stat strong {
+    font-size: 18pt;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.1;
+  }
+
+  .hero-stat strong span {
+    color: #f3b5b5;
+  }
+
+  .hero-stat span {
+    font-size: 11.6pt;
+    line-height: 1.26;
+    color: #d6d9df;
+  }
+
+  .centerpiece__body {
+    padding: 3.2mm 4.5mm 3.4mm;
+    display: grid;
+    grid-template-columns: 1.24fr 0.86fr;
+    gap: 7mm;
+    align-items: stretch;
+  }
+
+  .col-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3mm;
+    border-bottom: 1px solid var(--rule-mid);
+    padding-bottom: 1.1mm;
+  }
+
+  .section-title-row h2,
+  .section-title-row h3 {
+    font-family: var(--font-display);
+    font-size: 18.5pt;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  /* ── Tables ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13.4pt;
+    line-height: 1.24;
+  }
+
+  th {
+    font-size: 11.8pt;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 1.5px solid var(--ink);
+    padding: 1mm 1.3mm;
+    vertical-align: bottom;
+  }
+
+  td {
+    border-bottom: 1px solid var(--rule);
+    padding: 1.15mm 1.3mm;
+    vertical-align: top;
+  }
+
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+
+  .num-table th:not(:first-child),
+  .num-table td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  tr.row-total td {
+    border-top: 1.5px solid var(--ink);
+    border-bottom: 0;
+    background: var(--surface);
+    font-weight: 700;
+    padding-top: 1.3mm;
+    padding-bottom: 1.3mm;
+  }
+
+  .feature-table td:first-child {
+    width: 30%;
+    white-space: nowrap;
+  }
+
+  .feature-table td:nth-child(2) {
+    width: 14%;
+    font-size: 11.8pt;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .feature-table td.role-muted {
+    color: var(--muted);
+  }
+
+  /* ── Case Study Panel inside Centerpiece ── */
+  .case-panel {
+    background: var(--surface);
+    padding: 2.6mm 3.4mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.8mm;
+  }
+
+  .case-panel h3 {
+    font-family: var(--font-display);
+    font-size: 16.5pt;
+    font-weight: 700;
+  }
+
+  .case-table th:first-child { width: 46%; }
+  .case-table th:not(:first-child),
+  .case-table td:not(:first-child) {
+    text-align: right;
+  }
+
+  .case-table td.true-val {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .viz-box {
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    padding: 1.8mm 2.6mm;
+  }
+
+  .viz-box__title {
+    font-size: 11.8pt;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 0.9mm;
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+  }
+
+  .viz-box__sub {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .viz-box svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ── Tier 3: Spacious Supporting Columns (Khanh | Khang) ── */
+  .tier-bottom {
+    display: grid;
+    grid-template-columns: 0.96fr 1.04fr;
+    gap: 8mm;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .support-section {
+    border-top: 2px solid var(--ink);
+    padding-top: 2.4mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2mm;
+  }
+
+  .support-top {
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .support-section h2 {
+    font-family: var(--font-display);
+    font-size: 18.5pt;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .prose {
+    font-size: 13.8pt;
+    line-height: 1.32;
+    color: var(--ink);
+  }
+
+  .note {
+    font-size: 12.2pt;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+
+  .formula-strip {
+    background: var(--surface);
+    padding: 1.8mm 2.8mm;
+    border-left: 2.5px solid var(--accent);
+    font-family: var(--font-mono);
+    font-size: 11.4pt;
+    line-height: 1.4;
+  }
+
+  .khang-split {
+    display: grid;
+    grid-template-columns: 0.96fr 1.04fr;
+    gap: 4mm;
+    align-items: stretch;
+  }
+
+  .khang-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .khang-right {
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .example-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3mm;
+    flex: 1;
+  }
+
+  .fill-zone--tall {
+    flex: 1;
+    min-height: 22mm;
+    justify-content: flex-start;
+  }
+
+  .schema-inline {
+    display: flex;
+    justify-content: space-between;
+    gap: 3mm;
+    background: var(--surface);
+    padding: 1.6mm 2.6mm;
+    font-size: 12.2pt;
+  }
+
+  /* ── Footer ── */
+  .poster-footer {
+    border-top: 2px solid var(--ink);
+    padding-top: 2.6mm;
+    display: grid;
+    grid-template-columns: 1.14fr 0.86fr;
+    gap: 6mm;
+    align-items: center;
+  }
+
+  .dataset-summary {
+    font-size: 13.2pt;
+    line-height: 1.36;
+  }
+
+  .qr-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm;
+  }
+
+  .qr-item {
+    background: var(--surface);
+    border: 1px solid var(--rule-mid);
+    padding: 2mm 2.8mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2.5mm;
+  }
+
+  .qr-item__label {
+    font-size: 13pt;
+    font-weight: 700;
+    display: block;
+  }
+
+  .qr-item__url {
+    font-size: 11.4pt;
+    color: var(--muted);
+    display: block;
+    margin-top: 0.3mm;
+    font-style: italic;
+  }
+
+  .qr-square {
+    width: 12.5mm;
+    height: 12.5mm;
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    font-size: 9.5pt;
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  @media screen {
+    .poster {
+      box-shadow: 0 12px 48px rgba(20, 24, 31, 0.16);
+    }
+  }
+
+  @media print {
+    html, body {
+      width: 420mm;
+      height: 594mm;
+      margin: 0;
+      background: #ffffff;
+    }
+    .preview {
+      margin: 0 !important;
+      width: 420mm !important;
+      height: 594mm !important;
+    }
+    .poster {
+      transform: none !important;
+      box-shadow: none;
+      margin: 0;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    section, table, svg {
+      break-inside: avoid;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="preview">
+<main class="poster" aria-label="A2 Poster Frame Template for arXiv Reference Matching Pipeline">
+
+  <!-- Tier 1: Academic Paper Masthead -->
+  <header class="masthead">
+    <div>
+      <p class="masthead__venue">arXiv Reference Matching Pipeline (A2 Layout Frame)</p>
+      <h1>Matching BibTeX Citations to arXiv&nbsp;References</h1>
+      <p class="masthead__lead">For each BibTeX entry extracted from LaTeX, rank candidate references with an arXiv ID inside the same citing paper and return up to <strong>5 ranked candidates</strong>. <span class="note" style="font-style:italic;">(Danh refines final intro)</span></p>
+      <p class="masthead__authors">Trương Nguyễn Thành Danh, Trần Thuận Khang, Mai Đăng Khánh, Huỳnh Duy Nguyên</p>
+    </div>
+
+    <aside class="masthead__spec" aria-label="Locked submission metadata and corpus scale">
+      <dl class="spec-grid">
+        <dt>Release</dt>
+        <dd><code>m3_submission_rebuild_20261130</code></dd>
+        <dt>Snapshot</dt>
+        <dd><code>07b71953</code> (Selection <code>c19e67b2</code>)</dd>
+        <dt>Corpus</dt>
+        <dd>20,000 papers, 368,418 refs, 812,721 BibTeX</dd>
+        <dt>M3 Pool</dt>
+        <dd>2,018 papers (20 manual v2, 1,998 auto)</dd>
+      </dl>
+    </aside>
+  </header>
+
+  <!-- Pipeline Overview Strip (Danh) -->
+  <section class="pipeline-band" aria-label="End-to-end pipeline overview">
+    <svg viewBox="0 0 1440 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pipe-title">
+      <title id="pipe-title">Pipeline flow from M1 metadata and M2 BibTeX into M3 cleaning, labeling, and seven features, then top-5 ranking and six Parquet tables</title>
+      <defs>
+        <marker id="arr-dark" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+          <path d="M0 0.5 L6.5 3.5 L0 6.5 Z" fill="#14181f"/>
+        </marker>
+        <marker id="arr-red" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+          <path d="M0 0.5 L6.5 3.5 L0 6.5 Z" fill="#b31b1b"/>
+        </marker>
+      </defs>
+
+      <rect x="2" y="4" width="305" height="37" fill="#ffffff" stroke="#14181f" stroke-width="1.5"/>
+      <rect x="2" y="55" width="305" height="37" fill="#ffffff" stroke="#14181f" stroke-width="1.5"/>
+      <rect x="424" y="5" width="420" height="86" fill="#fdf2f2" stroke="#b31b1b" stroke-width="2"/>
+      <rect x="956" y="5" width="280" height="86" fill="#ffffff" stroke="#14181f" stroke-width="1.5"/>
+      <rect x="1310" y="5" width="128" height="86" fill="#14181f"/>
+
+      <g fill="none" stroke="#14181f" stroke-width="1.8" marker-end="url(#arr-dark)">
+        <path d="M307 22 H366 V38 H414"/>
+        <path d="M307 73 H366 V57 H414"/>
+      </g>
+      <path d="M844 48 H946" fill="none" stroke="#b31b1b" stroke-width="2" marker-end="url(#arr-red)"/>
+      <path d="M1236 48 H1300" fill="none" stroke="#14181f" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+
+      <g font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#4b5563" text-anchor="middle">
+        <text x="366" y="14">368,418 refs</text>
+        <text x="366" y="90">812,721 BibTeX</text>
+        <text x="898" y="37" fill="#b31b1b" font-weight="600">7 features</text>
+        <text x="1272" y="37">Top 5</text>
+      </g>
+
+      <g font-family="IBM Plex Sans, sans-serif" fill="#14181f">
+        <text x="154" y="27" font-size="17" font-weight="600" text-anchor="middle">M1: Metadata and references</text>
+        <text x="154" y="78" font-size="17" font-weight="600" text-anchor="middle">M2: LaTeX and BibTeX</text>
+
+        <text x="634" y="38" font-size="19" font-weight="700" fill="#b31b1b" text-anchor="middle">M3: Cleaning, Labeling, and 7 Features</text>
+        <text x="634" y="67" font-size="15.5" font-weight="500" fill="#4b5563" text-anchor="middle">91,299 labeled entries, pair scoring input</text>
+
+        <text x="1096" y="38" font-size="19" font-weight="700" text-anchor="middle">Ranking and MRR@5</text>
+        <text x="1096" y="67" font-size="15.5" font-weight="500" fill="#4b5563" text-anchor="middle">Logistic Regression, 428 test entries</text>
+
+        <text x="1374" y="41" font-size="19" font-weight="700" fill="#ffffff" text-anchor="middle">Dataset</text>
+        <text x="1374" y="67" font-size="14.5" font-weight="500" fill="#d6d9df" text-anchor="middle">6 Parquet tables</text>
+      </g>
+    </svg>
+  </section>
+
+  <!-- Tier 2: THE CENTERPIECE (Nguyen's 7 Explainable Features) -->
+  <section class="centerpiece" aria-label="Centerpiece frame: Seven Explainable Features by Huỳnh Duy Nguyên">
+    <div class="centerpiece__header">
+      <div>
+        <span class="centerpiece__eyebrow">Key Contribution: Feature Engineering (Huỳnh Duy Nguyên, Draft Frame)</span>
+        <h2 class="centerpiece__title">Seven Explainable Features Built for Noisy Citation Metadata</h2>
+      </div>
+      <div class="centerpiece__metrics">
+        <div class="hero-stat">
+          <strong><span>291 / 291</span></strong>
+          <span>MATCH entries ranked #1 on locked test set</span>
+        </div>
+        <div class="hero-stat">
+          <strong>0.6799</strong>
+          <span>Test MRR@5 on all 428 entries (incl. 137 NO_MATCH)</span>
+        </div>
+        <div class="hero-stat">
+          <strong><span>Rank &gt;5 → 1</span></strong>
+          <span>CaNeGui09 after recovering title from M2 source</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="centerpiece__body">
+      <div class="col-stack" style="justify-content:space-between;">
+        <div class="col-stack">
+          <div class="section-title-row">
+            <h3>Feature Specification per Entry–Candidate Pair</h3>
+            <span class="owner-line">Huỳnh Duy Nguyên</span>
+          </div>
+
+          <div class="fill-zone">
+            <span class="fill-zone__head">Nguyen to fill: Design summary (2–3 sentences)</span>
+            <span class="fill-zone__prompt">Explain entry–candidate pair unit, why title/author/ID signals cover noisy metadata, and zero-denominator / missing-flag conventions.</span>
+          </div>
+
+          <table class="feature-table" aria-label="Seven ranking features template table">
+            <thead>
+              <tr><th>Feature</th><th>Group</th><th>Formula and Rationale (Nguyen edits)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>title_jaccard</code></td>
+                <td>Title</td>
+                <td>Word-set overlap of normalized titles; handles word reordering.</td>
+              </tr>
+              <tr>
+                <td><code>title_char_3gram</code></td>
+                <td>Title</td>
+                <td>Alphanumeric 3-gram Jaccard on titles; catches spelling or split shifts.</td>
+              </tr>
+              <tr>
+                <td><code>author_jaccard</code></td>
+                <td>Authors</td>
+                <td>Author-key set overlap; separates papers with similar titles.</td>
+              </tr>
+              <tr>
+                <td><code>author_coverage</code></td>
+                <td>Authors</td>
+                <td>Shared author keys over smaller set; handles shortened <code>et al.</code> lists.</td>
+              </tr>
+              <tr>
+                <td><code>arxiv_id_signal</code></td>
+                <td>ID Signal</td>
+                <td>+1 single ID match, −1 mismatch, 0 when missing or conflicting.</td>
+              </tr>
+              <tr>
+                <td><code>title_missing</code></td>
+                <td class="role-muted">Missing</td>
+                <td>1 if either side lacks a title; separates missing text from zero overlap.</td>
+              </tr>
+              <tr>
+                <td><code>authors_missing</code></td>
+                <td class="role-muted">Missing</td>
+                <td>1 if either side lacks usable author keys; explains zero author score.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="case-panel" aria-label="Real-data illustration frame on CaNeGui09">
+        <div class="section-title-row">
+          <h3>Case: <code>CaNeGui09</code></h3>
+          <span class="note"><code>2602.03378</code> (train, 2/56 cands)</span>
+        </div>
+
+        <table class="case-table" aria-label="Sample feature values comparing candidate 0709.1163 and 0907.2021">
+          <thead>
+            <tr><th>Feature (sample)</th><th><code>0709.1163</code> (#1)</th><th><code>0907.2021</code> (#2)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>title_jaccard</code></td><td class="true-val">1.000</td><td>0.222</td></tr>
+            <tr><td><code>title_char_3gram</code></td><td class="true-val">1.000</td><td>0.367</td></tr>
+            <tr><td><code>author_jaccard</code></td><td class="true-val">0.250</td><td>0.000</td></tr>
+            <tr><td><code>author_coverage</code></td><td class="true-val">0.400</td><td>0.000</td></tr>
+            <tr><td><code>arxiv_id_signal</code></td><td>0</td><td>0</td></tr>
+            <tr><td><code>title_missing</code> / <code>authors_missing</code></td><td>0 / 0</td><td>0 / 0</td></tr>
+          </tbody>
+        </table>
+
+        <!-- Directly labeled dual-bar chart -->
+        <div class="viz-box" aria-label="Directly labeled bar chart of the 4 similarity features on 0 to 1 scale">
+          <div class="viz-box__title">
+            <span>4 similarity features (0–1 scale)</span>
+            <span class="viz-box__sub">Red: 0709.1163 (true) vs Outline: 0907.2021</span>
+          </div>
+          <svg viewBox="0 0 400 104" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dual horizontal bars with direct numeric labels comparing 0709.1163 and 0907.2021">
+            <g stroke="rgba(20,24,31,0.12)" stroke-width="1">
+              <line x1="130" y1="4" x2="130" y2="88"/>
+              <line x1="242" y1="4" x2="242" y2="88"/>
+              <line x1="354" y1="4" x2="354" y2="88"/>
+            </g>
+            <g font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#4b5563" text-anchor="middle">
+              <text x="130" y="100">0.0</text>
+              <text x="242" y="100">0.5</text>
+              <text x="354" y="100">1.0</text>
+            </g>
+
+            <g font-family="IBM Plex Mono, monospace" font-size="10.5">
+              <text x="0" y="16" fill="#14181f">title_jaccard</text>
+              <rect x="130" y="5" width="224" height="7" fill="#b31b1b"/>
+              <text x="359" y="12" fill="#b31b1b" font-weight="600">1.000</text>
+              <rect x="130" y="14" width="49.7" height="7" fill="#e5e4e0" stroke="#14181f" stroke-width="0.9"/>
+              <text x="185" y="21" fill="#4b5563">0.222</text>
+
+              <text x="0" y="38" fill="#14181f">title_char_3gram</text>
+              <rect x="130" y="27" width="224" height="7" fill="#b31b1b"/>
+              <text x="359" y="34" fill="#b31b1b" font-weight="600">1.000</text>
+              <rect x="130" y="36" width="82.2" height="7" fill="#e5e4e0" stroke="#14181f" stroke-width="0.9"/>
+              <text x="217" y="43" fill="#4b5563">0.367</text>
+
+              <text x="0" y="60" fill="#14181f">author_jaccard</text>
+              <rect x="130" y="49" width="56" height="7" fill="#b31b1b"/>
+              <text x="191" y="56" fill="#b31b1b" font-weight="600">0.250</text>
+              <rect x="130" y="58" width="2" height="7" fill="#e5e4e0" stroke="#14181f" stroke-width="0.9"/>
+              <text x="137" y="65" fill="#4b5563">0.000</text>
+
+              <text x="0" y="82" fill="#14181f">author_coverage</text>
+              <rect x="130" y="71" width="89.6" height="7" fill="#b31b1b"/>
+              <text x="225" y="78" fill="#b31b1b" font-weight="600">0.400</text>
+              <rect x="130" y="80" width="2" height="7" fill="#e5e4e0" stroke="#14181f" stroke-width="0.9"/>
+              <text x="137" y="87" fill="#4b5563">0.000</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="fill-zone">
+          <span class="fill-zone__head">Nguyen to fill: Interpretation (2–3 sentences)</span>
+          <span class="fill-zone__prompt">Explain how M2 title recovery raised both title scores to 1.000 and which signals separate candidate #1 from #2.</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Tier 3: Spacious Supporting Frames (Khanh | Khang) -->
+  <div class="tier-bottom">
+    <!-- Left Column: Khanh -->
+    <section class="support-section" aria-label="Cleaning and Labeling frame for Mai Đăng Khánh">
+      <div class="support-top">
+        <div class="section-title-row">
+          <h2>Cleaning and Labeling</h2>
+          <span class="owner-line">Mai Đăng Khánh</span>
+        </div>
+
+        <div class="fill-zone">
+          <span class="fill-zone__head">Khanh to fill: Cleaning &amp; labeling rules (2–3 sentences)</span>
+          <span class="fill-zone__prompt">Describe actual title/author/ID cleaning, manual v2 cross-checking (min 26 MATCH/paper), automatic cascade (10% pool), and release audit scope.</span>
+        </div>
+
+        <table class="num-table" aria-label="Label statistics for manual v2 and automatic pools">
+          <thead>
+            <tr><th>Pool</th><th>Papers</th><th>Labeled</th><th>MATCH</th><th>NO_MATCH</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Manual v2</td><td>20</td><td>1,299</td><td>858 (66.1%)</td><td>441 (33.9%)</td></tr>
+            <tr><td>Automatic</td><td>1,998</td><td>90,000</td><td>35,394 (39.3%)</td><td>54,606 (60.7%)</td></tr>
+            <tr class="row-total"><td>Total</td><td>2,018</td><td>91,299</td><td>36,252</td><td>55,047</td></tr>
+          </tbody>
+        </table>
+
+        <div class="viz-box" aria-label="Flow diagram from raw BibTeX to pool label matrix">
+          <div class="viz-box__title">
+            <span>Label format and matching trace</span>
+            <span class="viz-box__sub">Sample schema (replace with real fields)</span>
+          </div>
+          <svg viewBox="0 0 540 78" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-step diagram showing raw BibTeX normalized into cleaned fields and mapped to candidate vector [0, 1, 0]">
+            <defs>
+              <marker id="arr-k" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0 0.5 L5.5 3 L0 5.5 Z" fill="#14181f"/>
+              </marker>
+            </defs>
+            <rect x="1" y="3" width="158" height="72" fill="#ffffff" stroke="rgba(20,24,31,0.28)" stroke-width="1"/>
+            <rect x="188" y="3" width="164" height="72" fill="#ffffff" stroke="rgba(20,24,31,0.28)" stroke-width="1"/>
+            <rect x="380" y="3" width="159" height="72" fill="#fdf2f2" stroke="#b31b1b" stroke-width="1.5"/>
+
+            <path d="M159 39 H182" stroke="#14181f" stroke-width="1.5" marker-end="url(#arr-k)"/>
+            <path d="M352 39 H374" stroke="#14181f" stroke-width="1.5" marker-end="url(#arr-k)"/>
+
+            <g font-family="IBM Plex Sans, sans-serif" fill="#14181f">
+              <text x="10" y="20" font-size="12.5" font-weight="700">1. Raw BibTeX</text>
+              <text x="10" y="38" font-size="11.5" fill="#4b5563">Key: citation_key</text>
+              <text x="10" y="54" font-size="11.5" fill="#4b5563">Title, authors, URL/note</text>
+              <text x="10" y="69" font-size="11" fill="#4b5563">Raw LaTeX formatting</text>
+
+              <text x="197" y="20" font-size="12.5" font-weight="700">2. Cleaned Fields</text>
+              <text x="197" y="38" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#4b5563">title_clean</text>
+              <text x="197" y="54" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#4b5563">author_keys[]</text>
+              <text x="197" y="69" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#4b5563">cited_arxiv_ids</text>
+
+              <text x="389" y="20" font-size="12.5" font-weight="700" fill="#b31b1b">3. Candidate Vector</text>
+              <text x="389" y="38" font-size="11.5" fill="#14181f">MATCH: [0, 1, 0] → ID(B)</text>
+              <text x="389" y="54" font-size="11.5" fill="#4b5563">NO_MATCH: [0, 0, 0] → null</text>
+              <text x="389" y="69" font-size="11" fill="#4b5563">PENDING excluded from eval</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="schema-inline">
+          <span><strong>Key:</strong> <code>(arxiv_id, citation_key)</code></span>
+          <span><strong>Fields:</strong> <code>status</code>, <code>groundtruth_arxiv_id</code>, <code>label_source</code></span>
+        </div>
+      </div>
+
+      <!-- Dedicated spacious frame for Khanh's verified examples -->
+      <div class="example-grid">
+        <div class="fill-zone fill-zone--tall">
+          <span class="fill-zone__head">Khanh to fill: Verified MATCH case</span>
+          <span class="fill-zone__prompt">Add paper ID, citation_key, before/after cleaned snippet, and matching evidence.</span>
+        </div>
+        <div class="fill-zone fill-zone--tall">
+          <span class="fill-zone__head">Khanh to fill: Verified NO_MATCH case</span>
+          <span class="fill-zone__prompt">Add paper ID, citation_key, and explain why no candidate in the same-paper pool matches.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Khang -->
+    <section class="support-section" aria-label="Modeling, Evaluation, and Error Analysis frame for Trần Thuận Khang">
+      <div class="support-top">
+        <div class="section-title-row">
+          <h2>Modeling and Test Evaluation</h2>
+          <span class="owner-line">Trần Thuận Khang</span>
+        </div>
+
+        <div class="fill-zone">
+          <span class="fill-zone__head">Khang to fill: Methods, split &amp; validation (2–3 sentences)</span>
+          <span class="fill-zone__prompt">Summarize paper-level split (Train 2,002 / Valid 8 / Test 8), train negative sampling, 11-config validation tie (0.5759), and tie-break choosing lr-1-plain (C=1).</span>
+        </div>
+
+        <div class="formula-strip">
+          <div><strong>Baseline:</strong> 2·I(arxiv_id_signal = 1) + 0.7·title_jaccard + 0.3·author_jaccard</div>
+          <div><strong>MRR@5:</strong> (1 / Q) · Σ 1 / rank<sub>i</sub> &nbsp;(rank ≤ 5; miss or NO_MATCH = 0)</div>
+        </div>
+
+        <div class="khang-split">
+          <div class="khang-left">
+            <table class="num-table" aria-label="Held-out test MRR@5 results (n = 428)">
+              <thead>
+                <tr><th>Test (4+4)</th><th>Q</th><th>Base</th><th>LR</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Manual v2</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
+                <tr><td>Automatic</td><td>168</td><td>0.6071</td><td>0.6071</td></tr>
+                <tr class="row-total"><td>Overall</td><td>428</td><td>0.6799</td><td>0.6799</td></tr>
+              </tbody>
+            </table>
+
+            <div class="viz-box" aria-label="Test outcome breakdown for 428 entries">
+              <div class="viz-box__title">
+                <span>Test outcome (n = 428)</span>
+                <span class="viz-box__sub">0 misses &gt;5</span>
+              </div>
+              <svg viewBox="0 0 280 42" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stacked bar showing 291 rank-1 MATCH entries (68.0%) and 137 NO_MATCH entries (32.0%)">
+                <rect x="0" y="4" width="190.4" height="14" fill="#b31b1b"/>
+                <rect x="190.4" y="4" width="89.6" height="14" fill="#e5e4e0" stroke="#14181f" stroke-width="0.9"/>
+                <text x="95" y="14.5" font-family="IBM Plex Sans, sans-serif" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">68.0% Rank 1</text>
+                <text x="235" y="14.5" font-family="IBM Plex Sans, sans-serif" font-size="10.5" font-weight="600" fill="#14181f" text-anchor="middle">32.0%</text>
+                <text x="0" y="34" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#b31b1b">MATCH #1: 291</text>
+                <text x="280" y="34" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#4b5563" text-anchor="end">NO_MATCH: 137</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="khang-right">
+            <div class="fill-zone" style="flex:1;">
+              <span class="fill-zone__head">Khang to fill: Denominator &amp; limitations</span>
+              <span class="fill-zone__prompt">• Contrast MATCH-only (1.0000) vs overall (0.6799, n = 428).<br>• Note LR tying baseline, automatic-label overlap, and 8-paper test limit.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="example-grid">
+        <div class="fill-zone fill-zone--tall">
+          <span class="fill-zone__head">Khang to fill: Error / hard case &amp; next step</span>
+          <span class="fill-zone__prompt">Add concrete verified error or hard case (e.g. missing metadata / tie-break) and proposed improvement.</span>
+        </div>
+        <div class="fill-zone fill-zone--tall">
+          <span class="fill-zone__head">Khang to fill: Main conclusion (1–2 sentences)</span>
+          <span class="fill-zone__prompt">State main held-out takeaway on 428 test entries and 291 rank-1 MATCH predictions.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Footer (Danh & Team) -->
+  <footer class="poster-footer">
+    <div class="dataset-summary">
+      <strong>Published Dataset (6 Sharded Parquet Tables, Trương Nguyễn Thành Danh):</strong>
+      <code>papers</code> (20,000), <code>references</code> (368,418), <code>elements</code> (8.90M), <code>hierarchy</code> (11.53M), <code>bibtex</code> (812,721), <code>predictions</code> (91,299).<br>
+      <span class="note">Provenance: release <code>m3_submission_rebuild_20261130</code>, snapshot <code>07b71953</code>, split <code>c19e67b2</code> (staging status READY).</span>
+    </div>
+
+    <div class="qr-row">
+      <div class="qr-item">
+        <div>
+          <span class="qr-item__label">Hugging Face Dataset</span>
+          <span class="qr-item__url">Danh adds public URL &amp; QR</span>
+        </div>
+        <div class="qr-square" aria-hidden="true">QR</div>
+      </div>
+      <div class="qr-item">
+        <div>
+          <span class="qr-item__label">GitHub Repository</span>
+          <span class="qr-item__url">Danh adds public URL &amp; QR</span>
+        </div>
+        <div class="qr-square" aria-hidden="true">QR</div>
+      </div>
+    </div>
+  </footer>
+
+</main>
+</div>
+<script>
+  // Scale screen preview to viewport; print export always keeps full A2 dimensions at 100%.
+  const poster = document.querySelector('.poster');
+  const preview = document.querySelector('.preview');
+  function fitPreview() {
+    const scale = Math.min(1, Math.max(0.1, (window.innerWidth - 32) / poster.offsetWidth));
+    poster.style.transform = `scale(${scale})`;
+    preview.style.width = `${poster.offsetWidth * scale}px`;
+    preview.style.height = `${poster.offsetHeight * scale}px`;
+  }
+  window.addEventListener('resize', fitPreview);
+  fitPreview();
+</script>
+</body>
+</html>
