@@ -34,6 +34,7 @@ logs/
 metrics/
 milestone1_demo/
 outputs/
+/output/
 report_data/
 *.log
 *.zip
