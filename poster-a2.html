@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A2 Academic Poster Template — arXiv Reference Matching Pipeline</title>
+<title>arXiv Reference Matching Pipeline — A2 Research Poster</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 <style>
   @page { size: 420mm 594mm; margin: 0; }
   *, *::before, *::after { box-sizing: border-box; }
@@ -26,8 +29,8 @@
     --font-text: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-    --r-card: 4mm;
-    --r-sm: 2mm;
+    --r-card: 3.5mm;
+    --r-sm: 1.8mm;
   }
 
   html, body {
@@ -48,13 +51,13 @@
   .poster {
     width: 420mm;
     height: 594mm;
-    padding: 12mm 15mm;
+    padding: 11mm 14mm;
     background: var(--bg);
     transform-origin: top left;
     display: flex;
     flex-direction: column;
-    gap: 3.3mm;
-    font-size: 13pt;
+    gap: 2.9mm;
+    font-size: 12.2pt;
     line-height: 1.3;
     color: var(--ink);
     overflow: hidden;
@@ -67,6 +70,19 @@
     font-size: 0.86em;
     font-weight: 500;
     white-space: nowrap;
+  }
+
+  /* Harmonize KaTeX inline and display sizing with IBM Plex Sans */
+  .katex {
+    font-size: 1.04em;
+    color: inherit;
+  }
+  .katex-display {
+    margin: 0.9mm 0;
+    text-align: left;
+  }
+  .katex-display > .katex {
+    font-size: 0.96em;
   }
 
   .sr-only {
@@ -82,77 +98,22 @@
   }
 
   .table-caption {
-    font-size: 10.2pt;
-    line-height: 1.26;
-    color: var(--muted);
-  }
-
-  /* ── Open Fill Frames for Teammates ── */
-  .fill-zone {
-    background: var(--teal-tint);
-    border: 1px dashed var(--teal);
-    border-radius: var(--r-sm);
-    padding: 1.7mm 2.5mm;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5mm;
-  }
-
-  .fill-zone__label {
-    font-size: 10.8pt;
-    font-weight: 700;
-    color: var(--navy);
+    font-size: 9.8pt;
     line-height: 1.25;
-  }
-
-  .fill-zone__hint {
-    font-size: 11.2pt;
-    line-height: 1.28;
     color: var(--muted);
   }
 
-  .fill-zone__hint code {
-    white-space: normal;
-  }
-
-  .fill-zone--dark {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px dashed rgba(157, 221, 232, 0.55);
-  }
-
-  .fill-zone--dark .fill-zone__label {
-    color: var(--teal-light);
-  }
-
-  .fill-zone--dark .fill-zone__hint {
-    color: #e2e8f0;
-  }
-
-  .fill-zone--compact {
-    padding: 1.1mm 2mm;
-    gap: 0.3mm;
-  }
-
-  .fill-zone--compact .fill-zone__label {
-    font-size: 10pt;
-  }
-
-  .fill-zone--compact .fill-zone__hint {
-    font-size: 10.2pt;
-    line-height: 1.22;
-  }
-
-  /* ── Row 1: Masthead with HCMUS Logo ── */
+  /* ── Row 1: Masthead with HCMUS Emblem ── */
   .masthead {
     display: grid;
-    grid-template-columns: 1.24fr 1.16fr;
-    gap: 5.5mm;
+    grid-template-columns: 1.18fr 1.22fr;
+    gap: 5mm;
     align-items: center;
   }
 
   .masthead h1 {
     font-family: var(--font-display);
-    font-size: 44pt;
+    font-size: 43pt;
     font-weight: 800;
     line-height: 0.96;
     letter-spacing: -0.01em;
@@ -170,17 +131,17 @@
   .author-card {
     border: 1.5px solid var(--teal);
     border-radius: var(--r-card);
-    padding: 2mm 3mm;
+    padding: 2mm 3.2mm;
     display: grid;
-    grid-template-columns: 21mm 1fr;
-    gap: 3mm;
+    grid-template-columns: 20mm 1fr;
+    gap: 3.2mm;
     align-items: center;
     background: var(--bg);
   }
 
   .author-card__logo {
-    width: 21mm;
-    height: 21mm;
+    width: 20mm;
+    height: 20mm;
     object-fit: contain;
     display: block;
   }
@@ -188,28 +149,33 @@
   .author-card__info {
     display: flex;
     flex-direction: column;
-    gap: 0.7mm;
+    gap: 0.65mm;
   }
 
   .author-card__uni {
-    font-size: 10.8pt;
+    font-size: 10.6pt;
     font-weight: 700;
     color: var(--teal);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
   }
 
   .author-card__names {
-    font-size: 12.2pt;
+    font-size: 12pt;
     font-weight: 700;
     color: var(--navy);
     line-height: 1.24;
   }
 
+  .author-card__group {
+    font-size: 10.8pt;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
   .author-card__meta {
-    font-size: 10.5pt;
+    font-size: 9.9pt;
     color: var(--muted);
-    line-height: 1.25;
+    line-height: 1.22;
   }
 
   /* ── Row 2: Full-Width Navy Overview Banner ── */
@@ -217,48 +183,155 @@
     background: var(--navy);
     color: #ffffff;
     border-radius: var(--r-card);
-    padding: 2.4mm 3.8mm;
+    padding: 2.4mm 3.5mm;
     display: grid;
-    grid-template-columns: 1.12fr 1.38fr;
-    gap: 4.8mm;
-    align-items: center;
+    grid-template-columns: 1.26fr 0.94fr;
+    gap: 4.2mm;
+    align-items: stretch;
   }
 
-  .navy-banner__pipe {
-    border-right: 1px solid rgba(255, 255, 255, 0.28);
+  .navy-banner__main {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.6mm;
+    border-right: 1px solid rgba(255, 255, 255, 0.24);
     padding-right: 4mm;
   }
 
-  .navy-banner__pipe svg {
-    display: block;
-    width: 100%;
-    height: 20mm;
+  .overview-title {
+    font-family: var(--font-display);
+    font-size: 14.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--teal-light);
+    margin-bottom: 0.35mm;
   }
 
-  .navy-banner__copy {
+  .problem-copy {
+    font-size: 11.2pt;
+    line-height: 1.28;
+    color: #f8fafc;
+  }
+
+  .pipe-flow {
+    display: grid;
+    grid-template-columns: 0.98fr 3.2mm 0.94fr 3.2mm 0.88fr 3.2mm 0.94fr 3.2mm 0.82fr;
+    align-items: center;
+    gap: 0.4mm;
+  }
+
+  .pipe-stack {
     display: flex;
     flex-direction: column;
-    gap: 1.1mm;
+    gap: 0.9mm;
   }
 
-  .navy-banner__stats {
-    font-size: 11.4pt;
-    color: var(--teal-light);
-    font-weight: 600;
-    line-height: 1.28;
+  .pipe-node {
+    border: 1.2px solid var(--teal-light);
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: var(--r-sm);
+    padding: 0.9mm 1.2mm;
+    text-align: center;
+    font-size: 9.2pt;
+    line-height: 1.18;
+    color: #ffffff;
   }
 
-  .navy-banner__source {
-    font-size: 10pt;
+  .pipe-node--core {
+    background: var(--teal);
+    border-width: 1.5px;
+    padding: 1.5mm 1.2mm;
+  }
+
+  .pipe-node--out {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: var(--navy);
+    padding: 1.5mm 1.2mm;
+  }
+
+  .pipe-node strong {
+    display: block;
+    font-size: 9.8pt;
+    font-weight: 700;
+  }
+
+  .pipe-node--out > span {
+    color: var(--teal);
+    font-weight: 700;
+  }
+
+  .pipe-arrow {
+    width: 100%;
+    height: 15mm;
+    display: block;
+  }
+
+  .pipe-summary {
+    font-size: 9.9pt;
+    line-height: 1.23;
     color: #cbd5e1;
-    line-height: 1.22;
   }
 
-  /* ── Row 3: Two-Column Teal-Bordered Cards (3 Left vs 2 Right) ── */
+  .navy-banner__scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1mm;
+  }
+
+  .scale-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+    line-height: 1.2;
+    color: #f8fafc;
+  }
+
+  .scale-table th {
+    color: var(--teal-light);
+    font-size: 9.6pt;
+    font-weight: 700;
+    border-bottom: 1.2px solid rgba(157, 221, 232, 0.55);
+    padding: 0.45mm 0.9mm;
+    text-align: left;
+  }
+
+  .scale-table th:nth-child(2),
+  .scale-table td:nth-child(2) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .scale-table td {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 0.5mm 0.9mm;
+    vertical-align: top;
+    color: #f1f5f9;
+  }
+
+  .scale-table td:first-child {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .scale-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .scale-note {
+    font-size: 9.5pt;
+    line-height: 1.22;
+    color: #cbd5e1;
+  }
+
+  /* ── Row 3: Two-Column Body — Left (0.92fr: Cleaning, Format, Examples) vs Right (1.28fr: 7-Feature Centerpiece) ── */
   .middle-grid {
     display: grid;
-    grid-template-columns: 0.95fr 1.15fr;
-    gap: 4.4mm;
+    grid-template-columns: 0.92fr 1.28fr;
+    gap: 3.8mm;
     align-items: stretch;
     flex: 1;
     min-height: 0;
@@ -267,58 +340,41 @@
   .col-cards {
     display: flex;
     flex-direction: column;
-    gap: 3.1mm;
+    gap: 2.5mm;
   }
 
   .poster-card {
     border: 1.5px solid var(--teal);
     border-radius: var(--r-card);
-    padding: 2.5mm 3.3mm;
+    padding: 2mm 2.9mm;
     background: var(--bg);
     display: flex;
     flex-direction: column;
-    gap: 1.5mm;
+    gap: 1.15mm;
   }
 
   .poster-card--grow {
     flex: 1;
   }
 
+  /* Centerpiece Feature Engineering Card (balanced hierarchy without oversized body text) */
   .poster-card--spotlight {
     border: 2px solid var(--navy);
-    box-shadow: inset 0 0 0 0.5px var(--navy);
+    padding: 2.5mm 3.3mm;
+    gap: 2.2mm;
+    flex: 1;
+    justify-content: space-between;
   }
 
-  /* Template signature header: icon badge + bold title + teal line + end dot */
   .card-head {
     display: flex;
     align-items: center;
     gap: 2.4mm;
   }
 
-  .card-icon {
-    width: 7.8mm;
-    height: 7.8mm;
-    border-radius: 2mm;
-    background: var(--teal);
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-  }
-
-  .poster-card--spotlight .card-icon {
-    background: var(--navy);
-  }
-
-  .card-icon svg {
-    width: 4.8mm;
-    height: 4.8mm;
-    display: block;
-  }
-
   .card-head__title {
     font-family: var(--font-display);
-    font-size: 18pt;
+    font-size: 16.5pt;
     font-weight: 700;
     letter-spacing: 0.01em;
     text-transform: uppercase;
@@ -326,59 +382,58 @@
     white-space: nowrap;
   }
 
-  .poster-card--spotlight .card-head__title {
-    color: var(--navy);
+  .spotlight-head {
+    background: var(--navy);
+    color: #ffffff;
+    border-radius: var(--r-sm);
+    padding: 1.8mm 2.8mm;
+    display: flex;
+    align-items: center;
+    gap: 2.2mm;
+  }
+
+  .spotlight-head__star {
+    width: 6.4mm;
+    height: 6.4mm;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .spotlight-head__title {
+    font-family: var(--font-display);
+    font-size: 20.5pt;
+    font-weight: 800;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    color: #ffffff;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .spotlight-head__rule {
+    flex: 1;
+    height: 1.8px;
+    background: var(--teal-light);
+    opacity: 0.75;
   }
 
   .card-head__line {
     flex: 1;
     height: 1.5px;
     background: var(--teal);
-    position: relative;
   }
 
-  .card-head__line::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: -1.8px;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--teal);
-  }
-
-  .card-head__owner {
-    font-size: 10.8pt;
+  .card-head__tag {
+    font-size: 10pt;
     font-weight: 600;
     color: var(--navy);
     white-space: nowrap;
   }
 
-  /* Highlight Banner inside Nguyen's Centerpiece Card */
-  .spotlight-strip {
-    background: var(--navy);
-    color: #ffffff;
-    border-radius: var(--r-sm);
-    padding: 1.8mm 2.8mm;
-    display: grid;
-    grid-template-columns: 0.88fr 1.06fr 1.06fr;
-    gap: 2.6mm;
-  }
-
-  .spot-metric strong {
-    display: block;
-    font-size: 14.2pt;
-    font-weight: 700;
-    color: var(--teal-light);
-    line-height: 1.12;
-  }
-
-  .spot-metric span {
-    font-size: 10.4pt;
-    color: #e2e8f0;
-    line-height: 1.22;
-    display: block;
+  .spotlight-lead {
+    font-size: 12pt;
+    line-height: 1.35;
+    color: var(--ink);
   }
 
   /* ── Tables ── */
@@ -386,22 +441,22 @@
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 11.8pt;
+    font-size: 11pt;
     line-height: 1.22;
   }
 
   th {
-    font-size: 10.8pt;
+    font-size: 10.2pt;
     font-weight: 700;
     color: var(--navy);
     border-bottom: 1.5px solid var(--navy);
-    padding: 0.7mm 1mm;
+    padding: 0.6mm 0.9mm;
     vertical-align: bottom;
   }
 
   td {
     border-bottom: 1px solid rgba(11, 42, 74, 0.12);
-    padding: 0.8mm 1mm;
+    padding: 0.65mm 0.9mm;
     vertical-align: top;
   }
 
@@ -422,74 +477,442 @@
     font-weight: 700;
   }
 
-  .feat-table td:first-child {
-    width: 30%;
-    white-space: nowrap;
+  /* Feature Table inside Centerpiece */
+  .feat-table {
+    font-size: 12pt;
+    line-height: 1.35;
   }
 
-  .feat-table td:nth-child(2) {
-    width: 14%;
+  .feat-table th {
+    font-size: 10.8pt;
+    padding: 0.9mm 1.1mm;
+  }
+
+  .feat-table td {
+    padding: 2.5mm 1.1mm;
+    border-bottom: 1px solid rgba(11, 42, 74, 0.14);
+  }
+
+  .feat-table tr.group-start td {
+    border-top: 1.3px solid rgba(14, 116, 144, 0.35);
+  }
+
+  .feat-group {
     font-size: 10.8pt;
     font-weight: 700;
     color: var(--teal);
     white-space: nowrap;
+    width: 12%;
+    vertical-align: middle;
+  }
+
+  .feat-group--muted {
+    color: var(--navy);
+  }
+
+  .feat-name {
+    width: 22.5%;
+    white-space: nowrap;
+    font-weight: 600;
   }
 
   .convention-note {
     background: var(--teal-tint);
     border-left: 3px solid var(--teal);
-    padding: 1.2mm 2.2mm;
-    font-size: 10.4pt;
-    line-height: 1.26;
+    padding: 1.6mm 2.5mm;
+    font-size: 10.8pt;
+    line-height: 1.32;
     color: var(--navy);
   }
 
-  .case-split {
-    display: grid;
-    grid-template-columns: 0.88fr 1.12fr;
+  /* Integrated Metadata Repair Sub-section inside Centerpiece */
+  .repair-band {
+    border: 1.4px solid var(--rule);
+    border-top: 2.5px solid var(--navy);
+    border-radius: var(--r-sm);
+    background: #f8fbfd;
+    padding: 2.2mm 2.8mm;
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .repair-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
     gap: 3mm;
-    align-items: center;
   }
 
-  .case-table th:first-child { width: 46%; }
-  .case-table th:not(:first-child),
-  .case-table td:not(:first-child) {
-    text-align: right;
-  }
-
-  .case-table td.true-val {
-    color: var(--teal);
+  .repair-head h3 {
+    font-family: var(--font-display);
+    font-size: 15.8pt;
     font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.015em;
+    color: var(--navy);
+    white-space: nowrap;
+  }
+
+  .repair-head span {
+    font-size: 10.2pt;
+    font-weight: 600;
+    color: var(--teal);
+    white-space: nowrap;
+  }
+
+  .repair-flow {
+    display: grid;
+    grid-template-columns: 1fr 4mm 1fr 4mm 1.08fr;
+    align-items: stretch;
+    gap: 0.4mm;
+  }
+
+  .repair-step {
+    border: 1.1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: #ffffff;
+    padding: 1.35mm 1.9mm;
+    font-size: 10.3pt;
+    line-height: 1.28;
+  }
+
+  .repair-step--done {
+    border-color: var(--navy);
+    background: var(--teal-tint);
+  }
+
+  .repair-step__title {
+    font-size: 9.4pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--teal);
+    margin-bottom: 0.35mm;
+  }
+
+  .repair-step--done .repair-step__title {
+    color: var(--navy);
+  }
+
+  .repair-arrow {
+    width: 100%;
+    height: 100%;
+    min-height: 8mm;
+    display: block;
+  }
+
+  .repair-evidence-row {
+    display: grid;
+    grid-template-columns: 1.32fr 0.68fr;
+    gap: 2.6mm;
+    align-items: stretch;
+  }
+
+  .repair-indicators {
+    background: #ffffff;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 1.6mm 2.1mm;
+    font-size: 10.1pt;
+    line-height: 1.28;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.7mm;
+  }
+
+  .repair-indicators__head {
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 0.45mm;
   }
 
   .viz-wrap {
     border: 1px solid var(--rule);
     border-radius: var(--r-sm);
-    padding: 1.4mm 2mm;
+    padding: 1.3mm 1.9mm;
     background: #ffffff;
   }
 
   .viz-wrap__head {
-    font-size: 10.6pt;
+    font-size: 10pt;
     font-weight: 600;
     color: var(--navy);
     display: flex;
     justify-content: space-between;
     gap: 2mm;
-    margin-bottom: 0.6mm;
+    margin-bottom: 0.7mm;
   }
 
-  .viz-wrap svg {
+  /* Label format flow (HTML boxes + SVG connectors so KaTeX renders) */
+  .label-flow {
+    display: grid;
+    grid-template-columns: 1fr 4mm 1fr 4mm 1.15fr;
+    align-items: center;
+    gap: 0.4mm;
+  }
+
+  .label-step {
+    border: 1.1px solid var(--teal);
+    border-radius: var(--r-sm);
+    padding: 1mm 1.5mm;
+    background: #ffffff;
+    font-size: 9.4pt;
+    line-height: 1.22;
+  }
+
+  .label-step--out {
+    background: var(--teal-tint);
+    border: 1.3px solid var(--navy);
+  }
+
+  .label-step__title {
+    font-weight: 700;
+    color: var(--navy);
+    font-size: 9.8pt;
+    margin-bottom: 0.35mm;
+  }
+
+  .label-step__sub {
+    color: var(--muted);
+  }
+
+  .label-arrow {
+    width: 100%;
+    height: 7mm;
+    display: block;
+  }
+
+  /* Aligned Side-by-Side Verified Examples (BibTeX entry -> Evidence -> Label -> Training pairs) */
+  .examples-grid {
+    display: grid;
+    grid-template-columns: 0.96fr 1.16fr;
+    column-gap: 3mm;
+    row-gap: 1.7mm;
+    align-items: start;
+  }
+
+  .ex-col-head {
+    font-size: 11.8pt;
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1.5px solid var(--navy);
+    padding-bottom: 0.5mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .ex-step {
+    border-left: 2.5px solid var(--rule);
+    padding-left: 2mm;
+    font-size: 11pt;
+    line-height: 1.3;
+  }
+
+  .ex-step--label {
+    border-left-color: var(--teal);
+    background: var(--teal-tint);
+    padding: 0.85mm 1.6mm 0.85mm 2mm;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+
+  .ex-step--pairs {
+    border-left-color: var(--navy);
+    background: #f8fafc;
+    padding: 0.85mm 1.6mm 0.85mm 2mm;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+
+  .ex-step__kicker {
+    display: block;
+    font-size: 9.2pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--teal);
+    margin-bottom: 0.25mm;
+  }
+
+  .ex-step--pairs .ex-step__kicker {
+    color: var(--navy);
+  }
+
+  .mini-clean-table {
+    margin-top: 0.9mm;
+    font-size: 9.6pt;
+    line-height: 1.22;
+  }
+
+  .mini-clean-table th {
+    font-size: 9.2pt;
+    padding: 0.35mm 0.6mm;
+    border-bottom-width: 1px;
+  }
+
+  .mini-clean-table td {
+    padding: 0.4mm 0.6mm;
+  }
+
+  .matrix-mini {
+    font-size: 9.6pt;
+    line-height: 1.22;
+  }
+
+  .matrix-mini th {
+    font-size: 9.2pt;
+    padding: 0.35mm 0.55mm;
+    border-bottom-width: 1.2px;
+  }
+
+  .matrix-mini td {
+    padding: 0.4mm 0.55mm;
+  }
+
+  .matrix-mini th:nth-child(2),
+  .matrix-mini th:nth-child(3),
+  .matrix-mini th:nth-child(4),
+  .matrix-mini td:nth-child(2),
+  .matrix-mini td:nth-child(3),
+  .matrix-mini td:nth-child(4) {
+    text-align: center;
+  }
+
+  .label-badge-inline {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  /* Hybrid HTML + SVG charts so KaTeX renders all numbers, ticks, and values */
+  .bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 33mm 1fr;
+    gap: 2mm;
+    align-items: center;
+  }
+
+  .bar-row--test {
+    grid-template-columns: 20mm 1fr 13mm;
+    gap: 1.8mm;
+  }
+
+  .bar-label {
+    font-family: var(--font-mono);
+    font-size: 9.4pt;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .bar-label--sans {
+    font-family: var(--font-text);
+    font-size: 10pt;
+  }
+
+  .bar-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55mm;
+  }
+
+  .bar-line {
+    display: grid;
+    grid-template-columns: 1fr 12mm;
+    gap: 1.5mm;
+    align-items: center;
+  }
+
+  .bar-track {
+    position: relative;
+    height: 2.8mm;
+    background: linear-gradient(
+      to right,
+      rgba(11, 42, 74, 0.14) 0 1px, transparent 1px 50%,
+      rgba(11, 42, 74, 0.14) 50% calc(50% + 1px), transparent calc(50% + 1px) calc(100% - 1px),
+      rgba(11, 42, 74, 0.14) calc(100% - 1px) 100%
+    );
+  }
+
+  .bar-track--tall {
+    height: 3mm;
+  }
+
+  .bar-track svg {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
   }
 
-  .example-pair {
+  .bar-val {
+    font-size: 9.4pt;
+    text-align: right;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .bar-val--strong {
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .bar-axis {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2.4mm;
-    flex: 1;
+    grid-template-columns: 33mm 1fr 12mm;
+    gap: 1.8mm;
+    font-size: 9pt;
+    color: var(--muted);
+  }
+
+  .bar-axis--test {
+    grid-template-columns: 20mm 1fr 13mm;
+  }
+
+  .bar-axis__ticks {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .stack-outcome {
+    display: grid;
+    grid-template-columns: 68fr 32fr;
+    margin-top: 1mm;
+    border: 1px solid var(--teal);
+    border-radius: 1mm;
+    overflow: hidden;
+    font-size: 9.2pt;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .stack-outcome__match {
+    background: var(--navy);
+    color: #ffffff;
+    padding: 0.85mm 1.5mm;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stack-outcome__nomatch {
+    background: repeating-linear-gradient(
+      -45deg,
+      #d8f1f5,
+      #d8f1f5 2px,
+      #9ddde8 2px,
+      #9ddde8 4px
+    );
+    color: var(--navy);
+    padding: 0.85mm 1mm;
+    text-align: center;
+    white-space: nowrap;
   }
 
   .schema-bar {
@@ -497,79 +920,93 @@
     justify-content: space-between;
     gap: 2mm;
     background: var(--teal-tint);
-    padding: 1.1mm 2mm;
+    padding: 0.9mm 1.8mm;
     border-radius: var(--r-sm);
-    font-size: 10.8pt;
+    font-size: 9.9pt;
   }
 
-  /* ── Row 4: Full-Width 3-Panel Data Strip (Template Signature) ── */
+  /* ── Row 4: Full-Width 3-Panel Evaluation Strip ── */
   .bottom-strip {
     border: 1.5px solid var(--teal);
     border-radius: var(--r-card);
-    padding: 2.5mm 3.3mm;
+    padding: 2.1mm 3.1mm;
     display: grid;
-    grid-template-columns: 1.02fr 1.04fr 0.98fr;
-    gap: 3.6mm;
+    grid-template-columns: 1.08fr 1fr 0.94fr;
+    gap: 3.3mm;
     background: var(--bg);
   }
 
   .strip-col {
     display: flex;
     flex-direction: column;
-    gap: 1.5mm;
+    gap: 1.2mm;
   }
 
   .strip-col + .strip-col {
     border-left: 1.5px solid var(--rule);
-    padding-left: 3.6mm;
+    padding-left: 3.3mm;
   }
 
   .strip-copy {
-    font-size: 11pt;
-    line-height: 1.28;
+    font-size: 10.4pt;
+    line-height: 1.26;
   }
 
   .pill-head {
     background: var(--teal);
     color: #ffffff;
     font-family: var(--font-display);
-    font-size: 15pt;
+    font-size: 14.2pt;
     font-weight: 700;
     letter-spacing: 0.02em;
     text-transform: uppercase;
     text-align: center;
-    padding: 1mm 2.8mm;
+    padding: 0.85mm 2.4mm;
     border-radius: 1.5mm;
+  }
+
+  .result-headline {
+    background: var(--teal-tint);
+    border-left: 3px solid var(--navy);
+    padding: 1mm 2mm;
+    font-size: 10.6pt;
+    line-height: 1.24;
+    color: var(--navy);
+  }
+
+  .result-headline strong {
+    font-size: 11.4pt;
   }
 
   .formula-box {
     background: var(--teal-tint);
     border-left: 3px solid var(--navy);
-    padding: 1.3mm 2mm;
-    font-family: var(--font-mono);
-    font-size: 10pt;
-    line-height: 1.32;
+    padding: 1mm 1.9mm;
+    font-size: 9.6pt;
+    line-height: 1.26;
     color: var(--navy);
   }
 
-  /* ── Row 5: Full-Width Navy Conclusion, Dataset & Code, and QR Footer ── */
+  /* ── Row 5: Full-Width Navy Footer ── */
   .navy-footer {
     background: var(--navy);
     color: #ffffff;
     border-radius: var(--r-card);
-    padding: 2.5mm 3.6mm;
+    padding: 2.3mm 3.4mm;
     display: grid;
-    grid-template-columns: 1.18fr 0.84fr 1.08fr;
-    gap: 4mm;
+    grid-template-columns: 1.06fr 1.02fr 0.92fr;
+    gap: 3.6mm;
     align-items: stretch;
   }
 
   .footer-conclusion {
     display: flex;
     flex-direction: column;
-    gap: 1.1mm;
+    gap: 0.9mm;
     border-right: 1px solid rgba(255, 255, 255, 0.25);
-    padding-right: 3.6mm;
+    padding-right: 3.4mm;
+    font-size: 10.5pt;
+    line-height: 1.26;
   }
 
   .footer-head {
@@ -580,98 +1017,70 @@
 
   .footer-head h2 {
     font-family: var(--font-display);
-    font-size: 15.5pt;
+    font-size: 14.8pt;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--teal-light);
     white-space: nowrap;
   }
 
-  .footer-head i {
+  .footer-head > i {
     flex: 1;
     height: 1.5px;
     background: var(--teal-light);
   }
 
   .footer-dataset {
-    font-size: 11pt;
-    line-height: 1.3;
+    font-size: 10.1pt;
+    line-height: 1.26;
     color: #f1f5f9;
     border-right: 1px solid rgba(255, 255, 255, 0.25);
-    padding-right: 3.6mm;
+    padding-right: 3.4mm;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 0.9mm;
+    gap: 0.75mm;
   }
 
   .footer-dataset h2 {
     font-family: var(--font-display);
-    font-size: 15pt;
+    font-size: 14.8pt;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--teal-light);
     letter-spacing: 0.01em;
   }
 
-  .qr-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.8mm;
-  }
-
-  .qr-card {
-    background: #ffffff;
-    color: var(--navy);
+  .release-box {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(157, 221, 232, 0.4);
     border-radius: var(--r-sm);
-    padding: 1.5mm 2.2mm;
+    padding: 1.5mm 2.3mm;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 2.2mm;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.8mm;
+    font-size: 9.9pt;
+    line-height: 1.25;
+    color: #e2e8f0;
   }
 
-  .qr-card__text {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .qr-card__title {
-    font-size: 10.6pt;
+  .release-box__title {
+    font-family: var(--font-display);
+    font-size: 13.5pt;
     font-weight: 700;
-    display: block;
-    line-height: 1.18;
-    color: var(--navy);
+    text-transform: uppercase;
+    color: var(--teal-light);
+    letter-spacing: 0.02em;
   }
 
-  .qr-card__hint {
-    font-size: 9.6pt;
-    color: var(--muted);
-    display: block;
-    margin-top: 0.3mm;
-    line-height: 1.22;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .qr-box {
-    width: 12.5mm;
-    height: 12.5mm;
-    border: 1.2px dashed var(--navy);
-    background: var(--teal-tint);
-    display: grid;
-    place-items: center;
-    text-align: center;
-    font-size: 8.4pt;
-    font-weight: 700;
-    line-height: 1.1;
-    color: var(--navy);
-    flex-shrink: 0;
+  .release-box strong {
+    color: #ffffff;
   }
 
   @media screen {
     .poster {
-      box-shadow: 0 12px 48px rgba(11, 42, 74, 0.20);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
     }
   }
 
@@ -702,9 +1111,9 @@
 </head>
 <body>
 <div class="preview">
-<main class="poster" aria-label="A2 Academic Research Poster Template for arXiv Reference Matching Pipeline">
+<main class="poster" aria-label="A2 Academic Research Poster for arXiv Reference Matching Pipeline">
 
-  <!-- Row 1: Masthead with HCMUS Logo -->
+  <!-- Row 1: Masthead with HCMUS Emblem -->
   <header class="masthead">
     <div>
       <h1>arXiv Reference<br>Matching Pipeline</h1>
@@ -714,94 +1123,110 @@
     <aside class="author-card" aria-label="University emblem, authors, and release information">
       <img class="author-card__logo" src="docs/poster/template/hcmus-logo.png" alt="Logo of University of Science, VNU-HCM (HCMUS)">
       <div class="author-card__info">
-        <div class="author-card__uni">VNU-HCM · University of Science (HCMUS)</div>
+        <div class="author-card__uni">VNU-HCM · University of Science (HCMUS) · Introduction to Data Science</div>
         <div class="author-card__names">
           Trương Nguyễn Thành Danh, Trần Thuận Khang,<br>
           Mai Đăng Khánh, Huỳnh Duy Nguyên
         </div>
+        <div class="author-card__group">Group 5 · Class 24KHDL</div>
         <div class="author-card__meta">
-          Release: <code>m3_submission_rebuild_20261130</code> (staging READY) · Snapshot: <code>07b71953</code> · Split: <code>c19e67b2</code>
-        </div>
-        <!-- FILL [Danh]: Confirm group name, class/program code, and author order (1 line) -->
-        <div class="fill-zone fill-zone--compact">
-          <span class="fill-zone__label" lang="vi">Trương Nguyễn Thành Danh — Xác nhận nhóm, lớp/chương trình &amp; ngôn ngữ chính thức (1 dòng)</span>
-          <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Group 8 · Class [Mã lớp] · Intro to Data Science · Language: [EN/VI] (chờ nhóm xác nhận).”</span>
+          Run: <code>20261202T115824Z-b5cf490c</code> (staging READY) · Snapshot: <code>07b71953</code> · Split: <code>c19e67b2</code>
         </div>
       </div>
     </aside>
   </header>
 
-  <!-- Row 2: Full-Width Navy Banner (Problem + Pipeline + Corpus Overview — Danh) -->
+  <!-- Row 2: Full-Width Navy Overview Banner (Problem Statement, Pipeline Flow, Corpus Scope) -->
   <section class="navy-banner" aria-labelledby="overview-heading">
-    <h2 id="overview-heading" class="sr-only">Pipeline Overview and Corpus Scale</h2>
-    <div class="navy-banner__pipe">
-      <svg viewBox="0 0 600 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pipe-title">
-        <title id="pipe-title">Pipeline flow from M1 metadata and M2 BibTeX into M3 cleaning, labeling, and seven features, then top-5 ranking with MRR@5 evaluation and 6 Parquet tables</title>
-        <defs>
-          <marker id="arr-w" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-            <path d="M0 0.5 L5.5 3 L0 5.5 Z" fill="#9ddde8"/>
-          </marker>
-        </defs>
-        <rect x="2" y="4" width="128" height="35" rx="4" fill="rgba(255,255,255,0.10)" stroke="#9ddde8" stroke-width="1.2"/>
-        <rect x="2" y="51" width="128" height="35" rx="4" fill="rgba(255,255,255,0.10)" stroke="#9ddde8" stroke-width="1.2"/>
-        <rect x="166" y="10" width="170" height="70" rx="4" fill="#0e7490" stroke="#9ddde8" stroke-width="1.5"/>
-        <rect x="372" y="10" width="124" height="70" rx="4" fill="rgba(255,255,255,0.10)" stroke="#9ddde8" stroke-width="1.2"/>
-        <rect x="524" y="10" width="74" height="70" rx="4" fill="#ffffff"/>
+    <div class="navy-banner__main">
+      <div>
+        <h2 id="overview-heading" class="overview-title">Problem Statement &amp; End-to-End Pipeline</h2>
+        <p class="problem-copy">For each standardized BibTeX entry from M2, the model ranks up to \(5\) arXiv-keyed candidates from the same citing paper's M1 metadata. Title errors, abbreviated author names, and missing or inconsistent arXiv IDs make matching difficult.</p>
+      </div>
 
-        <g fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)">
-          <path d="M130 21 H146 V37 H159"/>
-          <path d="M130 69 H146 V53 H159"/>
-          <path d="M336 45 H365"/>
-          <path d="M496 45 H517"/>
-        </g>
+      <div class="pipe-flow" role="img" aria-label="Pipeline flow from M1 and M2 into cleaning and labels, 7 features, top-5 ranking and MRR@5 evaluation, and the 6-table Parquet dataset">
+        <div class="pipe-stack">
+          <div class="pipe-node"><strong>M1: Metadata &amp; Refs</strong>\(20{,}000\) papers<br>\(368{,}418\) refs</div>
+          <div class="pipe-node"><strong>M2: LaTeX &amp; BibTeX</strong>\(812{,}721\) entries</div>
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <defs>
+            <marker id="arr-w" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+              <path d="M0 0.5 L4.5 2.5 L0 4.5 Z" fill="#9ddde8"/>
+            </marker>
+          </defs>
+          <path d="M1 16 H8 V29 H15" fill="none" stroke="#9ddde8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+          <path d="M1 48 H8 V35 H15" fill="none" stroke="#9ddde8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node">
+          <strong>Clean &amp; Labels</strong>
+          \(2{,}018\) papers<br>\(91{,}299\) entries
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node pipe-node--core">
+          <strong>\(7\) Features</strong>
+          Title, Authors,<br>ID &amp; Missing
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node">
+          <strong>Ranking &amp; Eval</strong>
+          LR (\(C = 1\)) · \(\mathrm{MRR}@5\)<br>\(428\) test entries
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node pipe-node--out">
+          <strong>Dataset</strong>
+          <span>\(6\) Parquet tables</span>
+        </div>
+      </div>
 
-        <g font-family="IBM Plex Sans, sans-serif" text-anchor="middle">
-          <text x="66" y="25" font-size="11.5" font-weight="600" fill="#ffffff">M1: Metadata &amp; Refs</text>
-          <text x="66" y="72" font-size="11.5" font-weight="600" fill="#ffffff">M2: LaTeX &amp; BibTeX</text>
-
-          <text x="251" y="39" font-size="12.5" font-weight="700" fill="#ffffff">M3: Clean, Label</text>
-          <text x="251" y="57" font-size="11.5" font-weight="500" fill="#e2e8f0">&amp; 7 Features</text>
-
-          <text x="434" y="39" font-size="12" font-weight="700" fill="#ffffff">Top-5 Rank</text>
-          <text x="434" y="57" font-size="11" fill="#9ddde8">MRR@5 Eval</text>
-
-          <text x="561" y="39" font-size="11.5" font-weight="700" fill="#0b2a4a">Dataset</text>
-          <text x="561" y="56" font-size="10.5" font-weight="700" fill="#0e7490">6 Parquet</text>
-        </g>
-      </svg>
+      <p class="pipe-summary">The corpus covers \(20{,}000\) papers, whereas M3 matches \(2{,}018\) labeled papers (\(91{,}299\) entries) and evaluates \(428\) labeled test entries across \(8\) held-out papers.</p>
     </div>
 
-    <div class="navy-banner__copy">
-      <!-- FILL [Danh]: Problem statement and why metadata is hard to match (1-2 sentences) -->
-      <div class="fill-zone fill-zone--dark">
-        <span class="fill-zone__label" lang="vi">Trương Nguyễn Thành Danh — Bài toán &amp; lý do metadata khó đối chiếu (1–2 câu)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “We rank up to five arXiv reference candidates from the same citing paper for each BibTeX entry.” (Thêm 1 câu nêu lý do metadata từ LaTeX/S2 khó đối chiếu: tên viết tắt, lỗi parse tiêu đề, thiếu arXiv ID.)</span>
-      </div>
-      <p class="navy-banner__stats">Full Corpus: 20,000 papers · 368,418 refs · 812,721 BibTeX | M3 Pool: 2,018 papers (20 manual v2, 1,998 auto; 91,299 labeled; 428 test)</p>
-      <p class="navy-banner__source"><strong>M1:</strong> DOI checks added 2,165 arXiv references with verified submission dates. We kept all references from the previous version. Source: team rebuild report.</p>
+    <div class="navy-banner__scale">
+      <div class="overview-title">Corpus &amp; Matching Scope</div>
+      <table class="scale-table" aria-label="Released table row counts and scopes from dataset-staging-manifest.json">
+        <thead>
+          <tr>
+            <th scope="col">Table</th>
+            <th scope="col">Rows (Shards)</th>
+            <th scope="col">Scope &amp; Provenance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>papers</code></td><td>\(20{,}000\) (\(12\))</td><td>Full assigned corpus (\(4 \times 5{,}000\) papers)</td></tr>
+          <tr><td><code>references</code></td><td>\(368{,}418\) (\(12\))</td><td>M1 arXiv pool; \(+2{,}165\) via DOI checks (\(0\) dropped)</td></tr>
+          <tr><td><code>elements</code></td><td>\(8{,}900{,}012\) (\(12\))</td><td>Deduplicated M2 parsed TeX elements</td></tr>
+          <tr><td><code>hierarchy</code></td><td>\(11{,}531{,}959\) (\(12\))</td><td>M2 document tree edges across versions</td></tr>
+          <tr><td><code>bibtex</code></td><td>\(812{,}721\) (\(12\))</td><td>M2 entries; \(+293\) source fixes in \(201\) papers</td></tr>
+          <tr><td><code>predictions</code></td><td>\(91{,}299\) (\(1\))</td><td>Matching pool only (\(2{,}018\) papers; train/valid/test)</td></tr>
+        </tbody>
+      </table>
+      <p class="scale-note">Source: <code>dataset-staging-manifest.json</code> (run <code>20261202T115824Z-b5cf490c</code>, snapshot <code>07b71953</code>, split <code>c19e67b2</code>). <code>predictions</code> covers only the \(2{,}018\) papers in the M3 matching splits.</p>
     </div>
   </section>
 
-  <!-- Row 3: Two-Column Teal-Bordered Cards (3 Left vs 2 Right) -->
+  <!-- Row 3: Two-Column Body (Left: Cleaning, Format, Examples | Right: 7 Features Centerpiece + Metadata Repair) -->
   <div class="middle-grid">
-    <!-- Left Column (3 Cards): Mai Đăng Khánh -->
+    <!-- Left Column (3 Cards): Cleaning, Labels, Format, and Verified Examples -->
     <div class="col-cards">
       <!-- Card L1: Cleaning & Label Stats -->
       <section class="poster-card" aria-labelledby="card-cleaning-title">
         <div class="card-head">
-          <div class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-          </div>
           <h2 id="card-cleaning-title" class="card-head__title">Cleaning &amp; Labels</h2>
           <div class="card-head__line"></div>
-          <span class="card-head__owner">Mai Đăng Khánh</span>
         </div>
 
-        <p>We unwrap LaTeX in titles, normalize case and spacing, and convert names to surname–initial keys on both sides. In BibTeX, we also extract cited IDs from arXiv links, markers and arXiv DOIs.</p>
-        <p><strong>Manual.</strong> An annotator compares the entry with every reference in the citing paper. A reviewer checks the evidence. Unresolved cases stay pending.</p>
-        <p><strong>Automatic.</strong> The rules check arXiv ID, then exact title and first author, then title similarity and shared authors. Verifying a source URL changed one training label to MATCH.</p>
+        <p>We unwrap LaTeX in titles, normalize case and spacing, and convert names to surname–initial keys on both sides. In BibTeX, we also extract cited arXiv IDs from links, markers, and arXiv DOIs.</p>
+        <p><strong>Manual.</strong> An annotator compares each entry against every candidate in the same citing paper, and a reviewer checks the evidence. Unresolved cases stay <code>PENDING</code>.</p>
+        <p><strong>Automatic.</strong> Rules check arXiv ID, then exact title with first author, then title similarity with shared authors. Verifying a source URL changed \(1\) training label to <code>MATCH</code>.</p>
 
-        <table class="num-table" aria-label="Label statistics for manual v2 and automatic pools">
+        <table class="num-table" aria-label="Label statistics for manual and automatic pools">
           <thead>
             <tr>
               <th scope="col">Pool</th>
@@ -812,404 +1237,414 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>Manual v2</td><td>20</td><td>1,299</td><td>858 (66.1%)</td><td>441 (33.9%)</td></tr>
-            <tr><td>Automatic</td><td>1,998</td><td>90,000</td><td>35,394 (39.3%)</td><td>54,606 (60.7%)</td></tr>
-            <tr class="row-total"><td>Total</td><td>2,018</td><td>91,299</td><td>36,252 (39.7%)</td><td>55,047 (60.3%)</td></tr>
+            <tr><td>Manual</td><td>\(20\)</td><td>\(1{,}299\)</td><td>\(858\;(66.1\%)\)</td><td>\(441\;(33.9\%)\)</td></tr>
+            <tr><td>Automatic</td><td>\(1{,}998\)</td><td>\(90{,}000\)</td><td>\(35{,}394\;(39.3\%)\)</td><td>\(54{,}606\;(60.7\%)\)</td></tr>
+            <tr class="row-total"><td>Total</td><td>\(2{,}018\)</td><td>\(91{,}299\)</td><td>\(36{,}252\;(39.7\%)\)</td><td>\(55{,}047\;(60.3\%)\)</td></tr>
           </tbody>
         </table>
-        <p class="table-caption">Labeled BibTeX entries in the 30 Nov rebuild. Each manual paper has ≥26 matches. Automatic labeling covers 1,998 of the other 19,980 papers (10%).</p>
+        <p class="table-caption">The \(20\) manual papers contain \(1{,}299\) labeled BibTeX entries, with at least \(35\) labeled entries per paper. Automatic labeling covers \(1{,}998 / 19{,}980 = 10\%\) of the papers outside the manual pool.</p>
       </section>
 
       <!-- Card L2: Label Format & Trace -->
       <section class="poster-card" aria-labelledby="card-label-format-title">
         <div class="card-head">
-          <div class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 14h6"/></svg>
-          </div>
           <h2 id="card-label-format-title" class="card-head__title">Label Format</h2>
           <div class="card-head__line"></div>
-          <span class="card-head__owner">Mai Đăng Khánh</span>
         </div>
 
-        <div class="viz-wrap" aria-label="Flow diagram from raw BibTeX to pool label vector">
-          <div class="viz-wrap__head">
-            <span>Matching &amp; pool label vector (within same citing paper)</span>
-            <span style="font-weight:400; color:var(--muted);">Key: <code>(arxiv_id, citation_key)</code></span>
-          </div>
-          <svg viewBox="0 0 510 68" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-step trace from Raw BibTeX to Cleaned Fields and Pool Label vector MATCH [0, 1, 0] to ID(B) or NO_MATCH [0, 0, 0] to null">
-            <defs>
-              <marker id="arr-t" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                <path d="M0 0.5 L5.5 3 L0 5.5 Z" fill="#0e7490"/>
-              </marker>
-            </defs>
-            <rect x="1" y="3" width="148" height="62" rx="4" fill="#ffffff" stroke="#0e7490" stroke-width="1.1"/>
-            <rect x="176" y="3" width="154" height="62" rx="4" fill="#ffffff" stroke="#0e7490" stroke-width="1.1"/>
-            <rect x="357" y="3" width="152" height="62" rx="4" fill="#eef7f9" stroke="#0b2a4a" stroke-width="1.4"/>
+        <p style="font-size:10.6pt; line-height:1.28;">Each row of a paper's candidate matrix represents \(1\) BibTeX entry, and columns are candidates in the same paper: <code>MATCH</code> has exactly \(1\) positive pair (\(1\)), while <code>NO_MATCH</code> has all negative pairs (\(0\)).</p>
 
-            <path d="M149 34 H170" stroke="#0e7490" stroke-width="1.5" marker-end="url(#arr-t)"/>
-            <path d="M330 34 H351" stroke="#0e7490" stroke-width="1.5" marker-end="url(#arr-t)"/>
-
-            <g font-family="IBM Plex Sans, sans-serif" fill="#0f172a">
-              <text x="10" y="19" font-size="11.5" font-weight="700" fill="#0b2a4a">1. Raw BibTeX</text>
-              <text x="10" y="35" font-size="10.5" fill="#475569">citation_key</text>
-              <text x="10" y="50" font-size="10.5" fill="#475569">Title, authors, URL</text>
-
-              <text x="185" y="19" font-size="11.5" font-weight="700" fill="#0b2a4a">2. Cleaned Fields</text>
-              <text x="185" y="35" font-size="10.5" font-family="IBM Plex Mono, monospace" fill="#475569">title_clean</text>
-              <text x="185" y="50" font-size="10.5" font-family="IBM Plex Mono, monospace" fill="#475569">author_keys</text>
-
-              <text x="366" y="19" font-size="11.5" font-weight="700" fill="#0b2a4a">3. Pool Label</text>
-              <text x="366" y="35" font-size="10.5" fill="#0e7490" font-weight="700">MATCH: [0, 1, 0] → ID(B)</text>
-              <text x="366" y="50" font-size="10.5" fill="#475569">NO_MATCH: [0, 0, 0] → null</text>
-            </g>
-          </svg>
-        </div>
+        <table class="matrix-mini" aria-label="Candidate matrix row encoding for MATCH and NO_MATCH">
+          <thead>
+            <tr>
+              <th scope="col">Entry outcome</th>
+              <th scope="col">Cand A</th>
+              <th scope="col">Cand B</th>
+              <th scope="col">Cand C</th>
+              <th scope="col"><code>groundtruth_arxiv_id</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>MATCH</code> (target B)</td>
+              <td>\(0\)</td>
+              <td style="font-weight:700; color:var(--teal);">\(1\)</td>
+              <td>\(0\)</td>
+              <td><code>ID(B)</code></td>
+            </tr>
+            <tr>
+              <td><code>NO_MATCH</code></td>
+              <td>\(0\)</td>
+              <td>\(0\)</td>
+              <td>\(0\)</td>
+              <td><code>null</code></td>
+            </tr>
+          </tbody>
+        </table>
 
         <div class="schema-bar">
           <span><strong>Fields:</strong> <code>status</code>, <code>groundtruth_arxiv_id</code>, <code>label_source</code></span>
           <span><code>PENDING</code> excluded from train/eval</span>
         </div>
 
-        <p><code>2602.03378 / CaNeGui09 | MATCH | 0709.1163 | manual</code></p>
-        <p class="table-caption">Selected fields from label 189, as documented in the team’s rebuild notes. Each entry has one label and one prediction row. It can generate many entry–candidate pairs.</p>
-        <p class="table-caption"><code>evidence</code> records the reason, <code>annotator</code> and <code>reviewer</code> record attribution, and <code>rule_version</code> identifies the automatic rule.</p>
+        <p style="font-size:10.1pt; line-height:1.25;"><strong>Example:</strong> <code>2602.03378 / CaNeGui09</code> · <code>status = MATCH</code> · <code>groundtruth_arxiv_id = 0709.1163</code> · <code>label_source = manual</code></p>
+        <p class="table-caption">Label row \(189\). Each labeled entry has \(1\) label and \(1\) prediction row, expanding to \(n\) entry–candidate pairs; provenance uses <code>evidence</code>, <code>annotator</code>, <code>reviewer</code>, and <code>rule_version</code>.</p>
       </section>
 
-      <!-- Card L3: Verified Cases (Balanced 3rd Card on Left) -->
+      <!-- Card L3: Verified Examples (Side-by-Side Aligned Structure: BibTeX entry -> Evidence -> Label -> Training pairs) -->
       <section class="poster-card poster-card--grow" aria-labelledby="card-verified-cases-title">
         <div class="card-head">
-          <div class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-          </div>
           <h2 id="card-verified-cases-title" class="card-head__title">Verified Examples</h2>
           <div class="card-head__line"></div>
-          <span class="card-head__owner">Mai Đăng Khánh</span>
+          <span class="card-head__tag">Paper <code>2602.03378</code></span>
         </div>
 
-        <div class="example-pair">
-          <div>
-            <h3>MATCH · <code>CaNeGui09</code></h3>
-            <p>The source gives <i>The electronic properties of graphene</i>. Its title matches reference <code>0709.1163</code> exactly after cleaning, and both records include F. Guinea and A. K. Geim. One of 56 pairs is positive.</p>
+        <div class="examples-grid">
+          <!-- Column Headers -->
+          <div class="ex-col-head"><span><code>CaNeGui09</code></span><span style="color:var(--teal); font-size:9.8pt;">Matched Case</span></div>
+          <div class="ex-col-head"><span><code>ReSi78</code></span><span style="color:var(--muted); font-size:9.8pt;">No Match in the M1 Pool</span></div>
+
+          <!-- Step 1: BibTeX entry -->
+          <div class="ex-step">
+            <span class="ex-step__kicker">BibTeX entry</span>
+            <em>The electronic properties of graphene</em> (Castro Neto, Guinea, Peres, Novoselov, Geim, Rev. Mod. Phys., line 1216).
           </div>
-          <div>
-            <h3>NO_MATCH · <code>ReSi78</code></h3>
-            <p>The citation names Reed and Simon’s 1978 book <i>Analysis of Operators</i>. None of the 56 references has its title or either author. All 56 pairs are negative.</p>
+          <div class="ex-step">
+            <span class="ex-step__kicker">BibTeX entry (Raw → Cleaned)</span>
+            <em>Analysis of Operators</em> (M. Reed, B. Simon, 1978, line 1284).
+            <table class="mini-clean-table" aria-label="Selected fields of ReSi78 before and after cleaning">
+              <thead><tr><th scope="col">Field</th><th scope="col">Raw BibTeX</th><th scope="col">Cleaned</th></tr></thead>
+              <tbody>
+                <tr><td style="white-space:nowrap;">Title</td><td>Methods of Modern Mathematical Physics, vol IV: Analysis of Operators</td><td>methods of modern mathematical physics, vol iv: analysis of operators</td></tr>
+                <tr><td>Author keys</td><td>M. Reed, B. Simon</td><td><code>reed m</code>, <code>simon b</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Step 2: Evidence -->
+          <div class="ex-step">
+            <span class="ex-step__kicker">Evidence</span>
+            After cleaning, the title and several author keys (including <code>guinea f</code>, <code>geim ak</code>) match candidate <code>0709.1163</code> in paper <code>2602.03378</code>'s M1 pool.
+          </div>
+          <div class="ex-step">
+            <span class="ex-step__kicker">Evidence</span>
+            Among all \(56\) M1 candidates of paper <code>2602.03378</code>, we found no reference matching the cleaned book title or author keys <code>reed m</code> and <code>simon b</code>.
+          </div>
+
+          <!-- Step 3: Label -->
+          <div class="ex-step ex-step--label">
+            <span class="ex-step__kicker">Label</span>
+            <span class="label-badge-inline">MATCH</span> · <code>manual</code><br><code>groundtruth_arxiv_id = 0709.1163</code>
+          </div>
+          <div class="ex-step ex-step--label">
+            <span class="ex-step__kicker">Label</span>
+            <span class="label-badge-inline">NO_MATCH</span> · <code>manual</code><br><code>groundtruth_arxiv_id = null</code>
+          </div>
+
+          <!-- Step 4: Training pairs -->
+          <div class="ex-step ex-step--pairs">
+            <span class="ex-step__kicker">Training pairs</span>
+            \(1\) positive pair (<code>0709.1163</code>) + \(55\) negative pairs across the \(56\)-candidate pool.
+          </div>
+          <div class="ex-step ex-step--pairs">
+            <span class="ex-step__kicker">Training pairs</span>
+            \(0\) positive pairs + \(56\) negative pairs (all candidates in the pool are negative).
           </div>
         </div>
-        <table aria-label="Selected fields of ReSi78 before and after cleaning">
-          <thead><tr><th scope="col">ReSi78</th><th scope="col">Raw BibTeX</th><th scope="col">Cleaned</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Title ending</th><td>vol IV: Analysis of Operators</td><td>vol iv: analysis of operators</td></tr>
-            <tr><th scope="row">Authors</th><td>M. Reed, B. Simon</td><td><code>reed m</code>, <code>simon b</code></td></tr>
-          </tbody>
-        </table>
-        <p class="table-caption">Both examples use paper <code>2602.03378</code>. Source bibliography lines 1216 and 1284, complete M1 candidate pool, and <a href="docs/poster/Khanh-task.md">Khánh’s evidence notes</a>.</p>
+        <p class="table-caption">Both entries belong to paper <code>2602.03378</code> and share the same \(56\)-candidate M1 pool (source lines 1216 and 1284).</p>
       </section>
     </div>
 
-    <!-- Right Column (2 Cards): Huỳnh Duy Nguyên (THE CENTERPIECE) -->
+    <!-- Right Column (CENTERPIECE): Seven Features for Reference Matching + Metadata Repair Case -->
     <div class="col-cards">
-      <!-- Card R1: Highlighted 7 Features Centerpiece -->
       <section class="poster-card poster-card--spotlight" aria-labelledby="card-features-title">
-        <div class="card-head">
-          <div class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.5l-5.5 3 1-6.3L3 8.9 9 8z"/></svg>
-          </div>
-          <h2 id="card-features-title" class="card-head__title">Feature Engineering</h2>
-          <div class="card-head__line"></div>
-          <span class="card-head__owner">Huỳnh Duy Nguyên</span>
+        <div class="spotlight-head">
+          <svg class="spotlight-head__star" viewBox="0 0 24 24" fill="#9ddde8" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2l2.9 6 6.6.9-4.8 4.6 1.1 6.5L12 16.9 6.2 20l1.1-6.5L2.5 8.9 9.1 8z"/>
+          </svg>
+          <h2 id="card-features-title" class="spotlight-head__title">Seven Features for Reference Matching</h2>
+          <div class="spotlight-head__rule"></div>
         </div>
 
-        <div class="spotlight-strip">
-          <div class="spot-metric">
-            <strong>7 Pair Features</strong>
-            <span>Title, authors, arXiv ID and missing-data flags</span>
-          </div>
-          <div class="spot-metric">
-            <strong>291 / 291 at rank 1</strong>
-            <span>Test entries labeled MATCH, for both LR and baseline</span>
-          </div>
-          <div class="spot-metric">
-            <strong>0.679907 MRR@5</strong>
-            <span>Both rankers on all 428 labeled test entries</span>
-          </div>
-        </div>
+        <p class="spotlight-lead">We frame matching as <strong>per-paper supervised ranking</strong>: each input row pairs \(1\) BibTeX entry with \(1\) arXiv-keyed candidate from the same citing paper. Seven metadata features measure title overlap, author agreement, direct arXiv IDs, and missing fields.</p>
 
-        <p>We compare each BibTeX entry with arXiv reference candidates from the same paper. Seven features use clues from titles, author lists and arXiv IDs, and record when data is missing.</p>
-
-        <table class="feat-table" aria-label="Seven ranking features table">
+        <table class="feat-table" aria-label="Seven ranking features grouped into Title, Authors, arXiv ID, and Missing Data">
           <thead>
             <tr>
-              <th scope="col">Feature</th>
               <th scope="col">Group</th>
-              <th scope="col">Formula &amp; Rationale</th>
+              <th scope="col">Feature</th>
+              <th scope="col">Formula / Rule &amp; Why It Helps</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><code>title_jaccard</code></td>
-              <td>Title</td>
-              <td><code>|W_e ∩ W_r| / |W_e ∪ W_r|</code> on normalized words, regardless of word order.</td>
+              <td class="feat-group" rowspan="2">Title</td>
+              <td class="feat-name"><code>title_jaccard</code></td>
+              <td>\(\lvert W_e \cap W_r \rvert / \lvert W_e \cup W_r \rvert\) on normalized words. Measures word overlap between titles even when word order changes.</td>
             </tr>
             <tr>
-              <td><code>title_char_3gram</code></td>
-              <td>Title</td>
-              <td>Jaccard on character 3-grams after removing spaces and punctuation. Handles changes in word breaks or spelling.</td>
+              <td class="feat-name"><code>title_char_3gram</code></td>
+              <td>\(\lvert G_e \cap G_r \rvert / \lvert G_e \cup G_r \rvert\) on alphanumeric character \(3\)-grams. Recovers similarity when titles differ in word splitting or spelling.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group" rowspan="2">Authors</td>
+              <td class="feat-name"><code>author_jaccard</code></td>
+              <td>\(\lvert A_e \cap A_r \rvert / \lvert A_e \cup A_r \rvert\) on surname–initial keys. Separates distinct papers that share nearly identical titles.</td>
             </tr>
             <tr>
-              <td><code>author_jaccard</code></td>
-              <td>Authors</td>
-              <td><code>|A_e ∩ A_r| / |A_e ∪ A_r|</code> on author keys. Helps separate papers with similar titles.</td>
+              <td class="feat-name"><code>author_coverage</code></td>
+              <td>\(\lvert A_e \cap A_r \rvert / \min(\lvert A_e \rvert, \lvert A_r \rvert)\). Detects when an abbreviated or truncated author list is a subset of the candidate roster.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group">arXiv ID</td>
+              <td class="feat-name"><code>arxiv_id_signal</code></td>
+              <td>\(+1\) if a single cited ID matches, \(-1\) if it differs, and \(0\) if missing or conflicting. Gives a direct identifier cue when one clear ID appears.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group feat-group--muted" rowspan="2">Missing Data</td>
+              <td class="feat-name"><code>title_missing</code></td>
+              <td>\(1\) if either title is missing, else \(0\). Separates empty-title entries from pairs that have both titles but \(0\) word overlap.</td>
             </tr>
             <tr>
-              <td><code>author_coverage</code></td>
-              <td>Authors</td>
-              <td><code>|A_e ∩ A_r| / min(|A_e|, |A_r|)</code>. Detects when the shorter list is contained in the longer one.</td>
-            </tr>
-            <tr>
-              <td><code>arxiv_id_signal</code></td>
-              <td>ID Signal</td>
-              <td>With one cited ID, <code>+1</code> for a match and <code>−1</code> for a different ID. Missing or conflicting IDs give <code>0</code>.</td>
-            </tr>
-            <tr>
-              <td><code>title_missing</code></td>
-              <td style="color:var(--muted);">Missing</td>
-              <td><code>1</code> if either title is missing, else <code>0</code>. Gives context for a zero title score.</td>
-            </tr>
-            <tr>
-              <td><code>authors_missing</code></td>
-              <td style="color:var(--muted);">Missing</td>
-              <td><code>1</code> if either side lacks usable author keys, else <code>0</code>. Gives context for a zero author score.</td>
+              <td class="feat-name"><code>authors_missing</code></td>
+              <td>\(1\) if either side lacks usable author keys, else \(0\). Prevents missing author metadata from looking like author disagreement.</td>
             </tr>
           </tbody>
         </table>
+
         <div class="convention-note">
-          <code>W</code> denotes title words and <code>A</code> denotes author keys. A zero denominator gives <code>0</code>. A missing-data flag of <code>1</code> sets both similarity scores for that field to <code>0</code>. Source <code>src/matching/features.py</code>.
+          <strong>Conventions (<code>src/matching/features.py</code>):</strong> \(W\), \(G\), and \(A\) denote normalized title words, character \(3\)-grams, and author keys for entry \(e\) and reference \(r\). A \(0\) denominator yields \(0\), and a missing flag of \(1\) sets both similarity features for that field to \(0\).
         </div>
-      </section>
 
-      <!-- Card R2: Metadata Repair Case (CaNeGui09) -->
-      <section class="poster-card poster-card--grow" aria-labelledby="card-repair-title">
-        <div class="card-head">
-          <div class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></svg>
+        <!-- Integrated Illustrative Case: Metadata Repair -->
+        <div class="repair-band" aria-label="Metadata repair flow and candidate comparison for CaNeGui09">
+          <div class="repair-head">
+            <h3>Metadata Repair: <code>CaNeGui09</code></h3>
+            <span><code>2602.03378</code> (train) · Target <code>0709.1163</code> · \(56\) candidates</span>
           </div>
-          <h2 id="card-repair-title" class="card-head__title">Metadata Repair Case</h2>
-          <div class="card-head__line"></div>
-          <span class="card-head__owner"><code>2602.03378 / CaNeGui09</code> (train)</span>
-        </div>
 
-        <div class="case-split">
-          <table class="case-table" aria-label="Feature values comparing 0709.1163 and 0907.2021">
-            <thead>
-              <tr>
-                <th scope="col">Feature</th>
-                <th scope="col"><code>0709.1163</code> (rank 1)</th>
-                <th scope="col"><code>0907.2021</code> (rank 2)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>title_jaccard</code></td><td class="true-val">1.000</td><td>0.222</td></tr>
-              <tr><td><code>title_char_3gram</code></td><td class="true-val">1.000</td><td>0.367</td></tr>
-              <tr><td><code>author_jaccard</code></td><td class="true-val">0.250</td><td>0.000</td></tr>
-              <tr><td><code>author_coverage</code></td><td class="true-val">0.400</td><td>0.000</td></tr>
-              <tr><td><code>arxiv_id_signal</code></td><td>0</td><td>0</td></tr>
-              <tr><td><code>title_missing</code></td><td>0</td><td>0</td></tr>
-              <tr><td><code>authors_missing</code></td><td>0</td><td>0</td></tr>
-            </tbody>
-          </table>
-
-          <div class="viz-wrap" aria-label="Directly labeled dual-bar chart of 4 similarity features">
-            <div class="viz-wrap__head">
-              <span>4 similarity features (0–1)</span>
-              <span style="font-weight:400; color:var(--muted);">Solid Navy: #1 vs Hatched Teal: #2</span>
+          <div class="repair-flow" role="img" aria-label="Three-step repair flow: Parser error placed graphene title in journal field; Corrected metadata moved it to title; Ranking outcome lifted 0709.1163 to rank 1 of 56">
+            <div class="repair-step">
+              <div class="repair-step__title">\(1.\) Parser error</div>
+              Earlier parser put the graphene title in the <code>journal</code> field (outside top \(5\) in the prior DOI build).
             </div>
-            <svg viewBox="0 0 340 98" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grouped bar chart from 0.0 to 1.0 comparing rank 1 target 0709.1163 (1.000, 1.000, 0.250, 0.400) against rank 2 candidate 0907.2021 (0.222, 0.367, 0.000, 0.000)">
-              <defs>
-                <pattern id="pat-teal" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="5" height="5" fill="#9ddde8"/>
-                  <line x1="0" y1="0" x2="0" y2="5" stroke="#0e7490" stroke-width="1.6"/>
-                </pattern>
-              </defs>
-              <g stroke="rgba(11,42,74,0.16)" stroke-width="1">
-                <line x1="112" y1="2" x2="112" y2="83" stroke="#0b2a4a" stroke-width="1.2"/>
-                <line x1="202" y1="2" x2="202" y2="83" stroke-dasharray="2 2"/>
-                <line x1="292" y1="2" x2="292" y2="83" stroke-dasharray="2 2"/>
-              </g>
-              <g font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#475569" text-anchor="middle">
-                <text x="112" y="95">0.0</text>
-                <text x="202" y="95">0.5</text>
-                <text x="292" y="95">1.0</text>
-              </g>
-              <!-- width = 180 * val -->
-              <g font-family="IBM Plex Mono, monospace" font-size="10">
-                <text x="0" y="14" fill="#0f172a">title_jaccard</text>
-                <rect x="112" y="4" width="180" height="7" fill="#0b2a4a"/>
-                <text x="296" y="10.8" fill="#0b2a4a" font-weight="700">1.000</text>
-                <rect x="112" y="12.5" width="40" height="7" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="1"/>
-                <text x="156" y="19.2" fill="#475569">0.222</text>
-
-                <text x="0" y="34" fill="#0f172a">title_char_3gram</text>
-                <rect x="112" y="24" width="180" height="7" fill="#0b2a4a"/>
-                <text x="296" y="30.8" fill="#0b2a4a" font-weight="700">1.000</text>
-                <rect x="112" y="32.5" width="66.1" height="7" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="1"/>
-                <text x="182" y="39.2" fill="#475569">0.367</text>
-
-                <text x="0" y="54" fill="#0f172a">author_jaccard</text>
-                <rect x="112" y="44" width="45" height="7" fill="#0b2a4a"/>
-                <text x="161" y="50.8" fill="#0b2a4a" font-weight="700">0.250</text>
-                <rect x="112" y="52.5" width="2" height="7" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="1"/>
-                <text x="118" y="59.2" fill="#475569">0.000</text>
-
-                <text x="0" y="74" fill="#0f172a">author_coverage</text>
-                <rect x="112" y="64" width="72" height="7" fill="#0b2a4a"/>
-                <text x="188" y="70.8" fill="#0b2a4a" font-weight="700">0.400</text>
-                <rect x="112" y="72.5" width="2" height="7" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="1"/>
-                <text x="118" y="79.2" fill="#475569">0.000</text>
-              </g>
+            <svg class="repair-arrow" viewBox="0 0 18 24" aria-hidden="true">
+              <path d="M1 12 H15" stroke="#0e7490" stroke-width="1.5" marker-end="url(#arr-t)"/>
             </svg>
+            <div class="repair-step">
+              <div class="repair-step__title">\(2.\) Corrected metadata</div>
+              Source repair moved <em>The electronic properties of graphene</em> back to <code>title</code> while preserving the citation key.
+            </div>
+            <svg class="repair-arrow" viewBox="0 0 18 24" aria-hidden="true">
+              <path d="M1 12 H15" stroke="#0e7490" stroke-width="1.5" marker-end="url(#arr-t)"/>
+            </svg>
+            <div class="repair-step repair-step--done">
+              <div class="repair-step__title">\(3.\) Ranking outcome</div>
+              Both title features for <code>0709.1163</code> reached \(1.000\) and lifted it to rank <strong>\(1\) of \(56\)</strong> in run <code>20261202T115824Z-b5cf490c</code>.
+            </div>
           </div>
+
+          <div class="repair-evidence-row">
+            <div class="viz-wrap" aria-label="Directly labeled dual-bar chart comparing rank 1 target 0709.1163 and rank 2 candidate 0907.2021">
+              <div class="viz-wrap__head">
+                <span>Similarity features (\([0, 1]\))</span>
+                <span style="font-weight:400; color:var(--muted);">Navy: <code>0709.1163</code> (#\(1\)) · Hatched: <code>0907.2021</code> (#\(2\))</span>
+              </div>
+              <div class="bar-chart" role="img" aria-label="Grouped bar chart from 0.0 to 1.0 comparing rank 1 target 0709.1163 (1.000, 1.000, 0.250, 0.400) against rank 2 candidate 0907.2021 (0.222, 0.367, 0.000, 0.000)">
+                <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+                  <defs>
+                    <pattern id="pat-teal" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width="5" height="5" fill="#9ddde8"/>
+                      <line x1="0" y1="0" x2="0" y2="5" stroke="#0e7490" stroke-width="1.6"/>
+                    </pattern>
+                  </defs>
+                </svg>
+
+                <div class="bar-row">
+                  <span class="bar-label">title_jaccard</span>
+                  <div class="bar-pair">
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="100" height="10" fill="#0b2a4a"/></svg></div>
+                      <span class="bar-val bar-val--strong">\(1.000\)</span>
+                    </div>
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="22.2" height="10" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="0.8"/></svg></div>
+                      <span class="bar-val">\(0.222\)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bar-row">
+                  <span class="bar-label">title_char_3gram</span>
+                  <div class="bar-pair">
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="100" height="10" fill="#0b2a4a"/></svg></div>
+                      <span class="bar-val bar-val--strong">\(1.000\)</span>
+                    </div>
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="36.7" height="10" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="0.8"/></svg></div>
+                      <span class="bar-val">\(0.367\)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bar-row">
+                  <span class="bar-label">author_jaccard</span>
+                  <div class="bar-pair">
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="25" height="10" fill="#0b2a4a"/></svg></div>
+                      <span class="bar-val bar-val--strong">\(0.250\)</span>
+                    </div>
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="1.2" height="10" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="0.8"/></svg></div>
+                      <span class="bar-val">\(0.000\)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bar-row">
+                  <span class="bar-label">author_coverage</span>
+                  <div class="bar-pair">
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="40" height="10" fill="#0b2a4a"/></svg></div>
+                      <span class="bar-val bar-val--strong">\(0.400\)</span>
+                    </div>
+                    <div class="bar-line">
+                      <div class="bar-track"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="1.2" height="10" fill="url(#pat-teal)" stroke="#0e7490" stroke-width="0.8"/></svg></div>
+                      <span class="bar-val">\(0.000\)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bar-axis">
+                  <span></span>
+                  <div class="bar-axis__ticks"><span>\(0.0\)</span><span>\(0.5\)</span><span>\(1.0\)</span></div>
+                  <span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="repair-indicators">
+              <div class="repair-indicators__head">Indicator features (both candidates)</div>
+              <div><code>arxiv_id_signal</code> = \(0\) (no arXiv ID in BibTeX)</div>
+              <div><code>title_missing</code> = \(0\) (both titles present)</div>
+              <div><code>authors_missing</code> = \(0\) (usable author keys)</div>
+              <div style="color:var(--muted); font-size:9.6pt;">With zero ID signal and partial author scores (\(0.250\) and \(0.400\)), clean title match separates rank \(1\) from rank \(2\).</div>
+            </div>
+          </div>
+          <p class="table-caption">Across M2, source verification repaired \(293\) BibTeX entries in \(201\) papers, letting title overlap resolve matches even when arXiv IDs are absent.</p>
         </div>
-        <p>The parser put <em>The Electronic Properties of Graphene</em> in the journal field. After we moved it to the title field, both title scores for the correct pair reached <strong>1.000</strong>. In the final dataset, the correct reference ranked <strong>first out of 56</strong>. It was outside the top five in the earlier DOI version.</p>
-        <p class="convention-note"><strong>M2:</strong> We checked the original sources and corrected <strong>293 BibTeX entries across 201 papers</strong>.</p>
-        <p class="table-caption">Two of 56 candidates for one manually labeled MATCH in train. The labeled target is <code>0709.1163</code>. Source <code>docs/poster/Nguyen-task.md</code>.</p>
       </section>
     </div>
   </div>
 
-  <!-- Row 4: Full-Width 3-Panel Data Strip (Trần Thuận Khang) -->
+  <!-- Row 4: Full-Width 3-Panel Evaluation Strip -->
   <section class="bottom-strip" aria-label="Modeling, test results and interpretation">
     <!-- Panel 1: Modeling & Split -->
     <div class="strip-col">
       <h2 class="pill-head">Modeling &amp; Split</h2>
-      <p class="strip-copy">For each BibTeX entry, logistic regression (LR) scores every reference candidate from the same paper using seven metadata features. The five highest match probabilities determine the ranking, with ties broken by normalized arXiv ID.</p>
+      <p class="strip-copy">The heuristic baseline scores pairs by rule; logistic regression (LR) uses the \(7\) features, is selected on validation, and ranks up to \(5\) candidates per entry (ties broken by normalized arXiv ID).</p>
       <table class="num-table" aria-label="Publication-level split and labeled entry counts">
         <thead>
-          <tr><th scope="col">Split by paper</th><th scope="col">Papers</th><th scope="col">Labeled entries</th></tr>
+          <tr><th scope="col">Split by paper</th><th scope="col">Papers (Man + Auto)</th><th scope="col">Labeled entries</th></tr>
         </thead>
         <tbody>
-          <tr><td>Train</td><td>2,002</td><td>90,423</td></tr>
-          <tr><td>Validation</td><td>8</td><td>448</td></tr>
-          <tr><td>Test</td><td>8</td><td>428</td></tr>
+          <tr><td>Train</td><td>\(2{,}002\;(12 + 1{,}990)\)</td><td>\(90{,}423\)</td></tr>
+          <tr><td>Validation</td><td>\(8\;(4 + 4)\)</td><td>\(448\)</td></tr>
+          <tr><td>Test</td><td>\(8\;(4 + 4)\)</td><td>\(428\)</td></tr>
         </tbody>
       </table>
-      <p class="strip-copy"><strong>Training.</strong> We kept every positive pair and sampled up to four high-scoring and four random remaining negatives per entry. This yielded 591,800 pairs from 76,443 entries.</p>
-      <p class="strip-copy"><strong>Selection.</strong> The baseline and all 10 fitted configurations tied on validation (258/448 = 0.5759). Our tie-break rule selected logistic regression (C=1). We then tested both methods on all candidates for each entry.</p>
+      <p class="strip-copy"><strong>Training &amp; Selection.</strong> We keep all \(35{,}703\) positives and sample up to \(4\) top-baseline and \(4\) random negatives per entry (\(591{,}800\) pairs from \(76{,}443\) entries). Baseline and \(10\) models tied on validation (\(258 / 448 = 0.5759\)); tie-break selected LR (\(C = 1\)) before test evaluation.</p>
       <div class="formula-box">
-        <div><strong>Baseline</strong> = 2 points for a matching arXiv ID + 0.7 × title similarity + 0.3 × author similarity</div>
-        <div><strong>MRR@5</strong> averages a score over all labeled entries. A correct reference at rank 1 earns 1 point, rank 2 earns ½, and so on through rank 5. All other entries earn 0.</div>
+        <div>\[\mathrm{Baseline} = 2\,\mathbb{I}(\texttt{arxiv\_id\_signal}=1) + 0.7\,\texttt{title\_jaccard} + 0.3\,\texttt{author\_jaccard}\]</div>
+        <div>\[\mathrm{MRR}@5 = \frac{1}{|Q|}\sum_{i=1}^{|Q|}\mathrm{RR}_i, \quad \mathrm{RR}_i = \begin{cases} 1/r_i & 1 \le r_i \le 5 \\ 0 & \text{otherwise} \end{cases}\]</div>
       </div>
     </div>
 
-    <!-- Panel 2: Test MRR@5 Results & Charts -->
+    <!-- Panel 2: Results (Held-out Test MRR@5) -->
     <div class="strip-col">
-      <h2 class="pill-head">Test MRR@5 (428 entries)</h2>
-      <table class="num-table" aria-label="Held-out test MRR@5 results">
+      <h2 class="pill-head">Results: Test \(\mathrm{MRR}@5\)</h2>
+      <div class="result-headline">
+        Both the heuristic baseline and logistic regression achieved a test \(\mathrm{MRR}@5\) of <strong>\(0.6799\)</strong>.
+      </div>
+      <table class="num-table" aria-label="Held-out test MRR@5 results by label group">
         <thead>
           <tr>
-            <th scope="col">Label source</th>
+            <th scope="col">Label group</th>
+            <th scope="col">Papers</th>
             <th scope="col">Test entries</th>
-            <th scope="col">Baseline</th>
-            <th scope="col">LR</th>
+            <th scope="col">Shared \(\mathrm{MRR}@5\)</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Human-labeled</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
-          <tr><td>Automatic</td><td>168</td><td>0.6071</td><td>0.6071</td></tr>
-          <tr class="row-total"><td>Overall</td><td>428</td><td>0.6799</td><td>0.6799</td></tr>
+          <tr><td>Manual</td><td>\(4\)</td><td>\(260\)</td><td>\(0.7269\)</td></tr>
+          <tr><td>Automatic</td><td>\(4\)</td><td>\(168\)</td><td>\(0.6071\)</td></tr>
         </tbody>
       </table>
 
-      <div class="viz-wrap" aria-label="Test MRR@5 bar chart with 0.0 to 1.0 scale and 428-entry outcome split">
+      <div class="viz-wrap" aria-label="Test MRR@5 subgroup chart and 428-entry outcome split">
         <div class="viz-wrap__head">
-          <span>MRR@5 (0–1 scale) &amp; test outcome</span>
-          <span style="font-weight:400; color:var(--muted);">291 MATCH #1 · 137 NO_MATCH</span>
+          <span>Subgroup \(\mathrm{MRR}@5\) (\(|Q| = 428\))</span>
+          <span style="font-weight:400; color:var(--muted);">\(291\) MATCH · \(137\) NO_MATCH</span>
         </div>
-        <svg viewBox="0 0 360 88" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart from 0.0 to 1.0 showing Manual 0.7269, Automatic 0.6071, Overall 0.6799, and stacked bar of 291 rank-1 MATCH (68.0%) versus 137 NO_MATCH (32.0%)">
-          <defs>
-            <pattern id="pat-nomatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="6" height="6" fill="#9ddde8"/>
-              <line x1="0" y1="0" x2="0" y2="6" stroke="#0e7490" stroke-width="1.4"/>
-            </pattern>
-          </defs>
-          <!-- Baseline 0.0 at x=74, 0.5 at x=184, 1.0 at x=294 (scale: 220px = 1.0) -->
-          <g stroke="rgba(11,42,74,0.16)" stroke-width="1">
-            <line x1="74" y1="1" x2="74" y2="48" stroke="#0b2a4a" stroke-width="1.2"/>
-            <line x1="184" y1="1" x2="184" y2="48" stroke-dasharray="2 2"/>
-            <line x1="294" y1="1" x2="294" y2="48" stroke-dasharray="2 2"/>
-          </g>
-          <g font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#475569" text-anchor="middle">
-            <text x="74" y="58">0.0</text>
-            <text x="184" y="58">0.5</text>
-            <text x="294" y="58">1.0</text>
-          </g>
-          <g font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">
-            <text x="0" y="12">Manual</text>
-            <rect x="74" y="3" width="159.9" height="10" fill="#0e7490"/>
-            <text x="299" y="12" font-family="IBM Plex Mono, monospace" font-weight="600">0.7269</text>
-
-            <text x="0" y="28">Automatic</text>
-            <rect x="74" y="19" width="133.6" height="10" fill="#1597a5"/>
-            <text x="299" y="28" font-family="IBM Plex Mono, monospace" font-weight="600">0.6071</text>
-
-            <text x="0" y="44" font-weight="700" fill="#0b2a4a">Overall</text>
-            <rect x="74" y="35" width="149.6" height="10" fill="#0b2a4a"/>
-            <text x="299" y="44" font-family="IBM Plex Mono, monospace" font-weight="700" fill="#0b2a4a">0.6799</text>
-          </g>
-          <!-- Stacked breakdown (n = 428) -->
-          <rect x="0" y="65" width="244.8" height="15" fill="#0b2a4a"/>
-          <rect x="244.8" y="65" width="115.2" height="15" fill="url(#pat-nomatch)" stroke="#0e7490" stroke-width="1"/>
-          <rect x="255" y="67" width="95" height="11" rx="1.5" fill="rgba(255,255,255,0.88)"/>
-          <text x="122" y="76" font-family="IBM Plex Sans, sans-serif" font-size="9.8" font-weight="700" fill="#ffffff" text-anchor="middle">Rank 1 MATCH: 291 (68.0%)</text>
-          <text x="302.5" y="76" font-family="IBM Plex Sans, sans-serif" font-size="9.5" font-weight="700" fill="#0b2a4a" text-anchor="middle">NO_MATCH: 137</text>
-        </svg>
+        <div class="bar-chart" role="img" aria-label="Subgroup MRR@5 bars showing Manual 0.7269 and Automatic 0.6071, plus stacked outcome bar of 291 rank-1 MATCH (68.0%) versus 137 NO_MATCH (32.0%)">
+          <div class="bar-row bar-row--test">
+            <span class="bar-label bar-label--sans">Manual</span>
+            <div class="bar-track bar-track--tall"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="72.69" height="10" fill="#0b2a4a"/></svg></div>
+            <span class="bar-val bar-val--strong">\(0.7269\)</span>
+          </div>
+          <div class="bar-row bar-row--test">
+            <span class="bar-label bar-label--sans">Automatic</span>
+            <div class="bar-track bar-track--tall"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="0" width="60.71" height="10" fill="#0e7490"/></svg></div>
+            <span class="bar-val">\(0.6071\)</span>
+          </div>
+          <div class="bar-axis bar-axis--test">
+            <span></span>
+            <div class="bar-axis__ticks"><span>\(0.0\)</span><span>\(0.5\)</span><span>\(1.0\)</span></div>
+            <span></span>
+          </div>
+          <div class="stack-outcome">
+            <div class="stack-outcome__match">Rank \(1\) MATCH: \(291\) (\(68.0\%\))</div>
+            <div class="stack-outcome__nomatch">NO_MATCH: \(137\)</div>
+          </div>
+        </div>
       </div>
-      <p class="table-caption">Four test papers per group. The highest possible MRR@5 was <strong>189/260 = 0.7269</strong> for human labels and <strong>102/168 = 0.6071</strong> for automatic labels. Both methods reached each maximum.</p>
+      <p class="table-caption">\(|Q| = 428\) covers all labeled test entries: all \(291\) <code>MATCH</code> entries rank \(1\) (\(189\) manual, \(102\) automatic), while \(137\) <code>NO_MATCH</code> entries contribute \(0\).</p>
     </div>
 
     <!-- Panel 3: Error Analysis & Limits -->
     <div class="strip-col">
       <h2 class="pill-head">Analysis &amp; Limits</h2>
-      <p class="strip-copy"><strong>Why is the maximum below 1?</strong> Only 291 of the 428 test entries had a correct reference among their candidates. Both methods ranked it first every time. The other 137 entries each earned zero, so the highest possible overall score was 291/428 = 0.6799.</p>
-      <p class="strip-copy"><strong>How far does this extend?</strong> The test covers eight papers. Automatic labels use arXiv IDs, titles and authors, the same evidence the rankers use. A larger, independently labeled test would help compare the methods on harder cases.</p>
-      <div style="font-size:10.8pt; font-weight:600; color:var(--navy); text-align:right;">Prepared by Trần Thuận Khang</div>
+      <p class="strip-copy"><strong>Why is the score below \(1\)?</strong> Only \(291\) of the \(|Q| = 428\) labeled test entries have a matching candidate in their M1 pool, and both rankers place all \(291\) at rank \(1\). The \(137\) <code>NO_MATCH</code> entries each contribute \(0\).</p>
+      <p class="strip-copy"><strong>Ranker comparison.</strong> Logistic regression (\(C = 1\)) and the heuristic baseline tie on all \(8\) test papers (\(0\) wins, \(8\) ties, \(0\) losses), showing no measurable advantage over the heuristic rule on this test split.</p>
+      <p class="strip-copy"><strong>Evaluation limits.</strong> The test split contains only \(8\) papers (\(4\) manual, \(4\) automatic), and automatic labels rely on ID, title, and author cues similar to the model features. A larger, independently labeled hard set is needed to separate rankers.</p>
     </div>
   </section>
 
-  <!-- Row 5: Full-Width Navy Conclusion, Dataset & Code, and QR Footer -->
+  <!-- Row 5: Full-Width Navy Footer -->
   <footer class="navy-footer">
     <div class="footer-conclusion">
       <div class="footer-head">
         <h2>Conclusion &amp; Contribution</h2>
         <i></i>
       </div>
-      <p>We recovered missing references, fixed citation data using the original sources, and ranked candidates with seven features we can explain.</p>
-      <p>On 428 labeled test entries from eight papers, logistic regression and the baseline both reached <strong>0.6799 MRR@5</strong>. Both ranked the correct reference first for all 291 entries with a match.</p>
+      <p>We recovered \(2{,}165\) arXiv references via M1 DOI checks, applied \(293\) source-verified BibTeX repairs in M2, and ranked candidates with \(7\) interpretable metadata features.</p>
+      <p>On all \(|Q| = 428\) labeled test entries across \(8\) papers, logistic regression (\(C = 1\)) and the heuristic baseline rank all \(291\) <code>MATCH</code> entries at position \(1\).</p>
     </div>
+
     <div class="footer-dataset">
-      <h2>Dataset &amp; Code (Danh)</h2>
-      <div><strong>6 Sharded Parquet Tables:</strong> <code>papers</code> (20,000), <code>references</code> (368,418), <code>elements</code> (8.90M), <code>hierarchy</code> (11.53M), <code>bibtex</code> (812,721), <code>predictions</code> (91,299).</div>
-      <div style="color:#cbd5e1; font-size:10pt;">Staging status: READY (local rebuild; public HF/GitHub links &amp; publish status pending confirmation).</div>
+      <h2>Dataset &amp; Sharding</h2>
+      <div><strong>Shared Dataset Structure:</strong> \(6\) Parquet tables (<code>papers</code>, <code>references</code>, <code>elements</code>, <code>hierarchy</code>, <code>bibtex</code>, <code>predictions</code>) with a YAML dataset card <code>README.md</code>, verified in <code>dataset-staging-manifest.json</code>.</div>
+      <div style="color:#cbd5e1; font-size:9.7pt;"><strong>Shard Layout:</strong> Shared staging uses \(12\) shards per table for the first \(5\) tables and \(1\) shard for <code>predictions</code>. Per-member Drive exports (<code>Danh</code>, <code>Khang</code>, <code>Khanh</code>, <code>Nguyen</code>; \(5{,}000\) papers each) contain \(1\) Parquet file per table per person.</div>
     </div>
 
-    <div class="qr-grid">
-      <!-- FILL [Danh]: Verified public Hugging Face dataset URL + generated QR image/SVG -->
-      <div class="qr-card">
-        <div class="qr-card__text">
-          <span class="qr-card__title" lang="vi">Hugging Face Dataset (Danh — 1 URL + QR)</span>
-          <span class="qr-card__hint" lang="vi"><strong>Gợi ý:</strong> <code>https://huggingface.co/datasets/...</code> (chỉ tạo QR sau khi xác minh link công khai)</span>
-        </div>
-        <div class="qr-box" aria-label="Pending QR code for Hugging Face dataset">Chờ<br>QR</div>
-      </div>
-
-      <!-- FILL [Danh]: Verified public GitHub repository URL + generated QR image/SVG -->
-      <div class="qr-card">
-        <div class="qr-card__text">
-          <span class="qr-card__title" lang="vi">GitHub Code Repo (Danh — 1 URL + QR)</span>
-          <span class="qr-card__hint" lang="vi"><strong>Gợi ý:</strong> <code>https://github.com/...</code> (chỉ tạo QR sau khi xác minh link công khai)</span>
-        </div>
-        <div class="qr-box" aria-label="Pending QR code for GitHub repository">Chờ<br>QR</div>
-      </div>
+    <div class="release-box">
+      <div class="release-box__title">Release &amp; Submission</div>
+      <div><strong>Staging Status:</strong> Run <code>20261202T115824Z-b5cf490c</code> passed schema, foreign-key, scope, and quota checks (<code>staging READY</code>; snapshot <code>07b71953</code>, split <code>c19e67b2</code>).</div>
+      <div><strong>Submission Package:</strong> Public Hugging Face dataset and cumulative GitHub repository links (<code>src/</code>, <code>requirements.txt</code>, <code>README.md</code>) accompany the single-page portrait A2 poster.</div>
     </div>
   </footer>
 
@@ -1227,6 +1662,18 @@
   }
   window.addEventListener('resize', fitPreview);
   fitPreview();
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(poster, {
+        delimiters: [
+          { left: '\\[', right: '\\]', display: true },
+          { left: '\\(', right: '\\)', display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  });
 </script>
 </body>
 </html>
