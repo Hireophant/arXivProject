@@ -308,6 +308,8 @@ Notebook report snapshots contain `permanent_failures.csv`, `papers.csv`, `versi
 
 ### M3 shared development inputs
 
+The final submission uses the [locked split for the 2026-11-30 rebuild](data-M3/handoff/m3-submission-20261130/locked_selection) (selection hash `c19e67b2…`, corpus snapshot `07b71953…`). It is available with a Git clone. Retraining on this split also requires the matching rebuilt corpus and labels. The Colab instructions below reproduce the historical split.
+
 To replay the full locked M3 model run on Google Colab, use
 [`milestone3.ipynb`](src/notebooks/milestone3.ipynb). Add a read-only
 `GITHUB_TOKEN` in Colab Secrets and enable notebook access. The notebook clones
