@@ -524,6 +524,11 @@
     padding-left: 3.6mm;
   }
 
+  .strip-copy {
+    font-size: 11pt;
+    line-height: 1.28;
+  }
+
   .pill-head {
     background: var(--teal);
     color: #ffffff;
@@ -1073,35 +1078,43 @@
   </div>
 
   <!-- Row 4: Full-Width 3-Panel Data Strip (Trần Thuận Khang) -->
-  <section class="bottom-strip" aria-label="Modeling, Test Evaluation, and Error Analysis by Trần Thuận Khang">
+  <section class="bottom-strip" aria-label="Modeling, test results and interpretation">
     <!-- Panel 1: Modeling & Split -->
     <div class="strip-col">
       <h2 class="pill-head">Modeling &amp; Split</h2>
-      <!-- FILL [Khang]: LR pair scoring & top-5 ranking, 2,002/8/8 paper split, train-only sampling, and tie-break rule for lr-1-plain (2-3 sentences) -->
-      <div class="fill-zone" style="flex:1;">
-        <span class="fill-zone__label" lang="vi">Trần Thuận Khang — Chấm cặp LR &amp; xếp top 5, split 2,002/8/8, sampling chỉ trên train &amp; chọn <code>lr-1-plain</code> (2–3 câu)</span>
-        <span class="fill-zone__hint" lang="vi"><strong>Gợi ý:</strong> “Logistic Regression scores each same-paper (entry, candidate) vector by positive probability and ranks top 5 (ties broken by normalized ID). Paper split is 2,002 train (591,800 sampled pairs from 76,443 queries) / 8 valid (448) / 8 test (428); baseline and 10 fitted configs all tied at 258/448 = 0.5759 on valid, selecting <code>lr-1-plain</code> (C=1) by preset order.”</span>
-      </div>
+      <p class="strip-copy">For each BibTeX entry, logistic regression (LR) scores every reference candidate from the same paper using seven metadata features. The five highest match probabilities determine the ranking, with ties broken by normalized arXiv ID.</p>
+      <table class="num-table" aria-label="Publication-level split and labeled entry counts">
+        <thead>
+          <tr><th scope="col">Split by paper</th><th scope="col">Papers</th><th scope="col">Labeled entries</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Train</td><td>2,002</td><td>90,423</td></tr>
+          <tr><td>Validation</td><td>8</td><td>448</td></tr>
+          <tr><td>Test</td><td>8</td><td>428</td></tr>
+        </tbody>
+      </table>
+      <p class="strip-copy"><strong>Training.</strong> We kept every positive pair and sampled up to four high-scoring and four random remaining negatives per entry. This yielded 591,800 pairs from 76,443 entries.</p>
+      <p class="strip-copy"><strong>Selection.</strong> The baseline and all 10 fitted configurations tied on validation (258/448 = 0.5759). Our tie-break rule selected logistic regression (C=1). We then tested both methods on all candidates for each entry.</p>
       <div class="formula-box">
-        <div><strong>Baseline:</strong> 2·I(id=1) + 0.7·title_jac + 0.3·auth_jac</div>
-        <div><strong>MRR@5:</strong> (1/Q) Σ 1/rank<sub>i</sub> (Q = labeled entries; miss &gt;5 or NO_MATCH = 0; PENDING excluded)</div>
+        <div><strong>Baseline</strong> = 2 points for a matching arXiv ID + 0.7 × title similarity + 0.3 × author similarity</div>
+        <div><strong>MRR@5</strong> averages a score over all labeled entries. A correct reference at rank 1 earns 1 point, rank 2 earns ½, and so on through rank 5. All other entries earn 0.</div>
       </div>
     </div>
 
     <!-- Panel 2: Test MRR@5 Results & Charts -->
     <div class="strip-col">
-      <h2 class="pill-head">Test MRR@5 (Q = 428)</h2>
+      <h2 class="pill-head">Test MRR@5 (428 entries)</h2>
       <table class="num-table" aria-label="Held-out test MRR@5 results">
         <thead>
           <tr>
-            <th scope="col">Test (4+4 papers)</th>
-            <th scope="col">Q</th>
+            <th scope="col">Label source</th>
+            <th scope="col">Test entries</th>
             <th scope="col">Baseline</th>
             <th scope="col">LR</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Manual v2</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
+          <tr><td>Human-labeled</td><td>260</td><td>0.7269</td><td>0.7269</td></tr>
           <tr><td>Automatic</td><td>168</td><td>0.6071</td><td>0.6071</td></tr>
           <tr class="row-total"><td>Overall</td><td>428</td><td>0.6799</td><td>0.6799</td></tr>
         </tbody>
@@ -1131,7 +1144,7 @@
             <text x="294" y="58">1.0</text>
           </g>
           <g font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">
-            <text x="0" y="12">Manual v2</text>
+            <text x="0" y="12">Manual</text>
             <rect x="74" y="3" width="159.9" height="10" fill="#0e7490"/>
             <text x="299" y="12" font-family="IBM Plex Mono, monospace" font-weight="600">0.7269</text>
 
@@ -1151,13 +1164,14 @@
           <text x="302.5" y="76" font-family="IBM Plex Sans, sans-serif" font-size="9.5" font-weight="700" fill="#0b2a4a" text-anchor="middle">NO_MATCH: 137</text>
         </svg>
       </div>
-      <p class="table-caption">Scope: 8 test papers (4 manual + 4 auto, Q=428); MATCH-only = 291/291 (1.0000). Source: <code>docs/poster/Khang-task.md</code> &amp; team rebuild docs.</p>
+      <p class="table-caption">Four test papers per group. The highest possible MRR@5 was <strong>189/260 = 0.7269</strong> for human labels and <strong>102/168 = 0.6071</strong> for automatic labels. Both methods reached each maximum.</p>
     </div>
 
     <!-- Panel 3: Error Analysis & Limits -->
     <div class="strip-col">
       <h2 class="pill-head">Analysis &amp; Limits</h2>
-      <p>The 137 test entries with no match each scored zero in MRR@5. The test covers eight papers. Automatic labels and the rankers use some of the same clues, so we report the manual results separately.</p>
+      <p class="strip-copy"><strong>Why is the maximum below 1?</strong> Only 291 of the 428 test entries had a correct reference among their candidates. Both methods ranked it first every time. The other 137 entries each earned zero, so the highest possible overall score was 291/428 = 0.6799.</p>
+      <p class="strip-copy"><strong>How far does this extend?</strong> The test covers eight papers. Automatic labels use arXiv IDs, titles and authors, the same evidence the rankers use. A larger, independently labeled test would help compare the methods on harder cases.</p>
       <div style="font-size:10.8pt; font-weight:600; color:var(--navy); text-align:right;">Prepared by Trần Thuận Khang</div>
     </div>
   </section>
