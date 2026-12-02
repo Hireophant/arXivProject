@@ -16,7 +16,7 @@ from src.matching.cleaning import clean_entry, clean_reference
 from src.matching.contracts import FEATURE_COLUMNS
 from src.matching.features import build_features
 from src.matching.inputs import (
-    _read_table, _snapshot, compute_content_sha256 as digest, read_annotation_csv,
+    _read_table, _safe_file, _snapshot, compute_content_sha256 as digest, read_annotation_csv,
 )
 from src.matching.labelling import validate_labels
 from src.matching.splitting import load_selection, validate_selection
@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCKED = ROOT / 'data-M3/handoff/khang-20261120/locked'
 RELEASE = ROOT / 'data-M3/handoff/khanh-20261121'
 MANUAL = ROOT / 'data-M3/workspace/khanh-20261121/manual'
+READY_LOCKED = ROOT / 'data-M3/handoff/m3-submission-20261130/locked_selection'
 
 
 def read_json(path):
@@ -48,7 +49,47 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL, *, replay=False):
+def read_ready_inputs(corpus, locked):
+    root = corpus.parent
+    expected = read_json(locked.parent / 'ready_inputs.json')
+    manifest = read_json(corpus / 'manifest.json')
+    selection = read_json(locked / 'selection_manifest.json')
+    pubs, keys = load_selection(locked)
+    require(not manifest['synthetic'] and _snapshot(manifest) == manifest['snapshot_id']
+            == selection['metadata']['snapshot_id'] == expected['input_snapshot_id']
+            and selection['selection_hash'] == expected['selection_hash'],
+            'The READY corpus and locked selection belong to different runs')
+    require(digest(root / 'common_inventory.csv') == manifest['inventory_sha256']
+            == selection['metadata']['inventory_sha256'] == expected['inventory_sha256'],
+            'READY inventory checksum mismatch')
+    manual_path = locked.parent / 'labels/manual_labels.jsonl'
+    label_dir = root / 'labels'
+    combined = (label_dir / 'labels.jsonl').read_bytes()
+    require(digest(manual_path) == expected['manual_labels_sha256']
+            and digest(label_dir / 'automatic_labels.jsonl') == expected['automatic_labels_sha256']
+            and hashlib.sha256(combined).hexdigest() == expected['labels_hash'],
+            'READY labels checksum mismatch')
+    labels = [json.loads(line) for line in combined.splitlines()]
+    require({(r['arxiv_id'], r['citation_key']) for r in labels if r['label_source'] == 'manual'}
+            == {(r['arxiv_id'], r['citation_key']) for r in keys}, 'READY manual keys differ from selection')
+    for shard in manifest['files']:
+        require(digest(_safe_file(corpus, shard['path'])) == shard['sha256'],
+                'Changed input: ' + shard['path'])
+    parts = {p['arxiv_id']: p['partition'] for p in pubs}
+    entries = _read_table(corpus, manifest, 'bibtex', filter_pids=set(parts))
+    refs = _read_table(corpus, manifest, 'references', filter_pids=set(parts))
+    ready = manifest['m1_readiness']
+    validate_labels(labels, entries, refs)
+    validate_selection(pubs, labels, manifest['publication_count'], entries=entries, registry=ready)
+    candidate_counts = Counter(r['arxiv_id'] for r in refs)
+    require(all(ready[pid] == ('READY' if candidate_counts[pid] else 'READY_EMPTY') for pid in parts),
+            'Missing or inconsistent candidate pool readiness')
+    return entries, refs, labels, parts, expected, combined
+
+
+def read_inputs(corpus, locked=LOCKED, release=RELEASE, manual=MANUAL, *, replay=False, ready=False):
+    if ready:
+        return read_ready_inputs(corpus, locked)
     manifest = read_json(corpus / 'manifest.json')
     selection = read_json(locked / 'selection_manifest.json')
     freeze = read_json(release / 'automatic-v3-final-manifest.json')

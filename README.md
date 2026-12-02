@@ -306,22 +306,29 @@ Notebook report snapshots contain `permanent_failures.csv`, `papers.csv`, `versi
 
 ## Verification and submission
 
-### M3 shared development inputs
+### M3 on Colab
 
-The final submission uses the [locked split for the 2026-11-30 rebuild](data-M3/handoff/m3-submission-20261130/locked_selection) (selection hash `c19e67b2…`, corpus snapshot `07b71953…`). It is available with a Git clone. Retraining on this split also requires the matching rebuilt corpus and labels. The Colab instructions below reproduce the historical split.
+Open [`milestone3.ipynb`](src/notebooks/milestone3.ipynb) with a CPU runtime.
+It defaults to `LOCKED_DATASET = "ready"`, using corpus snapshot `07b71953…`
+and [locked split `c19e67b2…`](data-M3/handoff/m3-submission-20261130/locked_selection).
+The notebook reads the split and frozen manual JSONL from the
+[final Git handoff](data-M3/handoff/m3-submission-20261130/README.md).
 
-To replay the full locked M3 model run on Google Colab, use
-[`milestone3.ipynb`](src/notebooks/milestone3.ipynb). Add a read-only
-`GITHUB_TOKEN` in Colab Secrets and enable notebook access. The notebook clones
-`master` and looks for the original corpus ZIP in `MyDrive/arXivProject` before
-downloading it via Git LFS.
-It trains one shared model on the historical locked split of 2,018 publications
-and saves results under `MyDrive/arXivProject/Milestone3`. Each run exports
-four six-table datasets under `datasets/{Danh,Khang,Khanh,Nguyen}` using the
-assigned ranges in the verified inventory (5,000 publications per member).
-The export combines each member's three accounts into one Parquet file per table.
-Only publications in the locked matching selection have predictions.
-The newer frozen labels require their matching release artifacts.
+1. Enable a read-only `GITHUB_TOKEN` in Colab Secrets and choose **Run all**.
+   Grant Drive access when prompted so the notebook can save the results.
+2. The notebook finds the exact `m3-ready-source-20261130.zip` in Drive if
+   already present, or fetches it automatically via Git LFS. The ZIP contains
+   the source corpus, inventory and frozen labels. The split is in the Git
+   handoff. The runner checks the ZIP and source hashes before training.
+   Set `READY_INPUT` only to reuse an already extracted source folder.
+3. The runner builds new features, trains on train, selects on validation, then
+   scores test. Results go to a new run directory under
+   `MyDrive/arXivProject/Milestone3`. With `EXPORT_DATASET = True`, the notebook
+   exports fresh Parquet tables for all four members.
+
+For the historical replay, set `LOCKED_DATASET = "historical"`. The notebook
+checks out the pinned historical revision and obtains the original corpus ZIP
+from Drive or Git LFS. Set `RUN_LOCKED_CORPUS = False` for the pilot cells.
 
 The [M3 input guide](docs/milestone3/HUONG_DAN_BO_DAU_VAO_M3.md) describes the
 shared record contracts, immutable JSONL packs and per-owner starting data.

@@ -4,3 +4,4 @@ data-M3/handoff/khang-model/**/*.joblib binary
 data-M3/handoff/khang-model/**/*.parquet binary
 data-M3/handoff/khang-model/*.gz binary
 data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip filter=lfs diff=lfs merge=lfs -text
+data-M3/handoff/m3-submission-20261130/m3-ready-source-20261130.zip filter=lfs diff=lfs merge=lfs -text

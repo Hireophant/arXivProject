@@ -1,5 +1,7 @@
 # Bàn giao gán nhãn M3 ngày 21/11/2026
 
+> Handoff lịch sử của bộ 400 mục. Bản đang dùng nằm trong [handoff M3 cuối](../m3-submission-20261130/README.md).
+
 Mỗi thành viên tải ZIP mang tên mình bằng nút **Download raw file** trên GitHub. Giải nén, đọc `HUONG_DAN.md` và điền bản sao CSV. Mỗi gói có 5 bài, 100 citation keys và toàn bộ ứng viên của từng bài. Giữ các ID ở dạng văn bản để bảo toàn các số 0 cuối.
 
 | Người gán | Người review chéo | Gói cần tải |
@@ -9,7 +11,7 @@ Mỗi thành viên tải ZIP mang tên mình bằng nút **Download raw file** t
 | Khánh | Nguyên | [Khanh.zip](manual/Khanh.zip) |
 | Nguyên | Danh | [Nguyen.zip](manual/Nguyen.zip) |
 
-Người gán chuyển CSV cho người review. Sau khi kiểm và ghi tên, người review gửi lại Khánh. Khánh gom bốn CSV giữ nguyên tên tệp, kiểm đủ 400 key rồi bàn giao Khang. [Bảng phân công](manual/assignments.csv) · [Manifest split đã khóa](../khang-20261120/locked/selection_manifest.json)
+Người gán chuyển CSV cho người review. Sau khi kiểm và ghi tên, người review gửi lại Khánh. Khánh gom bốn CSV giữ nguyên tên tệp, kiểm đủ 400 key rồi bàn giao Khang. [Bảng phân công](manual/assignments.csv) · [Manifest split đã khóa](https://github.com/Hireophant/arXivProject/blob/d746ccd5db7d6008c5555219a777064deb5125db/data-M3/handoff/khang-20261120/locked/selection_manifest.json)
 
 ```powershell
 python -m scripts.m3_manual_packets check data-M3/handoff/khang-20261120/locked path/to/returned

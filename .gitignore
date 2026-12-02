@@ -68,16 +68,24 @@ HCMUS_CSC14119_Group8_arXivProject/
 !/data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip
 !/data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip
 
-# Khang's selection handoff (blank template and review artifacts only).
+# Final M3 split, frozen manual labels, and review assignments.
+!/data-M3/handoff/m3-submission-20261130/
+/data-M3/handoff/m3-submission-20261130/*
+!/data-M3/handoff/m3-submission-20261130/README.md
+!/data-M3/handoff/m3-submission-20261130/ready_inputs.json
+!/data-M3/handoff/m3-submission-20261130/m3-ready-source-20261130.zip
+!/data-M3/handoff/m3-submission-20261130/locked_selection/
+!/data-M3/handoff/m3-submission-20261130/labels/
+/data-M3/handoff/m3-submission-20261130/labels/*
+!/data-M3/handoff/m3-submission-20261130/labels/manual_labels.jsonl
+!/data-M3/handoff/m3-submission-20261130/manual_review/
+/data-M3/handoff/m3-submission-20261130/manual_review/*
+!/data-M3/handoff/m3-submission-20261130/manual_review/assignments.csv
+
+# Keep a pointer to the previous split in Git history.
 !/data-M3/handoff/khang-20261120/
 /data-M3/handoff/khang-20261120/*
 !/data-M3/handoff/khang-20261120/README.md
-!/data-M3/handoff/khang-20261120/manual_template.csv
-!/data-M3/handoff/khang-20261120/annotation_context.jsonl
-!/data-M3/handoff/khang-20261120/exceptions.csv
-!/data-M3/handoff/khang-20261120/publications.csv
-!/data-M3/handoff/khang-20261120/manual_entries.csv
-!/data-M3/handoff/khang-20261120/selection_manifest.json
 
 # Khanh's export handoff manifests and artifacts.
 !/data-M3/handoff/khanh-20261121/

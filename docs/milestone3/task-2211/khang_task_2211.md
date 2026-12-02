@@ -6,7 +6,7 @@ Khang phụ trách nhận nhãn, chạy train, **chấm validation để chọn 
 
 ## Đầu vào và vấn đề hiện tại
 
-Locked selection có **2.018 bài**, gồm **20 manual** và **1.998 automatic**. Train có 12 manual + 1.990 automatic. Valid và test mỗi tập có 4 manual + 4 automatic. Giữ các phiên bản cùng một bài trong cùng split. [Manifest split](../../../data-M3/handoff/khang-20261120/locked/selection_manifest.json)
+Locked selection có **2.018 bài**, gồm **20 manual** và **1.998 automatic**. Train có 12 manual + 1.990 automatic. Valid và test mỗi tập có 4 manual + 4 automatic. Giữ các phiên bản cùng một bài trong cùng split. [Manifest split](https://github.com/Hireophant/arXivProject/blob/d746ccd5db7d6008c5555219a777064deb5125db/data-M3/handoff/khang-20261120/locked/selection_manifest.json)
 
 Notebook hiện có đường rơi về pack mẫu khi thiếu nguồn. Pipeline hiện gọi đánh giá valid và test trong cùng lượt. Trước khi chạy chính thức, phải làm cho lệnh chọn model dừng sau validation và lệnh final chỉ chạy với model đã khóa. [Notebook](../../../src/notebooks/milestone3.ipynb) · [Pipeline đánh giá](../../../src/matching/pipeline.py#L546)
 

@@ -17,7 +17,7 @@ from sklearn.linear_model import LogisticRegression
 import xgboost as xgb
 
 from scripts.m3_model_inputs import (
-    FEATURE_COLUMNS, LOCKED, MANUAL, RELEASE, ROOT, digest, prepare, read_inputs, read_json,
+    FEATURE_COLUMNS, LOCKED, MANUAL, READY_LOCKED, RELEASE, ROOT, digest, prepare, read_inputs, read_json,
     require, write_json,
 )
 from scripts.stage_m3_submission import verify_prediction_handoff
@@ -243,19 +243,24 @@ def main():
     parser.add_argument('--corpus', required=True, type=Path)
     parser.add_argument('--cache', type=Path, default=DEFAULT_CACHE)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--locked', type=Path, default=LOCKED)
+    parser.add_argument('--locked', type=Path)
     parser.add_argument('--release', type=Path, default=RELEASE)
     parser.add_argument('--manual', type=Path, default=MANUAL)
-    parser.add_argument('--replay-historical', action='store_true',
-                        help='Use only the exact inputs hashed in the historical model handoff')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--replay-historical', action='store_true',
+                      help='Use only the exact inputs hashed in the historical model handoff')
+    mode.add_argument('--ready', action='store_true', help='Use the final READY corpus and locked labels')
     args = parser.parse_args()
+    if args.ready and (args.output is None or args.cache == DEFAULT_CACHE):
+        parser.error('--ready requires separate --output and --cache paths')
     if args.output is None:
         args.output = ROOT / 'data-M3/runs/khang-replay' if args.replay_historical else DEFAULT_OUTPUT
     if args.replay_historical:
         require(not args.output.resolve().is_relative_to(DEFAULT_OUTPUT.resolve()),
                 'Use a separate output directory for the historical replay')
-    paths = dict(locked=args.locked, release=args.release, manual=args.manual,
-                 replay=args.replay_historical)
+    paths = dict(locked=args.locked or (READY_LOCKED if args.ready else LOCKED),
+                 release=args.release, manual=args.manual, replay=args.replay_historical,
+                 ready=args.ready)
     receipt = args.cache / 'prepared.json'
     if args.stage == 'prepare':
         receipt.unlink(missing_ok=True)
