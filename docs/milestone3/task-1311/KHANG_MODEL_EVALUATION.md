@@ -1,8 +1,8 @@
 # Khang — Modeling và evaluation M3
 
-> **Cập nhật 01/12/2026.** Bên dưới là bàn giao KG1–KG4 và kết quả demo F2. Gói cuối dùng split đã khóa với 90.423 mục train, 448 mục validation và 428 mục test. LR và baseline cùng đạt MRR@5 = 0,679907 trên test. [Kết quả gói READY](KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
+> **Cập nhật 01/12/2026.** Bên dưới là bàn giao KG1–KG4 và kết quả demo F2. Gói cuối dùng split đã khóa với 90.423 mục train, 448 mục validation và 428 mục test. LR và baseline cùng đạt MRR@5 = 0,679907 trên test. [Kết quả gói READY](../KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
 
-KG1–KG2 có code và test tự động trên F2. KG3 đã chạy cả ba loại model trên F2. KG4 đã chạy thử luồng ghi cấu hình, lưu model và đánh giá sau khi khóa cấu hình trên split tổng hợp. Khang còn kiểm tay theo hướng dẫn bên dưới. So sánh model, ablation và phân tích lỗi cho báo cáo cuối cần features, nhãn đã audit và split thật từ nhóm. [Phân công KG1–KG4](PHAN_CONG_MILESTONE_3_4_NGUOI.md#8-khang--modeling-và-evaluation)
+KG1–KG2 có code và test tự động trên F2. KG3 đã chạy cả ba loại model trên F2. KG4 đã chạy thử luồng ghi cấu hình, lưu model và đánh giá sau khi khóa cấu hình trên split tổng hợp. Khang còn kiểm tay theo hướng dẫn bên dưới. So sánh model, ablation và phân tích lỗi cho báo cáo cuối cần features, nhãn đã audit và split thật từ nhóm. [Phân công KG1–KG4](../PHAN_CONG_MILESTONE_3_4_NGUOI.md#8-khang--modeling-và-evaluation)
 
 ## 1. API bàn giao cho Danh
 
@@ -15,7 +15,7 @@ KG1–KG2 có code và test tự động trên F2. KG3 đã chạy cả ba loạ
 | `rank_candidates(scores, entries, partition_by_id)` | Trả một `PredictionRow` cho mỗi entry trong registry, kể cả bài đã xác minh có 0 ứng viên. Điểm giảm dần, hòa điểm theo ID chuẩn hóa tăng dần, điền `null` đến đủ 5 vị trí. |
 | `evaluate_mrr(predictions, labels, test_ids)` | Tính cho các bài được chỉ định. Metric gồm MRR@5, số mục và tổng reciprocal rank, có kết quả riêng `manual` và `automatic`. Dùng cùng API cho validation với tập ID validation. |
 
-Danh ghép features với nhãn theo khóa cặp `(arxiv_id, citation_key, ref_arxiv_id)` và lọc split trước khi gọi model. `MATCH` tạo một positive, `NO_MATCH` tạo các cặp negative, `PENDING` được loại khỏi train và metric. Khi tích hợp, lấy `FeatureRow` từ `build_features` của Nguyên sau cleaning. F2 dùng cho unit test của Khang. Producer kiểm coverage candidate và M1 readiness. `rank_candidates` giữ `groundtruth_arxiv_id=None` để pipeline điền sau khi xếp hạng. `evaluate_mrr` đọc nhãn trực tiếp để phân biệt `NO_MATCH` và `PENDING`. [Hợp đồng dữ liệu M3](HOP_DONG_DU_LIEU_M3.md#6-model-scores-ranking-và-metric)
+Danh ghép features với nhãn theo khóa cặp `(arxiv_id, citation_key, ref_arxiv_id)` và lọc split trước khi gọi model. `MATCH` tạo một positive, `NO_MATCH` tạo các cặp negative, `PENDING` được loại khỏi train và metric. Khi tích hợp, lấy `FeatureRow` từ `build_features` của Nguyên sau cleaning. F2 dùng cho unit test của Khang. Producer kiểm coverage candidate và M1 readiness. `rank_candidates` giữ `groundtruth_arxiv_id=None` để pipeline điền sau khi xếp hạng. `evaluate_mrr` đọc nhãn trực tiếp để phân biệt `NO_MATCH` và `PENDING`. [Hợp đồng dữ liệu M3](../HOP_DONG_DU_LIEU_M3.md#6-model-scores-ranking-và-metric)
 
 MRR@5 lấy tổng `1/rank` của các `MATCH` nằm trong top 5 chia cho số mục đã gán nhãn. `NO_MATCH` và đáp án ngoài top 5 góp 0. Mẫu số 0 trả `null` với count 0. Mục đã gán nhãn mà thiếu prediction báo lỗi kèm khóa.
 
@@ -94,4 +94,4 @@ else:
 
 Danh bàn giao splits theo publication, registry, cặp features của Nguyên và version nhãn đã được Khánh audit. Chạy baseline và các cấu hình đã lên kế hoạch trên cùng ứng viên và cùng validation. So MRR@5 chung, theo nguồn nhãn và theo từng nhóm cột, kèm số mục, thời gian và RAM nếu đã đo. Chọn theo validation rồi lưu model và khóa config, split, nhãn, feature columns và công thức baseline vào manifest trước khi chạy test cuối. Trong demo, LR mặc định được định trước để minh họa trình tự bàn giao.
 
-Từ test cuối, ghi lỗi theo nhóm thiếu title/authors, title gần nhau nhưng khác tác giả, ID thiếu/xung đột và no-match. Giữ riêng số đo theo nhãn tay và nhãn tự động vì nhãn tự động có thể lặp lỗi của matcher. Bảng kết quả và ví dụ cho poster sẽ lấy từ run đã khóa. [Kế hoạch chọn cấu hình và test cuối](PHAN_CONG_MILESTONE_3_4_NGUOI.md#kg4-chọn-cấu-hình-đóng-băng-và-test-cuối)
+Từ test cuối, ghi lỗi theo nhóm thiếu title/authors, title gần nhau nhưng khác tác giả, ID thiếu/xung đột và no-match. Giữ riêng số đo theo nhãn tay và nhãn tự động vì nhãn tự động có thể lặp lỗi của matcher. Bảng kết quả và ví dụ cho poster sẽ lấy từ run đã khóa. [Kế hoạch chọn cấu hình và test cuối](../PHAN_CONG_MILESTONE_3_4_NGUOI.md#kg4-chọn-cấu-hình-đóng-băng-và-test-cuối)

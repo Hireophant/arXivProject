@@ -1,6 +1,6 @@
 # Nguyên — NG1/NG2: feature engineering
 
-> **Cập nhật 01/12/2026.** Gói cuối dùng đủ bảy đặc trưng bên dưới. LR đưa 291/291 mục MATCH lên hạng nhất trên split test đã khóa. LR và baseline cùng đạt MRR@5 = 0,679907 trên toàn bộ 428 mục test. [Kết quả gói READY](KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào) · [Minh họa từ corpus cuối](../poster/Nguyen-task.md).
+> **Cập nhật 01/12/2026.** Gói cuối dùng đủ bảy đặc trưng bên dưới. LR đưa 291/291 mục MATCH lên hạng nhất trên split test đã khóa. LR và baseline cùng đạt MRR@5 = 0,679907 trên toàn bộ 428 mục test. [Kết quả gói READY](../KICH_BAN_HOP_TEAM_20261201.md#53-test-cuối-có-bao-nhiêu-mục-đúng-và-điểm-tính-thế-nào) · [Minh họa từ corpus cuối](../../poster/Nguyen-task.md).
 
 **Trạng thái 14/11/2026:** code/tests và kiểm tay NG1–NG2 của Nguyên xong. Nguyên đã gửi log tự chạy 22/22 tests M3 pass, ba dòng demo API khớp expected, ID sai báo đúng `ValueError`, và artifact 23 rows đúng hash bên dưới. Sẵn sàng commit/push để bàn giao; chờ Khang review columns/types và artifact, Khánh review cách dùng clean fields sau khi nhận code. Contract `m3-contract-1.0`. Đầu vào là `CleanEntry`/`CleanReference` từ Khánh; lúc phát triển dùng pack synthetic `data-M3/nguyen/F1_clean` (snapshot `25a7a0ea57a11c8cfbee5cf547697def17b587f16995a780fa811c1ba1950085`). `real_train` vẫn là raw, chưa dùng để nghiệm thu NG3. Python 3.11+; NG1/NG2 chỉ dùng thư viện chuẩn.
 

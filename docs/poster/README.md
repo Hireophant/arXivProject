@@ -1,6 +1,6 @@
 # Phân công chuẩn bị poster — phiên M3 ngày 30/11/2026
 
-Cập nhật 01/12/2026 theo yêu cầu nhóm. Đây là task chuẩn bị nội dung, chưa phải poster đã thiết kế hay các phần đã nghiệm thu.
+Tài liệu ghi phân công, số liệu và quy cách nộp poster. [Bản PowerPoint hiện có](../../poster-a2.pptx).
 
 | Người | Nội dung tự chuẩn bị và trình bày |
 |---|---|
@@ -17,7 +17,7 @@ Poster dùng **gói rebuild ngày 30/11**, được nhóm duyệt và đạt REA
 
 - Snapshot `07b7195349408e1ae652b0d8e5dfb3a553f30ac65c08af4c6d6ed8d84a2f7b84`.
 - Selection hash `c19e67b2f29e09834a51dd3416cde20b392542db6be5f88a9875cc61c3fa1e2f`.
-- Artifact gốc lưu local trong `output/m3_submission_rebuild_20261130/submission/`: `locked_selection/selection_manifest.json`, `model_run/run_manifest.json` và `staged_release/staging_manifest.json`.
+- [Manifest split đã khóa](../../data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json). Hai manifest `model_run/run_manifest.json` và `staged_release/staging_manifest.json` nằm trong output của lượt rebuild.
 - Phiên Drive `20261130T134615Z-08eb9902` là replay lịch sử trên split khác. [Bảng đối chiếu hai phiên](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#54-so-với-bản-cũ-và-quyết-định-giữ-7-feature).
 
 ## Số liệu thống nhất
@@ -45,7 +45,7 @@ Gói cuối có **20.000 papers**, **368.418 references**, **8.900.012 elements*
 
 ## Yêu cầu đề và điều kiện hoàn thành
 
-Đọc [ARXIV_PROJECT_FULL.md — M3](../../ARXIV_PROJECT_FULL.md#milestone-matching), đặc biệt Data Labelling, Feature Engineering, Data Modeling, Model Evaluation, Submission Format và Poster and Poster Session.
+Đọc [đề M3 chính thức](https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/matching/), đặc biệt Data Labelling, Feature Engineering, Data Modeling, Model Evaluation, Submission Format và Poster and Poster Session.
 
 - Định dạng nhãn phải được trình bày trên poster và tài liệu repo: Khánh.
 - Ý tưởng của **từng feature** phải có giải thích và phân tích dữ liệu minh họa trên poster/repo: Nguyên.
@@ -56,4 +56,4 @@ Gói cuối có **20.000 papers**, **368.418 references**, **8.900.012 elements*
 - [ ] Mỗi người có nội dung ngắn đặt lên poster và ghi chú chi tiết để kiểm số/trả lời câu hỏi.
 - [ ] Mọi bảng/hình dùng cùng gói rebuild hoặc ghi riêng phạm vi thí nghiệm; có caption, mẫu số và nguồn. Điểm test dùng chung ở [task Khang](Khang-task.md#kết-quả-chính-trên-test).
 - [ ] Cả nhóm chọn bố cục, đặt nội dung vào PPTX và kiểm chữ/hình đọc được ở A2; rà thuật ngữ, thành viên, ngôn ngữ và kết luận.
-- [ ] Kiểm file PPTX, hai URL công khai, hạn nộp trên Moodle/thông báo lớp. READY của staging không thay cho publish, duyệt poster hay nộp bài.
+- [ ] Kiểm file PPTX, hai URL công khai, hạn nộp trên Moodle/thông báo lớp. Xác nhận riêng việc đăng dataset, duyệt poster và nộp bài trên Moodle.

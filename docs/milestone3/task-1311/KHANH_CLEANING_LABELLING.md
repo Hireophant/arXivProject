@@ -1,6 +1,6 @@
 # Khánh — Cleaning và Labelling M3
 
-> **Cập nhật 01/12/2026.** Các trạng thái KH1–KH4 bên dưới ghi lại giai đoạn triển khai. Gói cuối có 1.299 nhãn manual v2, gồm 858 MATCH, và 90.000 nhãn automatic. [Nhãn và split gói READY](KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
+> **Cập nhật 01/12/2026.** Các trạng thái KH1–KH4 bên dưới ghi lại giai đoạn triển khai. Gói cuối có 1.299 nhãn manual v2, gồm 858 MATCH, và 90.000 nhãn automatic. [Nhãn và split gói READY](../KICH_BAN_HOP_TEAM_20261201.md#5-m3--split-mới-cách-chọn-model-và-kết-quả-theo-mẫu-số).
 
 Ngày thực hiện: 15/11/2026. Contract: `m3-contract-1.0`. Nhánh: `codex/m3-khanh`.
 

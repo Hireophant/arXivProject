@@ -2,6 +2,8 @@
 
 ## Bộ đã khóa
 
+Đây là đầu vào cho lượt chạy `LOCKED_DATASET="ready"` trong [notebook M3](../../../src/notebooks/milestone3.ipynb). [Manifest đầu vào](ready_inputs.json) ghi hash của snapshot, inventory, split và hai nguồn nhãn. [README gốc](../../../README.md#milestone-3--reference-matching) hướng dẫn chạy lại và mô tả sáu bảng cần công bố.
+
 [`locked_selection/`](locked_selection/) là split `c19e67b2…` trên snapshot `07b71953…`. [`labels/manual_labels.jsonl`](labels/manual_labels.jsonl) là đúng 1.299 nhãn manual v2 đã dùng trong gói READY, gồm 858 `MATCH` và 441 `NO_MATCH` trên 20 bài. SHA-256 của file nhãn là `52b0474788abc16b5c48753aed3c41928112a334e00172f0542ce54a646073b1`.
 
 File JSONL giữ provenance tại thời điểm chấm READY, gồm sáu mục ghi Nguyên review trực tiếp. Trong bốn CSV dưới đây, `annotator=AI-assisted` ghi nguồn tạo nhãn và `reviewer` ghi thành viên kiểm phần được giao, theo xác nhận của Nguyên ngày 02/12/2026.

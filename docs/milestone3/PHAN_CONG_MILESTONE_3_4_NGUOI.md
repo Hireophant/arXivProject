@@ -123,9 +123,9 @@ Bản nhận việc hiện hành: `data/milestone3/annotations-v3/{danh,khanh,ng
 | Owner | File được sửa | Tests riêng / nội dung tài liệu riêng |
 |---|---|---|
 | Danh | `contracts.py,inputs.py,samples.py,splitting.py,pipeline.py,export.py,__init__.py` trong `src/matching/`; notebook M3; requirements/environment/README | `tests/test_m3_inputs.py`, `test_m3_splitting.py`, `test_m3_pipeline.py`, `test_m3_export.py`, `tests/matching_cases.py`; docs input/tích hợp |
-| Khánh | `src/matching/cleaning.py`, `labelling.py` | `tests/test_m3_cleaning.py`, `test_m3_labelling.py`; `docs/milestone3/KHANH_CLEANING_LABELLING.md` |
-| Nguyên | `src/matching/features.py` | `tests/test_m3_features.py`; `docs/milestone3/NGUYEN_FEATURES.md` |
-| Khang | `src/matching/modeling.py`, `evaluation.py` | `tests/test_m3_modeling.py`, `test_m3_evaluation.py`; `docs/milestone3/KHANG_MODEL_EVALUATION.md` |
+| Khánh | `src/matching/cleaning.py`, `labelling.py` | `tests/test_m3_cleaning.py`, `test_m3_labelling.py`; `docs/milestone3/task-1311/KHANH_CLEANING_LABELLING.md` |
+| Nguyên | `src/matching/features.py` | `tests/test_m3_features.py`; `docs/milestone3/task-1311/NGUYEN_FEATURES.md` |
+| Khang | `src/matching/modeling.py`, `evaluation.py` | `tests/test_m3_modeling.py`, `test_m3_evaluation.py`; `docs/milestone3/task-1311/KHANG_MODEL_EVALUATION.md` |
 
 Mỗi tài liệu riêng do owner tạo khi triển khai, không phải file đã có. Library không chạy pip/install ở import. Nhánh gợi ý `codex/m3-<ten>-<phan>`; tự commit task có thể kiểm, không commit dữ liệu thật. Không yêu cầu cả nhóm sửa chung notebook; Danh nối notebook từ API đã nhận.
 

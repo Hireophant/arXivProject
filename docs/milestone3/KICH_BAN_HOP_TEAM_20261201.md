@@ -6,26 +6,14 @@
 >
 > Poster tập trung vào kết quả xếp hạng M3. Cả baseline và Logistic Regression xếp đúng hạng 1 ở 291/291 mục có đáp án. Khi tính toàn bộ 428 nhãn test, cả hai đạt MRR@5 0,679907. Team dừng tối ưu tốc độ M1 cho đợt này.
 
-[Handoff và quyết định duyệt](../../output/m3_submission_rebuild_20261130/HANDOFF.md) · [Manifest gói READY](../../output/m3_submission_rebuild_20261130/submission/staged_release/staging_manifest.json)
-
-## 2. Đối thủ làm tốt điều gì và team đã áp dụng ra sao
-
-| Đối thủ                | Điểm đáng học                                                                                                                                             | Team mình đã áp dụng hoặc thử                                                                                                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ahtuan171`             | Tổng hợp M1 theo bài, version và trạng thái. Có 16 feature, gồm liên kết M2 → M3.                                                                   | Học cách kiểm kê phạm vi và xác định tín hiệu M2 có phân biệt được từng ứng viên hay không. Đã thử tín hiệu so câu trích dẫn với từng ứng viên.                           |
-| `hcmus-arxiv-reference` | Mã lỗi theo version và mẫu kiểm heading cố định để so parser trước–sau. Có 4 tín hiệu M3 gốc và các biến thể.                             | Dùng trước–sau trên cùng input, giữ đơn vị đếm rõ, kiểm cả output đã pass. Điểm M3 công bố có mẫu số riêng và artifact đúng lượt test chưa được đối chiếu đầy đủ. |
-| `VincesPowder`          | 31 feature mặc định, phân tầng manual test theo độ khó, feature điểm tương đối giữa ứng viên.                                                 | Tạo lát cắt ca khó riêng và thử các tín hiệu tương đối trên cùng pool và split. Chưa thấy kết quả đã lưu đủ để định lượng lợi ích ở phía họ.                          |
-| Nhóm 8 `kjwce`         | 43 feature trong lượt thử cũ, ML vẫn hòa heuristic trên validation. Có audit `NO_MATCH` để tách thiếu ứng viên khỏi lỗi ranking.             | Áp dụng truy vết ID vắng pool, kiểm lại MRR theo hai mẫu số, rà quota manual và tách chiến thắng của model khỏi việc cải thiện nguồn dữ liệu.                                         |
-| `thinhelzan842`         | Có ca lỗi M2 cụ thể về `input`, `import`, wrapper root và `comment`. Liệt kê 25 feature, có ý tưởng dùng text gốc và câu chứa citation. | Kiểm các ca parser trên nền code team. Đã thử riêng text `bibitem` gốc và ngữ cảnh citation. Bảng điểm M3 phía họ còn `TBD` trong ref đã review.                                   |
-
-**Điểm cần nói:** Khác số feature, corpus, quota hoặc mẫu số sẽ làm điểm giữa các nhóm khó so trực tiếp. Nhóm 8 là ví dụ rõ rằng nhiều feature vẫn có thể hòa baseline. Tiêu chí M3 công khai còn xét đúng pipeline, phân tích, schema, khả năng tái lập và phần trình bày. [Bản phân tích 5 đối thủ](../../COMPETITOR_ANALYSIS_ALL_5.md) · [Đề M3](https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/matching/#grading-criteria)
+[Đầu vào gói READY trong repo](../../data-M3/handoff/m3-submission-20261130/README.md). Các đường dẫn `output/` dưới đây ghi vị trí artifact trong workspace của lượt rebuild.
 
 ## 3. M1 · Candidate pool đã cải thiện, tăng tốc đang được kiểm chứng
 
 ### Dữ liệu đã đưa vào bản nộp
 
 - DOI fallback nhận DOI dạng `10.48550/arXiv.<id>` khi thiếu ID arXiv trực tiếp, kiểm ID và lưu nguồn định danh. Ví dụ, DOI của *UniDB++* dẫn tới `2505.21528` dù Semantic Scholar thiếu trường `externalIds.ArXiv`.
-- Dùng lại dữ liệu crawl đã lưu và xác minh ngày nộp. Snapshot được duyệt có **368.418 dòng references**, thêm **2.165** dòng có ngày nộp đã xác minh và **0** dòng bị loại so với mốc trước. Cả 12 shard references khớp hash snapshot DOI. Đây là cải thiện độ phủ ứng viên có bằng chứng. [Biên nhận rebuild DOI](../../output/m3_submission_rebuild_20261130/submission/m1_doi_rebuild_receipt.json)
+- Dùng lại dữ liệu crawl đã lưu và xác minh ngày nộp. Snapshot được duyệt có **368.418 dòng references**, thêm **2.165** dòng có ngày nộp đã xác minh và **0** dòng bị loại so với mốc trước. Cả 12 shard references khớp hash snapshot DOI. Đây là cải thiện độ phủ ứng viên có bằng chứng. Biên nhận rebuild DOI (`output/m3_submission_rebuild_20261130/submission/m1_doi_rebuild_receipt.json`)
 
 ### Thử nghiệm tốc độ đã lưu để tham khảo
 
@@ -37,9 +25,7 @@
 
 Ở Colab, cả **363 file source và metadata** khớp SHA-256, trạng thái tải khớp cả 56 phiên bản. References khớp ở **39/40 bài**. Bài `2606.15752` bị S2 trả 429 cả 3 lần ở lượt bật, thiếu **63 dòng references** so với lượt tắt. Hai bài `partial` xuất hiện ở cả hai lượt. Thời gian tải source riêng cũng dao động, nên mức giảm 37,5% là chênh lệch quan sát của cả cặp sau khi trừ index. Để so đủ dữ liệu, cần retry riêng bài 429, xác minh references và cộng thời gian retry vào lượt bật. Phần replay đã qua 47 test liên quan đến DOI, tra ngày, retry và tiến độ account.
 
-**So với đối thủ.** Mốc Colab lịch sử của team là **263,24 giờ cộng dồn qua 107 phiên** và **82,35 giờ hoạt động ước tính sau khi gộp phần chạy trùng**. VincesPowder báo khoảng 20,3 giờ qua bốn lượt nối tiếp. Các nhóm khác trải từ ít nhất 38,8 giờ (Group8, thiếu log) đến khoảng 94,6 giờ (ahtuan171), với thinhelzan842 khoảng 52,7 giờ và hcmus-arxiv-reference khoảng 56,6 giờ. Phạm vi xử lý và cách tính thời gian khác nhau. Pilot 40 bài chưa đủ để dự báo 20.000 bài hay tuyên bố bắt kịp đối thủ.
-
-[Báo cáo 12 account](BENCHMARK_M1_M2_12_ACCOUNTS.md) · [Benchmark cache manifest](../../output/m1_speed_benchmark/README.md) · [Replay chạy chồng S2](../../output/m1_s2_overlap/README.md)
+[Benchmark M1/M2 trên 12 account](BENCHMARK_M1_M2_12_ACCOUNTS.md).
 
 ## 4. M2 · Sửa metadata có bằng chứng, giữ cấu trúc và citation key
 
@@ -48,7 +34,7 @@
 - **Gói đã duyệt dùng overlay có kiểm chứng:** Chọn **293 dòng BibTeX trên 201 bài**, gồm **291 URL** từng trống và **2 ca sửa tác giả/tiêu đề/venue**. Giữ toàn bộ citation key lịch sử. Trong phép đối chiếu phạm vi overlay, `papers`, `references`, `elements`, `hierarchy` giữ nguyên theo hash so với đầu vào overlay. References của gói đã được cập nhật riêng ở M1.
 - **Tác động thấy được:** Trên Parquet đã xuất, `CaNeGui09` và `NZHFB25` ở bài `2602.03378` đều xếp đúng đích hạng 1. Trong handoff DOI trước đó, `CaNeGui09` nằm ngoài top 5 và `NZHFB25` đã hạng 1. Hai ca này thuộc train. Kết luận M2 là metadata đầy đủ và đúng hơn ở các dòng đã kiểm, chưa có số liệu để tuyên bố tăng tốc M2.
 
-[So sánh theo 12 account và hai ca cụ thể](../../output/m3_submission_rebuild_20261130/HANDOFF.md#m2-comparisons) · [Ledger 293 dòng đã sửa](../../output/m3_submission_rebuild_20261130/submission/accepted_m2_edits.jsonl) · [Kiểm phạm vi overlay](../../output/m3_submission_rebuild_20261130/submission/overlay_scope_verification.json)
+So sánh theo 12 account và hai ca cụ thể (`output/m3_submission_rebuild_20261130/HANDOFF.md`) · Ledger 293 dòng đã sửa (`output/m3_submission_rebuild_20261130/submission/accepted_m2_edits.jsonl`) · Kiểm phạm vi overlay (`output/m3_submission_rebuild_20261130/submission/overlay_scope_verification.json`)
 
 ## 5. M3 · Split mới, cách chọn model và kết quả theo mẫu số
 
@@ -63,7 +49,7 @@ Từ corpus 20.000 bài, M3 chọn **2.018 bài** gồm **20 bài manual và 1.9
 | Test       |          4 + 4 = **8** |         260 + 168 = **428** |       291 / 428 (**67,99%**) |      137 |
 | Tổng      | 20 + 1.998 = **2.018** | 1.299 + 90.000 = **91.299** | 36.252 / 91.299 (**39,71%**) |   55.047 |
 
-Manual v2 có **858/1.299 MATCH (66,05%)**. Cả **20/20 bài** đạt quota ít nhất 20 cặp khớp đúng, thấp nhất 26. Sáu mục do Nguyên review được ghi đúng provenance. Trong tập auto, một nhãn train đổi từ `NO_MATCH` sang `MATCH` sau khi xác minh URL từ source. [Manifest split](../../output/m3_submission_rebuild_20261130/submission/locked_selection/selection_manifest.json) · [Danh sách bài theo tập](../../output/m3_submission_rebuild_20261130/submission/locked_selection/publications.csv) · [Tổng hợp nhãn](../../output/m3_submission_rebuild_20261130/submission/labels/summary.json)
+Manual v2 có **858/1.299 MATCH (66,05%)**. Cả **20/20 bài** đạt quota ít nhất 20 cặp khớp đúng, thấp nhất 26. Sáu mục do Nguyên review được ghi đúng provenance. Trong tập auto, một nhãn train đổi từ `NO_MATCH` sang `MATCH` sau khi xác minh URL từ source. [Manifest split](../../data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json) · [Danh sách bài theo tập](../../data-M3/handoff/m3-submission-20261130/locked_selection/publications.csv) · Tổng hợp nhãn (`output/m3_submission_rebuild_20261130/submission/labels/summary.json`)
 
 ### 5.2. Huấn luyện trên train, chọn trên validation
 
@@ -80,7 +66,7 @@ Manual v2 có **858/1.299 MATCH (66,05%)**. Cả **20/20 bài** đạt quota ít
 | Extra Trees                 | `extra-trees-leaf4`, `extra-trees-leaf16`      |                     258/448 = 0,575893 |
 | Histogram Gradient Boosting | `hist-gradient`                                  |                     258/448 = 0,575893 |
 
-Quy tắc phá hòa đã định trước ưu tiên model đã fit, rồi lấy cấu hình đứng đầu theo thứ tự khai báo. Vì vậy chọn **`lr-1-plain` (C=1)**, khóa model và hash đầu vào trước khi mở test. Trên test cuối chỉ so **baseline với model đã khóa**. [Kết quả 11 cấu hình trên validation](../../output/m3_submission_rebuild_20261130/submission/model_run/validation.json) · [Biên nhận khóa model](../../output/m3_submission_rebuild_20261130/submission/model_run/frozen.json)
+Quy tắc phá hòa đã định trước ưu tiên model đã fit, rồi lấy cấu hình đứng đầu theo thứ tự khai báo. Vì vậy chọn **`lr-1-plain` (C=1)**, khóa model và hash đầu vào trước khi mở test. Trên test cuối chỉ so **baseline với model đã khóa**. Kết quả 11 cấu hình trên validation (`output/m3_submission_rebuild_20261130/submission/model_run/validation.json`) · Biên nhận khóa model (`output/m3_submission_rebuild_20261130/submission/model_run/frozen.json`)
 
 ### 5.3. Test cuối có bao nhiêu mục đúng và điểm tính thế nào?
 
@@ -93,7 +79,7 @@ MRR@5 lấy trung bình điểm nghịch đảo thứ hạng. Đúng hạng 1 đ
 | Toàn bộ 8 bài               | **291** | **137** | 291/428 = **0,679907** | 291/428 = **0,679907** |
 | Chỉ các mục có nhãn MATCH | **291** |            — | 291/291 = **1,000000** | 291/291 = **1,000000** |
 
-Theo từng bài, LR **thắng 0, hòa 8, thua 0**. Hai ca metadata M2 được sửa ở bài `2602.03378` thuộc train. Dùng chúng để minh họa metadata tốt hơn giúp tìm đúng đích. [Bảng held-out theo nhóm và từng bài](../../output/m3_submission_rebuild_20261130/submission/model_run/heldout_comparison.json)
+Theo từng bài, LR **thắng 0, hòa 8, thua 0**. Hai ca metadata M2 được sửa ở bài `2602.03378` thuộc train. Dùng chúng để minh họa metadata tốt hơn giúp tìm đúng đích. Bảng held-out theo nhóm và từng bài (`output/m3_submission_rebuild_20261130/submission/model_run/heldout_comparison.json`)
 
 ### 5.4. So với bản cũ và quyết định giữ 7 feature
 
@@ -107,7 +93,7 @@ Hai bộ test có thành phần và mẫu số khác nhau. Dùng hai dòng gói 
 
 > M3 cải thiện ở nhãn đã kiểm, cách khóa split và quy trình đánh giá. Với cùng 428 nhãn test, Logistic Regression và baseline hòa. Muốn phân biệt ranker ở lượt sau, cần tập khó đã xác minh, có cả MATCH lẫn NO_MATCH và giữ test riêng từ đầu.
 
-[Handoff M3](../../output/m3_submission_rebuild_20261130/HANDOFF.md#seven-feature-ranking) · [Ablation](../../output/m3_manual_quota_review_20261130/feature_decision_v1/feature_ablation.json)
+Handoff M3 (`output/m3_submission_rebuild_20261130/HANDOFF.md`) · Ablation (`output/m3_manual_quota_review_20261130/feature_decision_v1/feature_ablation.json`)
 
 ## 6. Câu hỏi hay gặp
 
@@ -120,7 +106,7 @@ Hai bộ test có thành phần và mẫu số khác nhau. Dùng hai dòng gói 
 
 ## 7. Chốt trong cuộc họp
 
-1. **Bản nộp local đã duyệt.** Giữ snapshot READY, chưa publish. Verifier đã kiểm đủ sáu bảng. Log review độc lập xác nhận 60 hash shard nguồn, 293 chỉnh sửa BibTeX và MRR@5 của hai ranker. [Log review](../../output/m3_submission_rebuild_20261130/submission/independent_review.log)
+1. **Bản nộp local đã duyệt.** Giữ snapshot READY, chưa publish. Verifier đã kiểm đủ sáu bảng. Log review độc lập xác nhận 60 hash shard nguồn, 293 chỉnh sửa BibTeX và MRR@5 của hai ranker. Log review (`output/m3_submission_rebuild_20261130/submission/independent_review.log`)
 2. **Dừng tối ưu tốc độ M1 cho đợt này.** Giữ kết quả thử trên nhánh riêng. Poster trình bày chất lượng xếp hạng M3 và nhắc M1/M2 khi giải thích dữ liệu đầu vào.
 3. **M2 và M3 chốt cho đợt này.** Nếu đánh giá M3 tiếp, dùng tập khó có cả MATCH lẫn NO_MATCH, khóa theo bài và giữ test ngoài quá trình chọn feature/model.
 
