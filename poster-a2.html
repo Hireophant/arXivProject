@@ -51,7 +51,7 @@
   .poster {
     width: 420mm;
     height: 594mm;
-    padding: 11mm 14mm;
+    padding: 9mm 14mm;
     background: var(--bg);
     transform-origin: top left;
     display: flex;
@@ -269,10 +269,38 @@
     display: block;
   }
 
-  .pipe-summary {
+  .test-highlights {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 2mm;
+  }
+
+  .test-highlight {
+    display: grid;
+    align-content: center;
+    min-height: 11.8mm;
+    padding: 0.9mm 2.4mm;
+    border: 1px solid #54758d;
+    border-radius: 1.7mm;
+    background: #193954;
+    color: #e2e8f0;
     font-size: 9.9pt;
-    line-height: 1.23;
-    color: #cbd5e1;
+    line-height: 1.2;
+  }
+
+  .test-highlight strong {
+    font-family: var(--font-display);
+    font-size: 19pt;
+    line-height: 1.06;
+    color: var(--teal-light);
+  }
+
+  .test-highlight--rank {
+    border-color: #f4b443;
+  }
+
+  .test-highlight--rank strong {
+    color: #f4b443;
   }
 
   .navy-banner__scale {
@@ -333,8 +361,7 @@
     grid-template-columns: 0.92fr 1.28fr;
     gap: 3.8mm;
     align-items: stretch;
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
   }
 
   .col-cards {
@@ -985,6 +1012,8 @@
     font-size: 9.6pt;
     line-height: 1.26;
     color: var(--navy);
+    display: grid;
+    gap: 0.55mm;
   }
 
   /* ── Row 5: Full-Width Navy Footer ── */
@@ -1076,6 +1105,18 @@
 
   .release-box strong {
     color: #ffffff;
+  }
+
+  .release-box a {
+    color: var(--teal-light);
+    text-underline-offset: 0.13em;
+    overflow-wrap: anywhere;
+  }
+
+  .release-links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   @media screen {
@@ -1185,7 +1226,16 @@
         </div>
       </div>
 
-      <p class="pipe-summary">The corpus covers \(20{,}000\) papers, whereas M3 matches \(2{,}018\) labeled papers (\(91{,}299\) entries) and evaluates \(428\) labeled test entries across \(8\) held-out papers.</p>
+      <div class="test-highlights" aria-label="Held-out test highlights">
+        <div class="test-highlight test-highlight--rank">
+          <strong>100% Rank #1 (291/291)</strong>
+          <span>Test entries labeled MATCH · logistic regression and baseline</span>
+        </div>
+        <div class="test-highlight">
+          <strong>0.6799 MRR@5</strong>
+          <span>All 428 labeled test entries across 8 papers</span>
+        </div>
+      </div>
     </div>
 
     <div class="navy-banner__scale">
@@ -1426,10 +1476,10 @@
             <span><code>2602.03378</code> (train) · Target <code>0709.1163</code> · \(56\) candidates</span>
           </div>
 
-          <div class="repair-flow" role="img" aria-label="Three-step repair flow: Parser error placed graphene title in journal field; Corrected metadata moved it to title; Ranking outcome lifted 0709.1163 to rank 1 of 56">
+          <div class="repair-flow" role="img" aria-label="The graphene title was stored in the journal field in the earlier build. The title was restored from the source. The correct reference ranked first of 56 in the final build.">
             <div class="repair-step">
               <div class="repair-step__title">\(1.\) Parser error</div>
-              Earlier parser put the graphene title in the <code>journal</code> field (outside top \(5\) in the prior DOI build).
+              The earlier parser put the graphene title in the <code>journal</code> field. The target ranked outside the top \(5\).
             </div>
             <svg class="repair-arrow" viewBox="0 0 18 24" aria-hidden="true">
               <path d="M1 12 H15" stroke="#0e7490" stroke-width="1.5" marker-end="url(#arr-t)"/>
@@ -1443,7 +1493,7 @@
             </svg>
             <div class="repair-step repair-step--done">
               <div class="repair-step__title">\(3.\) Ranking outcome</div>
-              Both title features for <code>0709.1163</code> reached \(1.000\) and lifted it to rank <strong>\(1\) of \(56\)</strong> in run <code>20261202T115824Z-b5cf490c</code>.
+              Both title scores for <code>0709.1163</code> reached \(1.000\). The target ranked <strong>\(1\) of \(56\)</strong> in the final run.
             </div>
           </div>
 
@@ -1532,10 +1582,10 @@
               <div><code>arxiv_id_signal</code> = \(0\) (no arXiv ID in BibTeX)</div>
               <div><code>title_missing</code> = \(0\) (both titles present)</div>
               <div><code>authors_missing</code> = \(0\) (usable author keys)</div>
-              <div style="color:var(--muted); font-size:9.6pt;">With zero ID signal and partial author scores (\(0.250\) and \(0.400\)), clean title match separates rank \(1\) from rank \(2\).</div>
+              <div style="color:var(--muted); font-size:9.6pt;">The correct candidate has higher title scores, with no ID signal and partial author overlap (\(0.250\) and \(0.400\)).</div>
             </div>
           </div>
-          <p class="table-caption">Across M2, source verification repaired \(293\) BibTeX entries in \(201\) papers, letting title overlap resolve matches even when arXiv IDs are absent.</p>
+          <p class="table-caption">M2 corrected \(293\) BibTeX entries across \(201\) papers, including \(291\) entries with missing URLs.</p>
         </div>
       </section>
     </div>
@@ -1546,7 +1596,7 @@
     <!-- Panel 1: Modeling & Split -->
     <div class="strip-col">
       <h2 class="pill-head">Modeling &amp; Split</h2>
-      <p class="strip-copy">The heuristic baseline scores pairs by rule; logistic regression (LR) uses the \(7\) features, is selected on validation, and ranks up to \(5\) candidates per entry (ties broken by normalized arXiv ID).</p>
+      <p class="strip-copy"><strong>Selected model:</strong> Logistic Regression (<code>lr-1-plain</code>, \(C = 1\)). For each entry, keep the \(5\) candidates with the highest match probabilities. Break ties by normalized arXiv ID.</p>
       <table class="num-table" aria-label="Publication-level split and labeled entry counts">
         <thead>
           <tr><th scope="col">Split by paper</th><th scope="col">Papers (Man + Auto)</th><th scope="col">Labeled entries</th></tr>
@@ -1557,10 +1607,12 @@
           <tr><td>Test</td><td>\(8\;(4 + 4)\)</td><td>\(428\)</td></tr>
         </tbody>
       </table>
-      <p class="strip-copy"><strong>Training &amp; Selection.</strong> We keep all \(35{,}703\) positives and sample up to \(4\) top-baseline and \(4\) random negatives per entry (\(591{,}800\) pairs from \(76{,}443\) entries). Baseline and \(10\) models tied on validation (\(258 / 448 = 0.5759\)); tie-break selected LR (\(C = 1\)) before test evaluation.</p>
+      <p class="strip-copy"><strong>Training &amp; Selection.</strong> We kept all \(35{,}703\) positives and up to \(4\) top-baseline and \(4\) random negatives per entry (\(591{,}800\) pairs from \(76{,}443\) entries). The preset tie-break selected LR after all \(11\) configurations tied on validation (\(0.5759\) MRR@5).</p>
       <div class="formula-box">
-        <div>\[\mathrm{Baseline} = 2\,\mathbb{I}(\texttt{arxiv\_id\_signal}=1) + 0.7\,\texttt{title\_jaccard} + 0.3\,\texttt{author\_jaccard}\]</div>
-        <div>\[\mathrm{MRR}@5 = \frac{1}{|Q|}\sum_{i=1}^{|Q|}\mathrm{RR}_i, \quad \mathrm{RR}_i = \begin{cases} 1/r_i & 1 \le r_i \le 5 \\ 0 & \text{otherwise} \end{cases}\]</div>
+        <div><strong>LR match score</strong> \(p(y=1\mid\mathbf{x})=1\,/\,\bigl(1+\exp[-(b+\mathbf{w}^{\mathsf{T}}\mathbf{x})]\bigr)\)</div>
+        <div>\(\mathbf{x}\) is the \(7\)-feature vector for an entry–candidate pair. The model learns \(\mathbf{w}\) and \(b\) on train.</div>
+        <div><strong>Baseline</strong> \(= 2\,\mathbb{I}(\texttt{arxiv\_id\_signal}=1) + 0.7\,\texttt{title\_jaccard} + 0.3\,\texttt{author\_jaccard}\)</div>
+        <div><strong>MRR@5</strong> \(= \sum_{i=1}^{|Q|}\mathrm{RR}_i / |Q|\), where \(\mathrm{RR}_i = 1/r_i\) for ranks 1–5, and 0 otherwise.</div>
       </div>
     </div>
 
@@ -1568,7 +1620,7 @@
     <div class="strip-col">
       <h2 class="pill-head">Results: Test \(\mathrm{MRR}@5\)</h2>
       <div class="result-headline">
-        Both the heuristic baseline and logistic regression achieved a test \(\mathrm{MRR}@5\) of <strong>\(0.6799\)</strong>.
+        Both rankers achieved <strong>\(0.6799\)</strong> test \(\mathrm{MRR}@5\) overall and <strong>\(1.0000\)</strong> on the \(291\) <code>MATCH</code> entries.
       </div>
       <table class="num-table" aria-label="Held-out test MRR@5 results by label group">
         <thead>
@@ -1642,9 +1694,17 @@
     </div>
 
     <div class="release-box">
-      <div class="release-box__title">Release &amp; Submission</div>
-      <div><strong>Staging Status:</strong> Run <code>20261202T115824Z-b5cf490c</code> passed schema, foreign-key, scope, and quota checks (<code>staging READY</code>; snapshot <code>07b71953</code>, split <code>c19e67b2</code>).</div>
-      <div><strong>Submission Package:</strong> Public Hugging Face dataset and cumulative GitHub repository links (<code>src/</code>, <code>requirements.txt</code>, <code>README.md</code>) accompany the single-page portrait A2 poster.</div>
+      <div class="release-box__title">Code &amp; Datasets</div>
+      <div><strong>GitHub</strong> · <a href="https://github.com/Hireophant/arXivProject">github.com/Hireophant/arXivProject</a></div>
+      <div>
+        <strong>Hugging Face</strong> · huggingface.co/datasets/
+        <ul class="release-links">
+          <li>Danh · <a href="https://huggingface.co/datasets/Hierophant2506/arXivProject">Hierophant2506/arXivProject</a></li>
+          <li>Khang · <a href="https://huggingface.co/datasets/Khang109/arxiv-reference-matching-khang">Khang109/arxiv-reference-matching-khang</a></li>
+          <li>Khánh · <a href="https://huggingface.co/datasets/dangkhanh1/arxiv-m3-khanh">dangkhanh1/arxiv-m3-khanh</a></li>
+          <li>Nguyên · <a href="https://huggingface.co/datasets/Nguyen1610/arxiv-m3-nguyen">Nguyen1610/arxiv-m3-nguyen</a></li>
+        </ul>
+      </div>
     </div>
   </footer>
 
