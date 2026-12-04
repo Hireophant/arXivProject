@@ -1,6 +1,6 @@
 # Phân công chuẩn bị poster — phiên M3 ngày 30/11/2026
 
-Tài liệu ghi phân công, số liệu và quy cách nộp poster. [Bản PowerPoint hiện có](../../poster-a2.pptx).
+Tài liệu ghi phân công, số liệu và quy cách nộp poster. Bản PowerPoint hiện có (`05.pptx` trong thư mục lưu ngoài repo).
 
 | Người | Nội dung tự chuẩn bị và trình bày |
 |---|---|
@@ -17,7 +17,7 @@ Poster dùng **gói rebuild ngày 30/11**, được nhóm duyệt và đạt REA
 
 - Snapshot `07b7195349408e1ae652b0d8e5dfb3a553f30ac65c08af4c6d6ed8d84a2f7b84`.
 - Selection hash `c19e67b2f29e09834a51dd3416cde20b392542db6be5f88a9875cc61c3fa1e2f`.
-- [Manifest split đã khóa](../../data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json). Hai manifest `model_run/run_manifest.json` và `staged_release/staging_manifest.json` nằm trong output của lượt rebuild.
+- Manifest split đã khóa (`data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json` trong thư mục lưu ngoài repo). Hai manifest `model_run/run_manifest.json` và `staged_release/staging_manifest.json` nằm trong output của lượt rebuild.
 - Phiên Drive `20261130T134615Z-08eb9902` là replay lịch sử trên split khác. [Bảng đối chiếu hai phiên](../milestone3/KICH_BAN_HOP_TEAM_20261201.md#54-so-với-bản-cũ-và-quyết-định-giữ-7-feature).
 
 ## Số liệu thống nhất

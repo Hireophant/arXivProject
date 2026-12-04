@@ -25,4 +25,4 @@ Notebook hiện có đường rơi về pack mẫu khi thiếu nguồn. Pipeline
 
 ## Bản chạy thử trên corpus thật · 25/11/2026
 
-Đã chạy selection khóa 2.018 bài với 400 nhãn manual và 90.000 nhãn automatic v3. Xem [kết quả, model và lệnh tái lập](../../../data-M3/handoff/khang-model/README.md). [Manifest bàn giao cho Nguyên](../../../data-M3/handoff/khang-model/run_manifest.json) đi cùng file predictions trong thư mục này. Nhóm cần xác nhận snapshot và việc dùng lại split test trước khi ghi điểm chính thức.
+Đã chạy selection khóa 2.018 bài với 400 nhãn manual và 90.000 nhãn automatic v3. Xem kết quả, model và lệnh tái lập (`data-M3/handoff/khang-model/README.md` trong thư mục lưu ngoài repo). Manifest bàn giao cho Nguyên (`data-M3/handoff/khang-model/run_manifest.json` trong thư mục lưu ngoài repo) đi cùng file predictions trong thư mục này. Nhóm cần xác nhận snapshot và việc dùng lại split test trước khi ghi điểm chính thức.

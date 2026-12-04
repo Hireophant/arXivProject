@@ -6,7 +6,7 @@
 >
 > Poster tập trung vào kết quả xếp hạng M3. Cả baseline và Logistic Regression xếp đúng hạng 1 ở 291/291 mục có đáp án. Khi tính toàn bộ 428 nhãn test, cả hai đạt MRR@5 0,679907. Team dừng tối ưu tốc độ M1 cho đợt này.
 
-[Đầu vào gói READY trong repo](../../data-M3/handoff/m3-submission-20261130/README.md). Các đường dẫn `output/` dưới đây ghi vị trí artifact trong workspace của lượt rebuild.
+Đầu vào gói READY trong repo (`data-M3/handoff/m3-submission-20261130/README.md` trong thư mục lưu ngoài repo). Các đường dẫn `output/` dưới đây ghi vị trí artifact trong workspace của lượt rebuild.
 
 ## 3. M1 · Candidate pool đã cải thiện, tăng tốc đang được kiểm chứng
 
@@ -49,7 +49,7 @@ Từ corpus 20.000 bài, M3 chọn **2.018 bài** gồm **20 bài manual và 1.9
 | Test       |          4 + 4 = **8** |         260 + 168 = **428** |       291 / 428 (**67,99%**) |      137 |
 | Tổng      | 20 + 1.998 = **2.018** | 1.299 + 90.000 = **91.299** | 36.252 / 91.299 (**39,71%**) |   55.047 |
 
-Manual v2 có **858/1.299 MATCH (66,05%)**. Cả **20/20 bài** đạt quota ít nhất 20 cặp khớp đúng, thấp nhất 26. Sáu mục do Nguyên review được ghi đúng provenance. Trong tập auto, một nhãn train đổi từ `NO_MATCH` sang `MATCH` sau khi xác minh URL từ source. [Manifest split](../../data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json) · [Danh sách bài theo tập](../../data-M3/handoff/m3-submission-20261130/locked_selection/publications.csv) · Tổng hợp nhãn (`output/m3_submission_rebuild_20261130/submission/labels/summary.json`)
+Manual v2 có **858/1.299 MATCH (66,05%)**. Cả **20/20 bài** đạt quota ít nhất 20 cặp khớp đúng, thấp nhất 26. Sáu mục do Nguyên review được ghi đúng provenance. Trong tập auto, một nhãn train đổi từ `NO_MATCH` sang `MATCH` sau khi xác minh URL từ source. Manifest split (`data-M3/handoff/m3-submission-20261130/locked_selection/selection_manifest.json` trong thư mục lưu ngoài repo) · Danh sách bài theo tập (`data-M3/handoff/m3-submission-20261130/locked_selection/publications.csv` trong thư mục lưu ngoài repo) · Tổng hợp nhãn (`output/m3_submission_rebuild_20261130/submission/labels/summary.json`)
 
 ### 5.2. Huấn luyện trên train, chọn trên validation
 

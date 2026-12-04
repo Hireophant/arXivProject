@@ -24,7 +24,7 @@
 ## 2. Bước 1 · Đối chứng M2 trên source thật (`Danh/acc02`, `16d4c62` vs `e68250f`)
 
 ### 2.1. Manifest đầu vào & quy trình phát hiện hồi quy
-- **Nguồn:** `Danh/acc02` (`Danh1`) từ [NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv), tải từ Google Drive transport ID `1XEka7HSQcOwwMZqty3dNsUdlvlzq5P5O` (`Danh1_transport.zip`, `144.049.448 B`, SHA-256 `fb1403c7fcf391f0a689cf526247485bdd5a80aa26313c87020aa28872d58da2`, khớp receipt `1FVbKs6mWrvqh-jzAd_x8X4qjhYrwTdgN`, `snapshot_id: e7f39a7ea4166a92fdabf120e8d78eefcb2ae06f7f50637a3901aefb79961905`, `1.667` bài, `2.189` versions).
+- **Nguồn:** `Danh/acc02` (`Danh1`) từ NGUON_12_ACC_M3.csv (`docs/milestone3/NGUON_12_ACC_M3.csv` trong thư mục lưu ngoài repo), tải từ Google Drive transport ID `1XEka7HSQcOwwMZqty3dNsUdlvlzq5P5O` (`Danh1_transport.zip`, `144.049.448 B`, SHA-256 `fb1403c7fcf391f0a689cf526247485bdd5a80aa26313c87020aa28872d58da2`, khớp receipt `1FVbKs6mWrvqh-jzAd_x8X4qjhYrwTdgN`, `snapshot_id: e7f39a7ea4166a92fdabf120e8d78eefcb2ae06f7f50637a3901aefb79961905`, `1.667` bài, `2.189` versions).
 - **Lợi ích thực nghiệm khi chạy mẫu khóa 100 bài → toàn 1.667 bài:**
   1. Ở lần chạy mẫu khóa **100 bài** (`70 unresolved_citations` + `30 EXPORT_READY`), `13b9f13` giúp khôi phục `9` URL mới nhưng làm rớt `1` URL ở `2606-17660 / chen2023seed` (`CoRR, volume = {abs/2310.00749}`) do nhánh bare `abs/` bị gỡ bỏ.
   2. Sau khi khôi phục nhánh `|(?<![\w./-])abs/` và chạy toàn bộ **1.667 bài**, phát hiện thêm `4` URL rớt thuộc dạng PDF line-wrap có khoảng trắng sau dấu chấm (`journal={URL https://arxiv. org/abs/...}` ở `2606-18286 / wei2024magicoder`, `2606-18844 / deepseekmath`, `2606-18844 / shinn2023reflexion`, `2606-19057 / ye2024justice`).

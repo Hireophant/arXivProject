@@ -1,6 +1,6 @@
 # Bàn giao kiểm kê M3 cho Khang
 
-Khánh đã đối chiếu đủ 12 tài khoản ngày 19/11/2026. Bảng nguồn ghi link thư mục Drive, đường dẫn tương đối tới archive và mã lần chạy cho từng tài khoản. [NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv)
+Khánh đã đối chiếu đủ 12 tài khoản ngày 19/11/2026. Bảng nguồn ghi link thư mục Drive, đường dẫn tương đối tới archive và mã lần chạy cho từng tài khoản. NGUON_12_ACC_M3.csv (`docs/milestone3/NGUON_12_ACC_M3.csv` trong thư mục lưu ngoài repo)
 
 ## Kết quả kiểm kê
 
@@ -28,12 +28,12 @@ Khánh đã đối chiếu đủ 12 tài khoản ngày 19/11/2026. Bảng nguồ
 
 ## File Khang cần dùng
 
-Hai ZIP được chia sẻ cùng nhánh `codex/m3-khanh-handoff` trong repo private. Xem lệnh tải, kiểm hash và giải nén tại README cạnh gói. [Hướng dẫn nhận dữ liệu](../../data-M3/handoff/khanh-20261119/README.md)
+Hai ZIP được chia sẻ cùng nhánh `codex/m3-khanh-handoff` trong repo private. Xem lệnh tải, kiểm hash và giải nén tại README cạnh gói. Hướng dẫn nhận dữ liệu (`data-M3/handoff/khanh-20261119/README.md` trong thư mục lưu ngoài repo)
 
 | Gói | Kích thước (byte) | SHA-256 |
 |---|---:|---|
-| [Kiểm kê](../../data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip) | 180.452 | `7decd0cceab036ae503a5b6c92fd9b74b56448f8e6f382b4cfeaba771aadf2f9` |
-| [Corpus và kiểm kê](../../data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip) (Git LFS) | 1.332.797.173 | `4fcd41b3dbc5451f07138c1dc9f4e00b818ec2272678c04ef5f751227b858ecc` |
+| Kiểm kê (`data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip` trong thư mục lưu ngoài repo) | 180.452 | `7decd0cceab036ae503a5b6c92fd9b74b56448f8e6f382b4cfeaba771aadf2f9` |
+| Corpus và kiểm kê (`data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip` trong thư mục lưu ngoài repo) (Git LFS) | 1.332.797.173 | `4fcd41b3dbc5451f07138c1dc9f4e00b818ec2272678c04ef5f751227b858ecc` |
 
 CSV có 20.000 dòng dữ liệu, 17 cột và dùng ASCII. SHA-256 của CSV là `95de12e24b0957bbe000fd04bfd4a916208a0f950a159f236c52a40aab079075`.
 

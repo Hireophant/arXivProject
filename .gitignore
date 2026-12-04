@@ -45,55 +45,15 @@ HCMUS_CSC14119_Group8_arXivProject/
 /preparationM2-*.zip
 /references/
 
-# Small, fixed M3 samples live at the repository root.
-# Ignore other files/run outputs under data-M3 except the shared folders below.
-/data-M3/*
-!/data-M3/khanh/
-!/data-M3/nguyen/
-!/data-M3/khang/
-!/data-M3/danh/
-
-# Share the pending citation trace linked from the M3 task docs.
-!/data-M3/workspace/
-/data-M3/workspace/*
-!/data-M3/workspace/pending-v2.2-trace/
-
-# Share only the reviewed M3 handoff ZIPs and their README.
-!/data-M3/handoff/
-/data-M3/handoff/*
-!/data-M3/handoff/khang-model/
-!/data-M3/handoff/khanh-20261119/
-/data-M3/handoff/khanh-20261119/*
-!/data-M3/handoff/khanh-20261119/README.md
-!/data-M3/handoff/khanh-20261119/m3-khanh-inventory-20261119.zip
-!/data-M3/handoff/khanh-20261119/m3-khanh-handoff-20261119.zip
-
-# Final M3 split, frozen manual labels, and review assignments.
-!/data-M3/handoff/m3-submission-20261130/
-/data-M3/handoff/m3-submission-20261130/*
-!/data-M3/handoff/m3-submission-20261130/README.md
-!/data-M3/handoff/m3-submission-20261130/ready_inputs.json
-!/data-M3/handoff/m3-submission-20261130/m3-ready-source-20261130.zip
-!/data-M3/handoff/m3-submission-20261130/locked_selection/
-!/data-M3/handoff/m3-submission-20261130/labels/
-/data-M3/handoff/m3-submission-20261130/labels/*
-!/data-M3/handoff/m3-submission-20261130/labels/manual_labels.jsonl
-!/data-M3/handoff/m3-submission-20261130/manual_review/
-/data-M3/handoff/m3-submission-20261130/manual_review/*
-!/data-M3/handoff/m3-submission-20261130/manual_review/assignments.csv
-
-# Keep a pointer to the previous split in Git history.
-!/data-M3/handoff/khang-20261120/
-/data-M3/handoff/khang-20261120/*
-!/data-M3/handoff/khang-20261120/README.md
-
-# Khanh's export handoff manifests and artifacts.
-!/data-M3/handoff/khanh-20261121/
-/data-M3/handoff/khanh-20261121/*
-!/data-M3/handoff/khanh-20261121/README.md
-!/data-M3/handoff/khanh-20261121/staging_manifest.json
-!/data-M3/handoff/khanh-20261121/automatic-v3-final-manifest.json
-!/data-M3/handoff/khanh-20261121/automatic-v3-final.zip
+# Local submission artifacts and restored M3 inputs.
+/Luu_ngoai_repo/
+/data-M3/
+/05.pptx
+/poster-a2.html
+/docs/poster/template/
+/docs/milestone3/NGUON_12_ACC_M3.csv
+/docs/milestone3/task-2211/khanh_v3_m1_reference_corrections.jsonl
+/docs/milestone3/task-2211/khanh_v3_source_reviews.jsonl
 
 # Separate report checkout and local review notes are not part of the code repo.
 /arXiv-report/
@@ -114,9 +74,8 @@ HCMUS_CSC14119_Group8_arXivProject/
 Thumbs.db
 Desktop.ini
 
-# Keep source, notebooks, docs and requirements tracked.
-# Local backup of skills outside the poster workflow.
-/.agents/skill-archive/
+# Local authoring tools are outside the code submission.
+/.agents/
 
 # Do not ignore all JSON/CSV/TeX/BibTeX/archive files by extension:
 # small deliberate test fixtures may need those formats.

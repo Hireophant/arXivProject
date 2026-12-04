@@ -69,7 +69,7 @@ Căn cứ: [đề M3](../../ARXIV_PROJECT_FULL.md#milestone-matching), [split v�
 
 ## Nội dung và ghi chú thuyết trình
 
-Phần trình bày ngắn nằm trong [poster A2](../../poster-a2.html). Các bảng và lời thoại dưới đây dùng kết quả gói `m3_submission_rebuild_20261130`, với snapshot và selection hash đầy đủ ở [README](README.md).
+Phần trình bày ngắn nằm trong poster A2 (`poster-a2.html` trong thư mục lưu ngoài repo). Các bảng và lời thoại dưới đây dùng kết quả gói `m3_submission_rebuild_20261130`, với snapshot và selection hash đầy đủ ở [README](README.md).
 
 ### Model và split
 

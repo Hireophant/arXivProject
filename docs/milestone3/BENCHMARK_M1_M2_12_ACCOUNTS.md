@@ -1,9 +1,9 @@
 # Benchmark M1 và M2 trên 12 account
 
-- **Nguồn danh sách 12 account (`20.000` bài):** [NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv) · `m1_12_accounts_summary.json` · `common_inventory_summary.md`
+- **Nguồn danh sách 12 account (`20.000` bài):** NGUON_12_ACC_M3.csv (`docs/milestone3/NGUON_12_ACC_M3.csv` trong thư mục lưu ngoài repo) · `m1_12_accounts_summary.json` · `common_inventory_summary.md`
 - **Nguồn bằng chứng đã đọc trực tiếp từ Drive (không crawl/parse lại corpus):**
   - **M1:** Toàn bộ `94` gói `Milestone1/<run_id>/<ts>/{report.zip, backup_receipt.json}` ở cấp thư mục chính + `13` gói `Milestone1/checkpoints/<run_id>/<latest_ts>/{report.zip, backup_receipt.json}` cho `13` phiên bị ngắt Colab + `Milestone1/retry-state/**/*.json` trên cả `12/12` account (kiểm chéo không sót `run_id` nào so với `retry-state`; đã loại bản sao trùng của `337cc0d3` và `48165af8` trong `session-reports/` ở `Danh/acc01` và `4` file `danh-acc01-session0..3` đã lưu cache trước đó).
-  - **M2:** Toàn bộ `12/12` cặp `Milestone2/<Alias>/<preparation_snapshot_id>/full/{m2_stats.json, <Alias>_m2_report.txt}` khớp đúng `m2_run_id` trong [NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv).
+  - **M2:** Toàn bộ `12/12` cặp `Milestone2/<Alias>/<preparation_snapshot_id>/full/{m2_stats.json, <Alias>_m2_report.txt}` khớp đúng `m2_run_id` trong NGUON_12_ACC_M3.csv (`docs/milestone3/NGUON_12_ACC_M3.csv` trong thư mục lưu ngoài repo).
 
 ---
 
@@ -83,7 +83,7 @@ Mỗi lượt chạy M1 trong `src/crawling/pipeline.py` đo `benchmark.wall_sec
   - `Khanh` (`acc01..03` trùng giờ): `04:59:49 → 05:12:19` ngày `2026-11-18` = **`12,49 phút`** (`749,4 s`).
   - `Danh`: chạy `acc01` ngày `2026-11-17` (`7,89 phút`), rồi chạy `acc03` (`4,23 phút`) & `acc02` (`8,07 phút`) nối tiếp ngày `2026-11-18`.
   - Hợp nhất cả `6` cửa sổ chạy M2: **`3.852,3 s` (`64,21 phút`)**; nếu khởi chạy 12 Colab cùng lúc, mốc chặn lâu nhất là **`549,26 s` (`9,15 phút`)**.
-- **Lưu ý phân biệt số liệu bảng `EXPORT_READY` vs toàn bộ processed:** Trên `20.000` bài đã parse trong `m2_stats.json`, tổng trước→sau dedup là `12.478.610 → 9.571.852` elements (`-23,29%`) và `1.188.635 → 851.925` bibtex (`-28,33%`), với `25.170` unresolved citation keys. Khi xuất gói bàn giao M3 chỉ giữ `18.902` bài `EXPORT_READY` (`1.098` bài bị loại theo gate), các bảng Parquet đạt **`8.900.012`** elements, **`11.531.959`** hierarchy, **`812.721`** bibtex, **`366.253`** references và **`20.000`** rows papers ([NGUON_12_ACC_M3.csv](NGUON_12_ACC_M3.csv)).
+- **Lưu ý phân biệt số liệu bảng `EXPORT_READY` vs toàn bộ processed:** Trên `20.000` bài đã parse trong `m2_stats.json`, tổng trước→sau dedup là `12.478.610 → 9.571.852` elements (`-23,29%`) và `1.188.635 → 851.925` bibtex (`-28,33%`), với `25.170` unresolved citation keys. Khi xuất gói bàn giao M3 chỉ giữ `18.902` bài `EXPORT_READY` (`1.098` bài bị loại theo gate), các bảng Parquet đạt **`8.900.012`** elements, **`11.531.959`** hierarchy, **`812.721`** bibtex, **`366.253`** references và **`20.000`** rows papers (NGUON_12_ACC_M3.csv (`docs/milestone3/NGUON_12_ACC_M3.csv` trong thư mục lưu ngoài repo)).
 
 ## 4. Bằng Chứng Còn Thiếu Hoặc Bị Phân Mảnh (Kiểm Kê Minh Bạch)
 
