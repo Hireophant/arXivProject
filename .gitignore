@@ -45,7 +45,18 @@ report_data/
 /references/
 
 # Local submission artifacts and restored M3 inputs.
-/Luu_ngoai_repo/
+# Keep local M3 data private; allow only the poster deliverables and their required asset.
+/Luu_ngoai_repo/*
+!/Luu_ngoai_repo/poster-a2.html
+!/Luu_ngoai_repo/poster-a2.pdf
+!/Luu_ngoai_repo/05.pptx
+!/Luu_ngoai_repo/docs/
+/Luu_ngoai_repo/docs/*
+!/Luu_ngoai_repo/docs/poster/
+/Luu_ngoai_repo/docs/poster/*
+!/Luu_ngoai_repo/docs/poster/template/
+/Luu_ngoai_repo/docs/poster/template/*
+!/Luu_ngoai_repo/docs/poster/template/hcmus-logo.png
 /data-M3/
 /05.pptx
 /poster-a2.html

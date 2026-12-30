@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arXiv Reference Matching Pipeline — A2 Research Poster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: 420mm 594mm; margin: 0; }
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --bg: #ffffff;
+    --navy: #0b2a4a;
+    --teal: #0e7490;
+    --teal-mid: #1597a5;
+    --teal-tint: #eef7f9;
+    --teal-light: #9ddde8;
+    --ink: #0f172a;
+    --muted: #475569;
+    --rule: rgba(14, 116, 144, 0.28);
+
+    --font-display: "Barlow Condensed", "IBM Plex Sans", sans-serif;
+    --font-text: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+    --r-card: 3.5mm;
+    --r-sm: 1.8mm;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #dbe4ec;
+    color: var(--ink);
+    font-family: var(--font-text);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .preview {
+    margin: 16px auto;
+    position: relative;
+  }
+
+  .poster {
+    width: 420mm;
+    height: 594mm;
+    padding: 9mm 14mm;
+    background: var(--bg);
+    transform-origin: top left;
+    display: flex;
+    flex-direction: column;
+    gap: 2.9mm;
+    font-size: 12.2pt;
+    line-height: 1.3;
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  h1, h2, h3, p, dl, dd, dt { margin: 0; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .table-caption {
+    font-size: 9.8pt;
+    line-height: 1.25;
+    color: var(--muted);
+  }
+
+  /* ── Row 1: Masthead with HCMUS Emblem ── */
+  .masthead {
+    display: grid;
+    grid-template-columns: 1.18fr 1.22fr;
+    gap: 5mm;
+    align-items: center;
+  }
+
+  .masthead h1 {
+    font-family: var(--font-display);
+    font-size: 43pt;
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    color: var(--navy);
+    margin-bottom: 1.8mm;
+  }
+
+  .masthead__bar {
+    width: 34mm;
+    height: 1.7mm;
+    background: var(--teal);
+  }
+
+  .author-card {
+    border: 1.5px solid var(--teal);
+    border-radius: var(--r-card);
+    padding: 2mm 3.2mm;
+    display: grid;
+    grid-template-columns: 20mm 1fr;
+    gap: 3.2mm;
+    align-items: center;
+    background: var(--bg);
+  }
+
+  .author-card__logo {
+    width: 20mm;
+    height: 20mm;
+    object-fit: contain;
+    display: block;
+  }
+
+  .author-card__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65mm;
+  }
+
+  .author-card__uni {
+    font-size: 10.6pt;
+    font-weight: 700;
+    color: var(--teal);
+    letter-spacing: 0.01em;
+  }
+
+  .author-card__names {
+    font-size: 12pt;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1.24;
+  }
+
+  .author-card__group {
+    font-size: 10.8pt;
+    font-weight: 600;
+    color: var(--navy);
+  }
+
+  .author-card__meta {
+    font-size: 9.9pt;
+    color: var(--muted);
+    line-height: 1.22;
+  }
+
+  /* ── Row 2: Full-Width Navy Overview Banner ── */
+  .navy-banner {
+    background: var(--navy);
+    color: #ffffff;
+    border-radius: var(--r-card);
+    padding: 2.4mm 3.5mm;
+    display: grid;
+    grid-template-columns: 1.26fr 0.94fr;
+    gap: 4.2mm;
+    align-items: stretch;
+  }
+
+  .navy-banner__main {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.6mm;
+    border-right: 1px solid rgba(255, 255, 255, 0.24);
+    padding-right: 4mm;
+  }
+
+  .overview-title {
+    font-family: var(--font-display);
+    font-size: 14.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--teal-light);
+    margin-bottom: 0.35mm;
+  }
+
+  .problem-copy {
+    font-size: 11.2pt;
+    line-height: 1.28;
+    color: #f8fafc;
+  }
+
+  .pipe-flow {
+    display: grid;
+    grid-template-columns: 0.98fr 3.2mm 0.94fr 3.2mm 0.88fr 3.2mm 0.94fr 3.2mm 0.82fr;
+    align-items: center;
+    gap: 0.4mm;
+  }
+
+  .pipe-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9mm;
+  }
+
+  .pipe-node {
+    border: 1.2px solid var(--teal-light);
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: var(--r-sm);
+    padding: 0.9mm 1.2mm;
+    text-align: center;
+    font-size: 9.2pt;
+    line-height: 1.18;
+    color: #ffffff;
+  }
+
+  .pipe-node--core {
+    background: var(--teal);
+    border-width: 1.5px;
+    padding: 1.5mm 1.2mm;
+  }
+
+  .pipe-node--out {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: var(--navy);
+    padding: 1.5mm 1.2mm;
+  }
+
+  .pipe-node strong {
+    display: block;
+    font-size: 9.8pt;
+    font-weight: 700;
+  }
+
+  .pipe-node--out > span {
+    color: var(--teal);
+    font-weight: 700;
+  }
+
+  .pipe-arrow {
+    width: 100%;
+    height: 15mm;
+    display: block;
+  }
+
+  .test-highlights {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2mm;
+  }
+
+  .test-highlight {
+    display: grid;
+    align-content: center;
+    min-height: 11.8mm;
+    padding: 0.9mm 2.4mm;
+    border: 1px solid #54758d;
+    border-radius: 1.7mm;
+    background: #193954;
+    color: #e2e8f0;
+    font-size: 9.9pt;
+    line-height: 1.2;
+  }
+
+  .test-highlight strong {
+    font-family: var(--font-display);
+    font-size: 19pt;
+    line-height: 1.06;
+    color: var(--teal-light);
+  }
+
+  .test-highlight--rank {
+    border-color: #f4b443;
+  }
+
+  .test-highlight--rank strong {
+    color: #f4b443;
+  }
+
+  .navy-banner__scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1mm;
+  }
+
+  .scale-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+    line-height: 1.2;
+    color: #f8fafc;
+  }
+
+  .scale-table th {
+    color: var(--teal-light);
+    font-size: 9.6pt;
+    font-weight: 700;
+    border-bottom: 1.2px solid rgba(157, 221, 232, 0.55);
+    padding: 0.45mm 0.9mm;
+    text-align: left;
+  }
+
+  .scale-table th:nth-child(2),
+  .scale-table td:nth-child(2) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .scale-table td {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 0.5mm 0.9mm;
+    vertical-align: top;
+    color: #f1f5f9;
+  }
+
+  .scale-table td:first-child {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .scale-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .scale-note {
+    font-size: 9.5pt;
+    line-height: 1.22;
+    color: #cbd5e1;
+  }
+
+  /* ── Row 3: Two-Column Body — Left: Cleaning, Format, Examples | Right: Features and Repair ── */
+  .middle-grid {
+    display: grid;
+    grid-template-columns: 1.04fr 1.16fr;
+    gap: 3.8mm;
+    align-items: stretch;
+    flex: 0 0 auto;
+  }
+
+  .col-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5mm;
+  }
+
+  .poster-card {
+    border: 1.5px solid var(--teal);
+    border-radius: var(--r-card);
+    padding: 2mm 2.9mm;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 1.7mm;
+  }
+
+  .poster-card--grow {
+    flex: 1;
+  }
+
+  /* Feature engineering: compact reading order and directly labeled evidence. */
+  .poster-card--spotlight {
+    border: 2px solid var(--navy);
+    padding: 2.5mm 3.3mm;
+    gap: 2.6mm;
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 2.4mm;
+  }
+
+  .card-head__title {
+    font-family: var(--font-display);
+    font-size: 16.5pt;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--teal);
+    white-space: nowrap;
+  }
+
+  .spotlight-head {
+    background: var(--navy);
+    color: #ffffff;
+    border-radius: var(--r-sm);
+    padding: 1.8mm 2.8mm;
+    display: flex;
+    align-items: center;
+    gap: 2.2mm;
+  }
+
+  .spotlight-head__star {
+    width: 6.4mm;
+    height: 6.4mm;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .spotlight-head__title {
+    font-family: var(--font-display);
+    font-size: 18.5pt;
+    font-weight: 800;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    color: #ffffff;
+    line-height: 1;
+    white-space: normal;
+  }
+
+  .spotlight-head__rule {
+    flex: 1;
+    height: 1.8px;
+    background: var(--teal-light);
+    opacity: 0.75;
+  }
+
+  .card-head__line {
+    flex: 1;
+    height: 1.5px;
+    background: var(--teal);
+  }
+
+  .card-head__tag {
+    font-size: 10pt;
+    font-weight: 600;
+    color: var(--navy);
+    white-space: nowrap;
+  }
+
+  .spotlight-lead {
+    font-size: 12pt;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  /* ── Tables ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 11pt;
+    line-height: 1.22;
+  }
+
+  th {
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1.5px solid var(--navy);
+    padding: 0.6mm 0.9mm;
+    vertical-align: bottom;
+  }
+
+  td {
+    border-bottom: 1px solid rgba(11, 42, 74, 0.12);
+    padding: 0.65mm 0.9mm;
+    vertical-align: top;
+  }
+
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+
+  .num-table th:not(:first-child),
+  .num-table td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  tr.row-total td {
+    border-top: 1.5px solid var(--navy);
+    border-bottom: 0;
+    background: var(--teal-tint);
+    font-weight: 700;
+  }
+
+  /* Feature Table inside Centerpiece */
+  .feat-table {
+    flex: 1;
+    font-size: 13pt;
+    line-height: 1.35;
+  }
+
+  .feat-table th {
+    font-size: 12pt;
+    padding: 0.9mm 1.1mm;
+  }
+
+  .feat-table td {
+    vertical-align: middle;
+    padding: 1.65mm 1.1mm;
+    border-bottom: 1px solid rgba(11, 42, 74, 0.14);
+  }
+
+  .feat-table tr.group-start td {
+    border-top: 1.3px solid rgba(14, 116, 144, 0.35);
+  }
+
+  .feat-group {
+    font-size: 12pt;
+    font-weight: 700;
+    color: var(--teal);
+    white-space: nowrap;
+    width: 12%;
+    vertical-align: middle;
+  }
+
+  .feat-group--muted {
+    color: var(--navy);
+  }
+
+  .feat-name {
+    width: 25%;
+    white-space: normal;
+    font-weight: 600;
+  }
+
+  .convention-note {
+    background: var(--teal-tint);
+    border-left: 3px solid var(--teal);
+    padding: 1.6mm 2.5mm;
+    font-size: 10.8pt;
+    line-height: 1.32;
+    color: var(--navy);
+  }
+
+  /* Integrated Metadata Repair Sub-section inside Centerpiece */
+  .repair-band {
+    border: 1.4px solid var(--rule);
+    border-top: 2.5px solid var(--navy);
+    border-radius: var(--r-sm);
+    background: #f8fbfd;
+    padding: 2.2mm 2.8mm;
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+  }
+
+  .repair-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3mm;
+  }
+
+  .repair-head h3 {
+    font-family: var(--font-display);
+    font-size: 15.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.015em;
+    color: var(--navy);
+    white-space: normal;
+  }
+
+  .repair-head span {
+    font-size: 10.2pt;
+    font-weight: 600;
+    color: var(--teal);
+    white-space: nowrap;
+  }
+
+  .repair-flow {
+    display: grid;
+    grid-template-columns: 1fr 4mm 1fr 4mm 1.08fr;
+    align-items: stretch;
+    gap: 0.4mm;
+  }
+
+  .repair-step {
+    border: 1.1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: #ffffff;
+    padding: 1.35mm 1.9mm;
+    font-size: 10.3pt;
+    line-height: 1.28;
+  }
+
+  .repair-step--done {
+    border-color: var(--navy);
+    background: var(--teal-tint);
+  }
+
+  .repair-step__title {
+    font-size: 9.4pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--teal);
+    margin-bottom: 0.35mm;
+  }
+
+  .repair-step--done .repair-step__title {
+    color: var(--navy);
+  }
+
+  .repair-arrow {
+    width: 100%;
+    height: 100%;
+    min-height: 8mm;
+    display: block;
+  }
+
+  .repair-evidence-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.6mm;
+    align-items: stretch;
+  }
+
+  .repair-indicators {
+    background: #ffffff;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 1.6mm 2.1mm;
+    font-size: 10.1pt;
+    line-height: 1.28;
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.15mm 2mm;
+  }
+
+  .repair-indicators__head, .repair-indicators > :last-child { grid-column: 1 / -1; }
+  .repair-indicators__head {
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 0.45mm;
+  }
+
+  .viz-wrap {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 1.3mm 1.9mm;
+    background: #ffffff;
+  }
+
+  .viz-wrap__head {
+    font-size: 10pt;
+    font-weight: 600;
+    color: var(--navy);
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    margin-bottom: 0.7mm;
+  }
+
+  /* Label format flow (HTML boxes + SVG connectors) */
+  .label-flow {
+    display: grid;
+    grid-template-columns: 1fr 4mm 1fr 4mm 1.15fr;
+    align-items: center;
+    gap: 0.4mm;
+  }
+
+  .label-step {
+    border: 1.1px solid var(--teal);
+    border-radius: var(--r-sm);
+    padding: 1mm 1.5mm;
+    background: #ffffff;
+    font-size: 9.4pt;
+    line-height: 1.22;
+  }
+
+  .label-step--out {
+    background: var(--teal-tint);
+    border: 1.3px solid var(--navy);
+  }
+
+  .label-step__title {
+    font-weight: 700;
+    color: var(--navy);
+    font-size: 9.8pt;
+    margin-bottom: 0.35mm;
+  }
+
+  .label-step__sub {
+    color: var(--muted);
+  }
+
+  .label-arrow {
+    width: 100%;
+    height: 7mm;
+    display: block;
+  }
+
+  /* Aligned Side-by-Side Verified Examples (BibTeX entry -> Evidence -> Label -> Training pairs) */
+  .examples-grid {
+    display: grid;
+    grid-template-columns: 0.96fr 1.16fr;
+    column-gap: 3mm;
+    row-gap: 1.7mm;
+    align-items: start;
+  }
+
+  .ex-col-head {
+    font-size: 11.8pt;
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1.5px solid var(--navy);
+    padding-bottom: 0.5mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .ex-step {
+    border-left: 2.5px solid var(--rule);
+    padding-left: 2mm;
+    font-size: 11pt;
+    line-height: 1.3;
+  }
+
+  .ex-step--label {
+    border-left-color: var(--teal);
+    background: var(--teal-tint);
+    padding: 0.85mm 1.6mm 0.85mm 2mm;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+
+  .ex-step--pairs {
+    border-left-color: var(--navy);
+    background: #f8fafc;
+    padding: 0.85mm 1.6mm 0.85mm 2mm;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+
+  .ex-step__kicker {
+    display: block;
+    font-size: 9.2pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--teal);
+    margin-bottom: 0.25mm;
+  }
+
+  .ex-step--pairs .ex-step__kicker {
+    color: var(--navy);
+  }
+
+  .mini-clean-table {
+    margin-top: 0.9mm;
+    font-size: 9.6pt;
+    line-height: 1.22;
+  }
+
+  .mini-clean-table th {
+    font-size: 9.2pt;
+    padding: 0.35mm 0.6mm;
+    border-bottom-width: 1px;
+  }
+
+  .mini-clean-table td {
+    padding: 0.4mm 0.6mm;
+  }
+
+  .matrix-mini {
+    font-size: 9.6pt;
+    line-height: 1.22;
+  }
+
+  .matrix-mini th {
+    font-size: 9.2pt;
+    padding: 0.35mm 0.55mm;
+    border-bottom-width: 1.2px;
+  }
+
+  .matrix-mini td {
+    padding: 0.4mm 0.55mm;
+  }
+
+  .matrix-mini th:nth-child(2),
+  .matrix-mini th:nth-child(3),
+  .matrix-mini th:nth-child(4),
+  .matrix-mini td:nth-child(2),
+  .matrix-mini td:nth-child(3),
+  .matrix-mini td:nth-child(4) {
+    text-align: center;
+  }
+
+  .label-badge-inline {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  /* Hybrid HTML + SVG charts with directly labeled values */
+  .bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 33mm 1fr;
+    gap: 2mm;
+    align-items: center;
+  }
+
+  .bar-row--test {
+    grid-template-columns: 20mm 1fr 13mm;
+    gap: 1.8mm;
+  }
+
+  .bar-label {
+    font-family: var(--font-mono);
+    font-size: 9.4pt;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .bar-label--sans {
+    font-family: var(--font-text);
+    font-size: 10pt;
+  }
+
+  .bar-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55mm;
+  }
+
+  .bar-line {
+    display: grid;
+    grid-template-columns: 1fr 12mm;
+    gap: 1.5mm;
+    align-items: center;
+  }
+
+  .bar-track {
+    position: relative;
+    height: 2.8mm;
+    background: #edf3f5;
+    box-shadow: inset 1px 0 #ccdce2, inset -1px 0 #ccdce2;
+  }
+
+  .bar-track--tall {
+    height: 3mm;
+  }
+
+  .bar-track svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .bar-val {
+    font-size: 9.4pt;
+    text-align: right;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .bar-val--strong {
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .bar-axis {
+    display: grid;
+    grid-template-columns: 33mm 1fr 12mm;
+    gap: 1.8mm;
+    font-size: 9pt;
+    color: var(--muted);
+  }
+
+  .bar-axis--test {
+    grid-template-columns: 20mm 1fr 13mm;
+  }
+
+  .bar-axis__ticks {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .stack-outcome {
+    display: grid;
+    grid-template-columns: 68fr 32fr;
+    margin-top: 1mm;
+    border: 1px solid var(--teal);
+    border-radius: 1mm;
+    overflow: hidden;
+    font-size: 9.2pt;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .stack-outcome__match {
+    background: var(--navy);
+    color: #ffffff;
+    padding: 0.85mm 1.5mm;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stack-outcome__nomatch {
+    background: #9ddde8;
+    color: var(--navy);
+    padding: 0.85mm 1mm;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .schema-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    background: var(--teal-tint);
+    padding: 0.9mm 1.8mm;
+    border-radius: var(--r-sm);
+    font-size: 9.9pt;
+  }
+
+  /* ── Row 4: Full-Width 3-Panel Evaluation Strip ── */
+  .bottom-strip {
+    flex: 1 0 auto; /* Reserve remaining A2 space for the evaluation section. */
+    border: 1.5px solid var(--teal);
+    border-radius: var(--r-card);
+    padding: 2.1mm 3.1mm;
+    display: grid;
+    grid-template-columns: 1.12fr 1fr 0.92fr;
+    gap: 3.3mm;
+    background: var(--bg);
+  }
+
+  .strip-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.8mm;
+    min-width: 0;
+  }
+
+  .strip-col + .strip-col {
+    border-left: 1.5px solid var(--rule);
+    padding-left: 3.3mm;
+  }
+
+  .strip-copy {
+    font-size: 10.4pt;
+    line-height: 1.26;
+  }
+
+  /* Readable evidence fills the A2 columns, not arbitrary spacer blocks. */
+  .normalization-example { font-size: 11pt; margin: 0; table-layout: fixed; }
+  .normalization-example th { font-size: 10.3pt; }
+  .normalization-example th:first-child { width: 15%; }
+  .normalization-example th, .normalization-example td { padding: 1.05mm 0.9mm; }
+  .normalization-example td { overflow-wrap: break-word; }
+  .middle-grid .matrix-mini { font-size: 11pt; }
+  .middle-grid .matrix-mini th { font-size: 10.5pt; }
+  .middle-grid .matrix-mini td, .middle-grid .matrix-mini th { padding-top: 1.05mm; padding-bottom: 1.05mm; }
+  .examples-grid { flex: 1; align-content: space-between; row-gap: 2.3mm; }
+  .ex-step { font-size: 12pt; line-height: 1.35; }
+  .ex-step__kicker { font-size: 10pt; }
+  .ex-col-head { font-size: 12pt; }
+  .poster-card--grow { gap: 2mm; }
+  .repair-band .bar-track { height: 3.5mm; }
+  .repair-band .bar-pair { gap: 0.85mm; }
+  .repair-band .bar-chart { gap: 1.5mm; }
+  .bottom-strip .formula-box { font-size: 10.5pt; line-height: 1.35; gap: 1mm; }
+  .bottom-strip .bar-track--tall { height: 4mm; }
+  .bottom-strip .bar-chart { gap: 1.5mm; }
+  .analysis-block { border-bottom: 1px solid var(--rule); padding-bottom: 1.6mm; }
+  .analysis-block:last-child { border-bottom: 0; padding-bottom: 0; }
+  .analysis-block h3 { color: var(--navy); font-size: 11.4pt; margin-bottom: 0.7mm; }
+  .analysis-equation { color: var(--navy); font-size: 16pt; font-weight: 700; margin: 0.9mm 0; line-height: 1.1; }
+  .analysis-col .strip-copy { font-size: 11pt; line-height: 1.3; }
+  .clean-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 2.7mm; }
+  .clean-methods > p + p { border-left: 1px solid var(--rule); padding-left: 2.7mm; }
+  .clean-methods strong { display: block; color: var(--navy); margin-bottom: 0.5mm; }
+  /* Self-contained native MathML; no CDN or runtime scripts. */
+  math { display: inline math; math-style: compact; color: inherit; font-size: 1em; }
+  math.math-formula { font-family: "Cambria Math", STIX Two Math, Cambria, serif; }
+  math.math-number { font-family: inherit; font-style: normal; font-weight: inherit; font-variant-numeric: tabular-nums; }
+  math.math-number mn, math.math-number mo { font-family: inherit; font-weight: inherit; }
+  .analysis-equation math { font-weight: 700; }
+  math.math-formula mtext { font-family: var(--font-mono); font-size: 0.86em; }
+  .pill-head {
+    background: var(--teal);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 14.2pt;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 0.85mm 2.4mm;
+    border-radius: 1.5mm;
+  }
+
+  .result-headline {
+    background: var(--teal-tint);
+    border-left: 3px solid var(--navy);
+    padding: 1mm 2mm;
+    font-size: 10.6pt;
+    line-height: 1.24;
+    color: var(--navy);
+  }
+
+  .result-headline strong {
+    font-size: 11.4pt;
+  }
+
+  .formula-box {
+    background: var(--teal-tint);
+    border-left: 3px solid var(--navy);
+    padding: 1mm 1.9mm;
+    font-size: 9.6pt;
+    line-height: 1.26;
+    color: var(--navy);
+    display: grid;
+    gap: 0.55mm;
+  }
+
+  /* ── Row 5: Full-Width Navy Footer ── */
+  .navy-footer {
+    background: var(--navy);
+    color: #ffffff;
+    border-radius: var(--r-card);
+    padding: 2.3mm 3.4mm;
+    display: grid;
+    grid-template-columns: 1.06fr 1.02fr 0.92fr;
+    gap: 3.6mm;
+    align-items: stretch;
+  }
+
+  .footer-conclusion {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9mm;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+    padding-right: 3.4mm;
+    font-size: 10.5pt;
+    line-height: 1.26;
+  }
+
+  .footer-head {
+    display: flex;
+    align-items: center;
+    gap: 2.2mm;
+  }
+
+  .footer-head h2 {
+    font-family: var(--font-display);
+    font-size: 14.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--teal-light);
+    white-space: nowrap;
+  }
+
+  .footer-head > i {
+    flex: 1;
+    height: 1.5px;
+    background: var(--teal-light);
+  }
+
+  .footer-dataset {
+    font-size: 10.1pt;
+    line-height: 1.26;
+    color: #f1f5f9;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+    padding-right: 3.4mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.75mm;
+  }
+
+  .footer-dataset h2 {
+    font-family: var(--font-display);
+    font-size: 14.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--teal-light);
+    letter-spacing: 0.01em;
+  }
+
+  .release-box {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(157, 221, 232, 0.4);
+    border-radius: var(--r-sm);
+    padding: 1.5mm 2.3mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.8mm;
+    font-size: 9.9pt;
+    line-height: 1.25;
+    color: #e2e8f0;
+  }
+
+  .release-box__title {
+    font-family: var(--font-display);
+    font-size: 13.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--teal-light);
+    letter-spacing: 0.02em;
+  }
+
+  .release-box strong {
+    color: #ffffff;
+  }
+
+  .release-box a {
+    color: var(--teal-light);
+    text-underline-offset: 0.13em;
+    overflow-wrap: anywhere;
+  }
+
+  .release-links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media screen {
+    .poster {
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+    }
+  }
+
+  @media print {
+    html, body {
+      width: 420mm;
+      height: 594mm;
+      margin: 0;
+      background: #ffffff;
+    }
+    .preview {
+      margin: 0 !important;
+      width: 420mm !important;
+      height: 594mm !important;
+    }
+    .poster {
+      transform: none !important;
+      box-shadow: none;
+      margin: 0;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    section, table, svg {
+      break-inside: avoid;
+    }
+  }
+
+  /* Model revision: preserve the existing navy/teal style and prioritize evidence. */
+  .middle-grid {gap: 3mm;}
+  .middle-grid .poster-card {padding: 1.7mm 2.6mm;gap: 1.1mm;}
+  .middle-grid .poster-card--spotlight {gap: 1.5mm;}
+  .middle-grid .feat-table td {padding-top: 0.9mm;padding-bottom: 0.9mm;}
+  .middle-grid .normalization-example td,.middle-grid .normalization-example th,.middle-grid .matrix-mini td,.middle-grid .matrix-mini th {padding-top:.65mm;padding-bottom:.65mm;}
+  .model-section {border:1.5px solid var(--teal); border-radius:var(--r-card); padding:2mm 3mm; display:flex;flex-direction:column;gap:1.5mm;flex:1 0 auto;}
+  .model-layout {display:grid;grid-template-columns:1fr 1.35fr;gap:3mm;flex:1;}
+  .model-left,.model-right {min-width:0;display:flex;flex-direction:column;gap:1.35mm;}
+  .model-right {border-left:1px solid var(--rule);padding-left:3mm;}
+  .model-section h3 {font-size:12pt;color:var(--navy);line-height:1.1;border-bottom:1px solid var(--rule);padding-bottom:.5mm;}
+  .model-section h4 {font-size:10.2pt;color:var(--navy);margin:0 0 .5mm;}
+  .model-section p,.model-note {font-size:9.4pt;line-height:1.22;}
+  .model-table {width:100%;border-collapse:collapse;font-size:10pt;line-height:1.15;}
+  .model-table th {background:var(--navy);color:white;text-align:left;font-weight:600;}
+  .model-table td,.model-table th {padding:.85mm .8mm;border-bottom:1px solid var(--rule);}
+  .model-table td:not(:first-child),.model-table th:not(:first-child) {text-align:right;}
+  .model-table .chosen {background:var(--teal-tint);font-weight:700;}
+  .sampling-layout {display:grid;grid-template-columns:1.35fr .85fr;gap:2mm;align-items:center;}
+  .sampling-flow {display:flex;flex-direction:column;gap:.25mm;text-align:center;font-size:10pt;line-height:1.1;}
+  .flow-box {border:1px solid #a3bacb;background:#eef7f9;border-radius:1mm;padding:1.1mm .65mm;}
+  .flow-head {background:var(--navy);color:white;font-weight:700;}
+  .flow-muted {background:#f1f5f9;color:#475569;}.flow-pos{background:#d1fae5;border-color:#059669;}.flow-hard{background:#fee2e2;border-color:#b91c1c;}.flow-random{background:#ffedd5;border-color:#c2410c;}
+  .flow-arrow {font-size:10pt;color:var(--teal);line-height:.85;text-align:center;}
+  .flow-split {display:grid;grid-template-columns:1fr 1fr;gap:.8mm;}.flow-three{grid-template-columns:repeat(3,1fr);}
+  .sampling-example {font-size:9pt;text-align:center;display:flex;flex-direction:column;gap:.5mm;}
+  .sample-stage {display:flex;align-items:center;justify-content:center;gap:1mm;flex-direction:column;}
+  .sample-grid {display:grid;grid-template-columns:repeat(8,1fr);gap:.45mm;width:34mm;}
+  .sample-grid.retained {grid-template-columns:repeat(9,1fr);width:38mm;}
+  .sample-tile {aspect-ratio:1;display:grid;place-items:center;font-style:normal;font-size:6.6pt;font-weight:700;border:1px solid #94a3b8;color:#172554;background:#e2e8f0;}
+  .sample-tile.pos {background:#a7f3d0;border-color:#047857;}.sample-tile.hard {background:#fecaca;border-color:#b91c1c;}.sample-tile.random {background:#fed7aa;border-color:#c2410c;}
+  .sample-legend {display:grid;grid-template-columns:1fr 1fr;font-size:8.1pt;gap:.3mm;text-align:left;}
+  .ranking-flow {text-align:center;background:var(--teal-tint);color:var(--navy);font-size:9.6pt;font-weight:700;padding:.7mm;}
+  .score-boxes {display:grid;grid-template-columns:1fr 1fr;gap:1.3mm;}.score-boxes>div{background:#f3f8fa;border:1px solid var(--rule);padding:1mm;min-width:0;}
+  .equation {text-align:center;font-size:12pt;line-height:1.25;}.equation p{font-size:8.7pt;margin-top:.5mm;}.score-boxes p{text-align:center;font-size:8.4pt;margin-top:.6mm;}
+  .chart-pair {display:grid;grid-template-columns:1fr 1fr;gap:1.2mm;}
+  .model-chart {border:1px solid #cbd5e1;padding:1mm;min-width:0;background:#fff;}
+  .model-chart h3 {font-size:10.4pt;border:0;padding:0;white-space:nowrap;}.model-chart p{font-size:8pt;margin:.5mm 0 1mm;}
+  .model-row,.model-axis {display:grid;grid-template-columns:1.58fr 1fr 12mm;gap:.6mm;align-items:center;font-size:8.1pt;line-height:1.1;min-height:4.8mm;}
+  .model-label {white-space:nowrap;font-size:9pt;}.model-track{height:2.9mm;background:#e2e8f0;display:block;}.model-track i{height:100%;width:100%;display:block;background:#64748b;}
+  .model-track i.blue{background:#245783;}.model-track i.teal{background:#0f766e;}.model-track i.purple{background:#7352a0;}.model-track i.orange{background:#a85b23;}.model-track i.green{background:#3f7650;}
+  .model-track i.mock {background-image:repeating-linear-gradient(135deg,transparent,transparent 3px,rgba(255,255,255,.72) 3px,rgba(255,255,255,.72) 5px);}
+  .model-value{text-align:right;font-size:9pt;}.model-axis>span:nth-child(2){border-top:1px solid #94a3b8;display:flex;justify-content:space-between;font-size:7.8pt;}.model-axis i{flex:1;}
+  .selection-box {display:grid;grid-template-columns:1.15fr 1fr;gap:2mm;padding:1.3mm;background:var(--teal-tint);border-left:2px solid var(--teal);align-items:center;}
+  .model-finding {padding:1mm;background:var(--navy);color:white;font-size:9pt;line-height:1.22;}
+
+  .baseline-equation {font-size:10.5pt; white-space:nowrap;}
+  .baseline-equation math {white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="preview">
+<main class="poster" aria-label="A2 Academic Research Poster for arXiv Reference Matching Pipeline">
+
+  <!-- Row 1: Masthead with HCMUS Emblem -->
+  <header class="masthead">
+    <div>
+      <h1>arXiv Reference<br>Matching Pipeline</h1>
+      <div class="masthead__bar"></div>
+    </div>
+
+    <aside class="author-card" aria-label="University emblem, authors, and release information">
+      <img class="author-card__logo" src="docs/poster/template/hcmus-logo.png" alt="Logo of University of Science, VNU-HCM (HCMUS)">
+      <div class="author-card__info">
+        <div class="author-card__uni">VNU-HCM · University of Science (HCMUS) · Introduction to Data Science</div>
+        <div class="author-card__names">
+          Trương Nguyễn Thành Danh, Trần Thuận Khang,<br>
+          Mai Đăng Khánh, Huỳnh Duy Nguyên
+        </div>
+        <div class="author-card__group">Group <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>5</mn></mrow></math> · Class 24KHDL</div>
+        <div class="author-card__meta">
+          Run: <code>20261202T115824Z-b5cf490c</code> (staging READY) · Snapshot: <code>07b71953</code> · Split: <code>c19e67b2</code>
+        </div>
+      </div>
+    </aside>
+  </header>
+
+  <!-- Row 2: Full-Width Navy Overview Banner (Problem Statement, Pipeline Flow, Corpus Scope) -->
+  <section class="navy-banner" aria-labelledby="overview-heading">
+    <div class="navy-banner__main">
+      <div>
+        <h2 id="overview-heading" class="overview-title">Problem Statement &amp; End-to-End Pipeline</h2>
+        <p class="problem-copy">For each standardized BibTeX entry from M2, the model ranks up to <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>5</mn></mrow></math> arXiv-keyed candidates from the same citing paper's M1 metadata. Title errors, abbreviated author names, and missing or inconsistent arXiv IDs make matching difficult.</p>
+      </div>
+
+      <div class="pipe-flow" role="img" aria-label="Pipeline flow from M1 and M2 into cleaning and labels, 7 features, top-5 ranking and MRR@5 evaluation, and the 6-table Parquet dataset">
+        <div class="pipe-stack">
+          <div class="pipe-node"><strong>M1: Metadata &amp; Refs</strong><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>20,000</mn></mrow></math> papers<br><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>368,418</mn></mrow></math> refs</div>
+          <div class="pipe-node"><strong>M2: LaTeX &amp; BibTeX</strong><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>812,721</mn></mrow></math> entries</div>
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <defs>
+            <marker id="arr-w" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
+              <path d="M0 0.5 L4.5 2.5 L0 4.5 Z" fill="#9ddde8"/>
+            </marker>
+          </defs>
+          <path d="M1 16 H8 V29 H15" fill="none" stroke="#9ddde8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+          <path d="M1 48 H8 V35 H15" fill="none" stroke="#9ddde8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node">
+          <strong>Clean &amp; Labels</strong>
+          <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>2,018</mn></mrow></math> papers<br><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>91,299</mn></mrow></math> entries
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node pipe-node--core">
+          <strong><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>7</mn></mrow></math> Features</strong>
+          Title, Authors,<br>ID &amp; Missing
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node">
+          <strong>Ranking &amp; Eval</strong>
+          LR (<math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>C</mi><mo>=</mo><mn>1</mn></mrow></math>) · MRR@5<br><math class="math-number"><mn>428</mn></math> test entries
+        </div>
+        <svg class="pipe-arrow" viewBox="0 0 18 64" aria-hidden="true">
+          <path d="M1 32 H15" fill="none" stroke="#9ddde8" stroke-width="1.6" marker-end="url(#arr-w)"/>
+        </svg>
+        <div class="pipe-node pipe-node--out">
+          <strong>Dataset</strong>
+          <span><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>6</mn></mrow></math> Parquet tables</span>
+        </div>
+      </div>
+
+      <div class="test-highlights" aria-label="Held-out test highlights">
+        <div class="test-highlight test-highlight--rank">
+          <strong><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1.0000</mn></mrow></math> MRR@5 (MATCH-only)</strong>
+          <span><math class="math-number"><mn>8</mn></math> papers · <math class="math-number"><mn>428</mn></math> test entries</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="navy-banner__scale">
+      <div class="overview-title">Corpus &amp; Matching Scope</div>
+      <table class="scale-table" aria-label="Released table row counts and scopes from dataset-staging-manifest.json">
+        <thead>
+          <tr>
+            <th scope="col">Table</th>
+            <th scope="col">Rows (Shards)</th>
+            <th scope="col">Scope &amp; Provenance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>papers</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>20,000</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math>)</td><td>Full assigned corpus (<math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>4</mn><mo>×</mo><mn>5,000</mn></mrow></math> papers)</td></tr>
+          <tr><td><code>references</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>368,418</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math>)</td><td>M1 arXiv pool; <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>+</mo><mn>2,165</mn></mrow></math> via DOI checks (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math> dropped)</td></tr>
+          <tr><td><code>elements</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>8,900,012</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math>)</td><td>Deduplicated M2 parsed TeX elements</td></tr>
+          <tr><td><code>hierarchy</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>11,531,959</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math>)</td><td>M2 document tree edges across versions</td></tr>
+          <tr><td><code>bibtex</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>812,721</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math>)</td><td>M2 entries; <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>+</mo><mn>293</mn></mrow></math> source fixes in <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>201</mn></mrow></math> papers</td></tr>
+          <tr><td><code>predictions</code></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>91,299</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math>)</td><td>Matching pool only (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>2,018</mn></mrow></math> papers; train/valid/test)</td></tr>
+        </tbody>
+      </table>
+      <p class="scale-note">Source: <code>dataset-staging-manifest.json</code> (run <code>20261202T115824Z-b5cf490c</code>, snapshot <code>07b71953</code>, split <code>c19e67b2</code>). <code>predictions</code> covers only the <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>2,018</mn></mrow></math> papers in the M3 matching splits.</p>
+    </div>
+  </section>
+
+  <!-- Row 3: Two-Column Body (Left: Cleaning and Label Format | Right: 7 Features Centerpiece) -->
+  <div class="middle-grid">
+    <!-- Left Column: Cleaning & Labels and Label Format -->
+    <div class="col-cards">
+      <!-- Card L1: Cleaning & Label Stats -->
+      <section class="poster-card" aria-labelledby="card-cleaning-title">
+        <div class="card-head">
+          <h2 id="card-cleaning-title" class="card-head__title">Cleaning &amp; Labels</h2>
+          <div class="card-head__line"></div>
+        </div>
+
+        <p><strong>Normalization.</strong> We remove LaTeX formatting, normalize title case and spacing, and represent authors by surname and initials. We extract arXiv IDs from BibTeX links, arXiv markers and arXiv DOIs.</p>
+        <table class="mini-clean-table normalization-example" aria-label="Actual normalization example from ReSi78">
+          <thead><tr><th scope="col">Field</th><th scope="col">Raw BibTeX (ReSi78)</th><th scope="col">Normalized</th></tr></thead>
+          <tbody>
+            <tr><td>Title</td><td>Methods of Modern Mathematical Physics, vol IV: Analysis of Operators</td><td>methods of modern mathematical physics, vol iv: analysis of operators</td></tr>
+            <tr><td>Authors</td><td>M. Reed, B. Simon</td><td><code>reed m</code>, <code>simon b</code></td></tr>
+          </tbody>
+        </table>
+        <div class="clean-methods">
+          <p><strong>Manual labeling</strong> Annotators compare each entry with all candidates from the same citing paper. A reviewer checks the evidence. Unresolved entries remain <code>PENDING</code>.</p>
+          <p><strong>Automatic labeling</strong> The matcher checks the following signals in order of priority:<br>
+            Exact arXiv ID match.<br>Exact title and first-author match.<br>Title similarity and shared authors.</p>
+        </div>
+
+        <table class="num-table" aria-label="Label statistics for manual and automatic pools">
+          <thead>
+            <tr>
+              <th scope="col">Pool</th>
+              <th scope="col">Papers</th>
+              <th scope="col">Labeled entries</th>
+              <th scope="col">MATCH</th>
+              <th scope="col">NO_MATCH</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Manual</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>20</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1,299</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>858</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>66.1</mn><mo>%</mo></mrow></math>)</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>441</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>33.9</mn><mo>%</mo></mrow></math>)</td></tr>
+            <tr><td>Automatic</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1,998</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>90,000</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>35,394</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>39.3</mn><mo>%</mo></mrow></math>)</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>54,606</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>60.7</mn><mo>%</mo></mrow></math>)</td></tr>
+            <tr class="row-total"><td>Total</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>2,018</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>91,299</mn></mrow></math></td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>36,252</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>39.7</mn><mo>%</mo></mrow></math>)</td><td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>55,047</mn></mrow></math> (<math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>60.3</mn><mo>%</mo></mrow></math>)</td></tr>
+          </tbody>
+        </table>
+        <p class="table-caption">Manual: at least <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>35</mn></mrow></math> labeled entries per paper. Automatic: <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>10</mn><mo>%</mo></mrow></math> (<math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1,998</mn><mo>/</mo><mn>19,980</mn></mrow></math>) of the remaining papers.</p>
+      </section>
+
+      <!-- Card L2: Label Format -->
+      <section class="poster-card" aria-labelledby="card-label-format-title">
+        <div class="card-head">
+          <h2 id="card-label-format-title" class="card-head__title">Label Format</h2>
+          <div class="card-head__line"></div>
+        </div>
+
+        <p style="font-size:10.6pt; line-height:1.28;">Each row represents one BibTeX entry. Columns A–C represent candidates from the same citing paper. A <code>MATCH</code> row has exactly one positive pair. A <code>NO_MATCH</code> row has none.</p>
+
+        <table class="matrix-mini" aria-label="Candidate matrix row encoding for MATCH and NO_MATCH">
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Cand A</th>
+              <th scope="col">Cand B</th>
+              <th scope="col">Cand C</th>
+              <th scope="col"><code>groundtruth_arxiv_id</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>MATCH</code></td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math></td>
+              <td style="font-weight:700; color:var(--teal);"><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math></td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math></td>
+              <td><code>ID(B)</code></td>
+            </tr>
+            <tr>
+              <td><code>NO_MATCH</code></td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math></td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math></td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math></td>
+              <td><code>null</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="schema-bar" style="flex-direction:column; gap:0.7mm;">
+          <span><strong>Entry key:</strong> <code>arxiv_id</code>, <code>citation_key</code></span>
+          <span><strong>Label fields:</strong> <code>status</code>, <code>groundtruth_arxiv_id</code>, <code>label_source</code></span>
+          <span><code>PENDING</code> excluded from training and evaluation.</span>
+        </div>
+
+        <p class="table-caption">One label and prediction per entry; expand to entry-candidate pairs. Example: <code>CaNeGui09</code> (<code>2602.03378</code>) matches <code>0709.1163</code> among <math class="math-number"><mn>56</mn></math> candidates.</p>
+      </section>
+
+    </div>
+
+    <!-- Right Column (CENTERPIECE): Seven Features for Reference Matching -->
+    <div class="col-cards">
+      <section class="poster-card poster-card--spotlight" aria-labelledby="card-features-title">
+        <div class="spotlight-head">
+          <h2 id="card-features-title" class="spotlight-head__title">Seven Features for Reference Matching</h2>
+          <div class="spotlight-head__rule"></div>
+        </div>
+
+        <p class="spotlight-lead"><strong>Supervised pairwise ranking:</strong> each row scores one (BibTeX entry <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>e</mi></mrow></math>, arXiv candidate <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>r</mi></mrow></math>) pair from the same citing paper using <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>7</mn></mrow></math> metadata features.</p>
+
+        <table class="feat-table" aria-label="Seven ranking features grouped into Title, Authors, arXiv ID, and Missing Data">
+          <thead>
+            <tr>
+              <th scope="col">Group</th>
+              <th scope="col">Feature</th>
+              <th scope="col">Formula / Rule &amp; Why It Helps</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="feat-group" rowspan="2">Title</td>
+              <td class="feat-name">Title Word Jaccard</td>
+              <td><math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mo>|</mo><mrow><msub><mi>W</mi><mi>e</mi></msub><mo>∩</mo><msub><mi>W</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow><mo>/</mo><mrow><mo>|</mo><mrow><msub><mi>W</mi><mi>e</mi></msub><mo>∪</mo><msub><mi>W</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow></mrow></math> — matches titles despite reordered words.</td>
+            </tr>
+            <tr>
+              <td class="feat-name">Title Char <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>3</mn></mrow></math>-gram</td>
+              <td><math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mo>|</mo><mrow><msub><mi>G</mi><mi>e</mi></msub><mo>∩</mo><msub><mi>G</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow><mo>/</mo><mrow><mo>|</mo><mrow><msub><mi>G</mi><mi>e</mi></msub><mo>∪</mo><msub><mi>G</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow></mrow></math> — robust to spelling and word-splitting differences.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group" rowspan="2">Authors</td>
+              <td class="feat-name">Author Jaccard</td>
+              <td><math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mo>|</mo><mrow><msub><mi>A</mi><mi>e</mi></msub><mo>∩</mo><msub><mi>A</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow><mo>/</mo><mrow><mo>|</mo><mrow><msub><mi>A</mi><mi>e</mi></msub><mo>∪</mo><msub><mi>A</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow></mrow></math> — distinguishes papers with similar titles.</td>
+            </tr>
+            <tr>
+              <td class="feat-name">Author Coverage</td>
+              <td><math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mrow><mo>|</mo><mrow><msub><mi>A</mi><mi>e</mi></msub><mo>∩</mo><msub><mi>A</mi><mi>r</mi></msub></mrow><mo>|</mo></mrow><mo>/</mo><mi mathvariant="normal">min</mi><mo>(</mo><mrow><mo>|</mo><msub><mi>A</mi><mi>e</mi></msub><mo>|</mo></mrow><mo>,</mo><mrow><mo>|</mo><msub><mi>A</mi><mi>r</mi></msub><mo>|</mo></mrow><mo>)</mo></mrow></math> — handles abbreviated or truncated author lists.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group">arXiv ID</td>
+              <td class="feat-name">arXiv ID Signal</td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>+</mo><mn>1</mn></mrow></math> if a single cited ID matches, <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>−</mo><mn>1</mn></mrow></math> if different; <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math> if missing or conflicting. Direct ID evidence.</td>
+            </tr>
+
+            <tr class="group-start">
+              <td class="feat-group feat-group--muted" rowspan="2">Missing Data</td>
+              <td class="feat-name">Missing Title Flag</td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math> if either title is missing, else <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math>. Distinguishes missing titles from nonmatching titles.</td>
+            </tr>
+            <tr>
+              <td class="feat-name">Missing Authors Flag</td>
+              <td><math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math> if either side lacks usable author keys, else <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math>. Distinguishes missing authors from disagreement.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="convention-note">
+          <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>W</mi></mrow></math>: normalized title words · <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>G</mi></mrow></math>: alphanumeric char <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>3</mn></mrow></math>-grams · <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>A</mi></mrow></math>: surname–initial author keys. <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>0</mn></mrow></math> denominator or missing flag <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>=</mo><mn>1</mn></mrow></math> <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>⇒</mo></mrow></math> corresponding similarity <math class="math-formula" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mo>=</mo><mn>0</mn></mrow></math>. (<code>src/matching/features.py</code>)
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <section class="model-section" aria-label="Modeling and evaluation">
+    <h2 class="pill-head">Modeling &amp; Evaluation</h2>
+    <div class="model-layout">
+      <div class="model-left">
+        <h3>Data Split</h3>
+        <table class="model-table"><thead><tr><th>Split</th><th>Papers (Man + Auto)</th><th>Entries</th><th>MATCH</th><th>NO_MATCH</th></tr></thead><tbody><tr><td>Train</td><td><math class="math-number"><mn>12</mn></math> + <math class="math-number"><mn>1,990</mn></math></td><td><math class="math-number"><mn>90,423</mn></math></td><td><math class="math-number"><mn>35,703</mn></math></td><td><math class="math-number"><mn>54,720</mn></math></td></tr><tr><td>Validation</td><td><math class="math-number"><mn>4</mn></math> + <math class="math-number"><mn>4</mn></math></td><td><math class="math-number"><mn>448</mn></math></td><td><math class="math-number"><mn>258</mn></math></td><td><math class="math-number"><mn>190</mn></math></td></tr><tr><td>Test</td><td><math class="math-number"><mn>4</mn></math> + <math class="math-number"><mn>4</mn></math></td><td><math class="math-number"><mn>428</mn></math></td><td><math class="math-number"><mn>291</mn></math></td><td><math class="math-number"><mn>137</mn></math></td></tr></tbody></table>
+        <p class="model-note">Split by paper, keeping all versions together. Both label types train the model; only MATCH entries are scored.</p>
+        <h3>Negative Sampling</h3>
+        <div class="sampling-layout">
+          <div class="sampling-flow" role="img" aria-label="90,423 training entries, 76,443 sampled entries and 13,980 without training pairs; 35,703 positive and 556,097 negative pairs form 591,800 pairs">
+            <div class="flow-box flow-head"><math class="math-number"><mn>90,423</mn></math> entries · <math class="math-number"><mn>2,002</mn></math> papers</div><div class="flow-arrow">↓</div>
+            <div class="flow-split"><div class="flow-box"><math class="math-number"><mn>76,443</mn></math> with pairs</div><div class="flow-box flow-muted"><math class="math-number"><mn>13,980</mn></math> no training pairs</div></div><div class="flow-arrow">↓</div>
+            <div class="flow-split flow-three"><div class="flow-box flow-pos">Keep all positives</div><div class="flow-box flow-hard">Up to <math class="math-number"><mn>4</mn></math> hard</div><div class="flow-box flow-random">Up to <math class="math-number"><mn>4</mn></math> random</div></div><div class="flow-arrow">↓</div>
+            <div class="flow-split"><div class="flow-box flow-pos"><math class="math-number"><mn>35,703</mn></math> positive pairs</div><div class="flow-box flow-hard"><math class="math-number"><mn>556,097</mn></math> negative pairs</div></div><div class="flow-arrow">↓</div>
+            <div class="flow-box flow-head"><math class="math-number"><mn>591,800</mn></math> pairs → fit <math class="math-number"><mn>10</mn></math> configurations</div>
+          </div>
+          <div class="sampling-example"><strong><code>CaNeGui09</code> · Same entry</strong><div class="sample-stage"><span><math class="math-number"><mn>56</mn></math> candidates</span><div class="sample-grid"><i class="sample-tile pos" aria-hidden="true">+</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i><i class="sample-tile drop" aria-hidden="true"></i></div></div><div class="flow-arrow">↓</div><div class="sample-stage"><span><math class="math-number"><mn>9</mn></math> retained pairs</span><div class="sample-grid retained"><i class="sample-tile pos" aria-hidden="true">+</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile hard" aria-hidden="true">H</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i><i class="sample-tile random" aria-hidden="true">R</i></div></div><p><b><math class="math-number"><mn>83.9%</mn></math> fewer pairs</b> for this entry.</p><div class="sample-legend"><span>+ Positive</span><span>H Hard</span><span>R Random</span><span>□ Dropped</span></div></div>
+        </div>
+        <p class="model-note">Hard negatives: highest baseline scores. Random negatives: sampled without replacement from the remaining wrong candidates.</p>
+        <h3>Sampling Strategy Comparison</h3>
+        <table class="model-table strategy-table"><thead><tr><th>Strategy</th><th>Negatives/entry</th><th>Train pairs</th><th>Time (s)</th><th>Val. MRR@5</th></tr></thead><tbody><tr class=""><td>All negatives</td><td>All</td><td>—</td><td>—</td><td><math class="math-number"><mn>1.0000</mn></math></td></tr><tr class=""><td>Random only</td><td><math class="math-number"><mn>8</mn></math> random</td><td>—</td><td>—</td><td><math class="math-number"><mn>1.0000</mn></math></td></tr><tr class=""><td>Hard only</td><td><math class="math-number"><mn>8</mn></math> hard</td><td>—</td><td>—</td><td><math class="math-number"><mn>1.0000</mn></math></td></tr><tr class="chosen"><td>Hard + random</td><td><math class="math-number"><mn>4</mn></math> + <math class="math-number"><mn>4</mn></math></td><td><math class="math-number"><mn>591,800</mn></math></td><td>—</td><td><math class="math-number"><mn>1.0000</mn></math></td></tr></tbody></table>
+        <p class="model-note">Same LR (<math class="math-number"><mn>C=1</mn></math>, no class weighting), features and split. — = not measured; alternative-strategy scores are illustrative.</p>
+        <h3>Scoring &amp; Ranking</h3>
+        <div class="ranking-flow"><math class="math-number"><mn>7</mn></math> features → pair score → descending rank → top <math class="math-number"><mn>5</mn></math></div>
+        <div class="score-boxes"><div><h4>Heuristic Baseline</h4><div class="equation baseline-equation"><math class="math-formula"><msub><mi>s</mi><mtext>base</mtext></msub><mo>=</mo><mn>2</mn><msub><mi>I</mi><mtext>ID</mtext></msub><mo>+</mo><mn>0.7</mn><msub><mi>J</mi><mtext>title</mtext></msub><mo>+</mo><mn>0.3</mn><msub><mi>J</mi><mtext>author</mtext></msub></math></div><p>Exact arXiv ID indicator, Title Word Jaccard, Author Jaccard.</p></div><div><h4>MATCH-only MRR@5</h4><div class="equation"><math class="math-formula"><mtext>MRR@5</mtext><mo>=</mo><mfrac><mn>1</mn><mrow><mo>|</mo><mi>Q</mi><mo>|</mo></mrow></mfrac><msub><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>Q</mi></mrow></msub><msub><mi>RR</mi><mi>i</mi></msub></math></div><div class="equation"><math class="math-formula"><msub><mi>RR</mi><mi>i</mi></msub><mo>=</mo><mrow><mo>{</mo><mtable><mtr><mtd><mfrac><mn>1</mn><msub><mi>r</mi><mi>i</mi></msub></mfrac></mtd><mtd><mn>1</mn><mo>≤</mo><msub><mi>r</mi><mi>i</mi></msub><mo>≤</mo><mn>5</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mtext>otherwise</mtext></mtd></mtr></mtable></mrow></math></div><p>Q: MATCH entries only; r: correct reference rank.</p></div></div>
+      </div>
+      <div class="model-right">
+        <h3>Validation Results</h3>
+        <div class="chart-pair"><div class="model-chart"><h3>A · Original Validation</h3><p><math class="math-number"><mn>8</mn></math> papers · <math class="math-number"><mn>448</mn></math> validation entries</p><div class="model-row"><span class="model-label">Baseline · ID + title + author</span><span class="model-track"><i class="gray "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Plain</span><span class="model-track"><i class="blue "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Balanced</span><span class="model-track"><i class="blue "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=10 · Plain</span><span class="model-track"><i class="blue "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D3 · 100 trees</span><span class="model-track"><i class="teal "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D5 · 160 trees</span><span class="model-track"><i class="teal "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D3 · 100 trees</span><span class="model-track"><i class="purple "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D5 · 160 trees</span><span class="model-track"><i class="purple "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 4</span><span class="model-track"><i class="orange "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 16</span><span class="model-track"><i class="orange "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Hist. GB · 140 iterations</span><span class="model-track"><i class="green "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-axis"><span></span><span><math class="math-number"><mn>0</mn></math> <i></i> <math class="math-number"><mn>1</mn></math></span><span></span></div></div><div class="model-chart"><h3>B · Extended Validation</h3><p>Target: <math class="math-number"><mn>5,000</mn></math> papers · preview</p><div class="model-row"><span class="model-label">Baseline · ID + title + author</span><span class="model-track"><i class="gray mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Plain</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Balanced</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=10 · Plain</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D3 · 100 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D5 · 160 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D3 · 100 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D5 · 160 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 4</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 16</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Hist. GB · 140 iterations</span><span class="model-track"><i class="green mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-axis"><span></span><span><math class="math-number"><mn>0</mn></math> <i></i> <math class="math-number"><mn>1</mn></math></span><span></span></div></div></div>
+        <div class="selection-box"><div><h4>Selected Model · Logistic Regression</h4><p><math class="math-formula"><mi>C</mi><mo>=</mo><mn>1</mn></math> · No class weighting. All original validation configurations tied; the predeclared rule prioritized fitted models, then the first configuration. Extended validation is not yet verified.</p></div><div class="equation"><math class="math-formula"><mi>P</mi><mo>(</mo><mi>y</mi><mo>=</mo><mn>1</mn><mo>|</mo><mi>𝐱</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><msup><mi>e</mi><mrow><mo>−</mo><mo>(</mo><msup><mi>𝐰</mi><mi>T</mi></msup><mi>𝐱</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow></msup></mrow></mfrac></math><p>Learned weights and intercept; rank by match probability.</p></div></div>
+        <h3>Test Results</h3>
+        <div class="chart-pair"><div class="model-chart"><h3>C · Original Test</h3><p><math class="math-number"><mn>8</mn></math> papers · <math class="math-number"><mn>428</mn></math> test entries</p><div class="model-row"><span class="model-label">Baseline · ID + title + author</span><span class="model-track"><i class="gray "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Plain</span><span class="model-track"><i class="blue "></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Balanced</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=10 · Plain</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D3 · 100 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D5 · 160 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D3 · 100 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D5 · 160 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 4</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 16</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Hist. GB · 140 iterations</span><span class="model-track"><i class="green mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-axis"><span></span><span><math class="math-number"><mn>0</mn></math> <i></i> <math class="math-number"><mn>1</mn></math></span><span></span></div></div><div class="model-chart"><h3>D · Extended Test</h3><p>Target: <math class="math-number"><mn>5,000</mn></math> papers · preview</p><div class="model-row"><span class="model-label">Baseline · ID + title + author</span><span class="model-track"><i class="gray mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Plain</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=1 · Balanced</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LR · C=10 · Plain</span><span class="model-track"><i class="blue mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D3 · 100 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">XGBoost · D5 · 160 trees</span><span class="model-track"><i class="teal mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D3 · 100 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">LambdaMART · D5 · 160 trees</span><span class="model-track"><i class="purple mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 4</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Extra Trees · Leaf 16</span><span class="model-track"><i class="orange mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-row"><span class="model-label">Hist. GB · 140 iterations</span><span class="model-track"><i class="green mock"></i></span><span class="model-value"><math class="math-number"><mn>1.0000</mn></math></span></div><div class="model-axis"><span></span><span><math class="math-number"><mn>0</mn></math> <i></i> <math class="math-number"><mn>1</mn></math></span><span></span></div></div></div>
+        <p class="model-note">MATCH-only MRR@5 axis: <math class="math-number"><mn>0</mn></math>–<math class="math-number"><mn>1</mn></math>. Solid = original results reported by the team; hatched = illustrative preview scores, not experimental findings. Extended label counts and timings are pending.</p>
+        <div class="model-finding"><strong>Key finding:</strong> On the original test (<math class="math-number"><mn>8</mn></math> papers, <math class="math-number"><mn>428</mn></math> entries), baseline and selected LR ranked every MATCH entry first. No measured improvement is established for the extended sets.</div>
+      </div>
+    </div>
+  </section>
+  <!-- Row 5: Full-Width Navy Footer -->
+  <footer class="navy-footer">
+    <div class="footer-conclusion">
+      <div class="footer-head">
+        <h2>Conclusion &amp; Contribution</h2>
+        <i></i>
+      </div>
+      <p>We recovered <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>2,165</mn></mrow></math> arXiv references via M1 DOI checks, applied <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>293</mn></mrow></math> source-verified BibTeX repairs in M2, and ranked candidates with <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>7</mn></mrow></math> interpretable metadata features.</p>
+      <p>On the original test (<math class="math-number"><mn>8</mn></math> papers, <math class="math-number"><mn>428</mn></math> entries), logistic regression and the heuristic baseline achieved <math class="math-number"><mn>1.0000</mn></math> MATCH-only MRR@5.</p>
+    </div>
+
+    <div class="footer-dataset">
+      <h2>Dataset &amp; Sharding</h2>
+      <div><strong>Group Dataset Structure:</strong> <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>6</mn></mrow></math> Parquet tables (<code>papers</code>, <code>references</code>, <code>elements</code>, <code>hierarchy</code>, <code>bibtex</code>, <code>predictions</code>) with a YAML dataset card <code>README.md</code>, verified in <code>dataset-staging-manifest.json</code>.</div>
+      <div style="color:#cbd5e1; font-size:9.7pt;"><strong>Shard Layout:</strong> Shared staging uses <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>12</mn></mrow></math> shards per table for the first <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>5</mn></mrow></math> tables and <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math> shard for <code>predictions</code>. Per-member Drive exports (<code>Danh</code>, <code>Khang</code>, <code>Khanh</code>, <code>Nguyen</code>; <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>5,000</mn></mrow></math> papers each) contain <math class="math-number" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn></mrow></math> Parquet file per table per person.</div>
+    </div>
+
+    <div class="release-box">
+      <div class="release-box__title">Code &amp; Datasets</div>
+      <div><strong>GitHub</strong> · <a href="https://github.com/Hireophant/arXivProject">github.com/Hireophant/arXivProject</a></div>
+      <div>
+        <strong>Hugging Face</strong> · huggingface.co/datasets/
+        <ul class="release-links">
+          <li>Danh · <a href="https://huggingface.co/datasets/Hierophant2506/arXivProject">Hierophant2506/arXivProject</a></li>
+          <li>Khang · <a href="https://huggingface.co/datasets/Khang109/arxiv-reference-matching-khang">Khang109/arxiv-reference-matching-khang</a></li>
+          <li>Khánh · <a href="https://huggingface.co/datasets/dangkhanh1/arxiv-m3-khanh">dangkhanh1/arxiv-m3-khanh</a></li>
+          <li>Nguyên · <a href="https://huggingface.co/datasets/Nguyen1610/arxiv-m3-nguyen">Nguyen1610/arxiv-m3-nguyen</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+</main>
+</div>
+<script>
+  // Scale screen preview to viewport; print export always keeps full A2 dimensions at 100%.
+  const poster = document.querySelector('.poster');
+  const preview = document.querySelector('.preview');
+  function fitPreview() {
+    const scale = Math.min(1, Math.max(0.1, (window.innerWidth - 32) / poster.offsetWidth));
+    poster.style.transform = `scale(${scale})`;
+    preview.style.width = `${poster.offsetWidth * scale}px`;
+    preview.style.height = `${poster.offsetHeight * scale}px`;
+  }
+  window.addEventListener('resize', fitPreview);
+  fitPreview();
+
+</script>
+</body>
+</html>
